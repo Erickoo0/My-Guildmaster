@@ -1,17 +1,23 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 /// <summary>
 /// Handles brewing of Alchemy Recipes.
 /// </summary>
-public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
+public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable, IWorkerStation
 {
 	[Header("Interaction")]
 	[SerializeField] private bool _interactable = true;
 
+	[Header("Worker System Setup")]
+	[SerializeField] private string _stationName = "Alchemy Station";
+	[SerializeField] private int _workerCount = 1;
+
 	[Header("Brewing")]
 	[SerializeField] private GameObject _brewingProgressBar;
 	[SerializeField] private Image _brewingProgressBarFill;
+	private readonly List<WorkerData> _assignedWorkers = new List<WorkerData>();
 	private float _brewDuration;
 	private float _brewTimer;
 	private ItemDataSo _brewingItem;
@@ -21,33 +27,33 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 	public bool IsBrewing { get; private set; }
 	public float BrewProgress => IsBrewing ? _brewTimer/_brewDuration : 0f;
 
+
 	private void Start()
 	{
 		if (_brewingProgressBar != null)
 			_brewingProgressBar.SetActive(false);
+
+		// Register station to the registry
+		WorkerStationRegistry.Instance.RegisterStation(this);
 	}
 
 	private void Update()
 	{
-		if (!IsBrewing)
-			return;
-
-		// 1. Tick the timer
-		_brewTimer += Time.deltaTime;
-
-		// 2. Update the progress bar
-		if (_brewingProgressBar != null && _brewingProgressBarFill != null)
-			_brewingProgressBarFill.fillAmount = BrewProgress;
-
-		// 3. Check if brewing has finished
-		if (_brewTimer >= _brewDuration)
-			FinishBrewing();
-
+		BrewUpdate();
 	}
+
+	private void OnDestroy() => WorkerStationRegistry.Instance.UnregisterStation(this);
 	[Tooltip("The maximum number of items that can be stored in the station.")]
 	public int StorageCapacity => 1;
 	public bool CanDropToWorld => false;
 	public event Action<int> OnSlotUpdated;
+
+	public string StationDisplayName => _stationName;
+	public WorkerAssignmentType StationType => WorkerAssignmentType.Alchemy;
+	public int WorkerCapacity => _workerCount;
+	public int WorkerCurrentCount => _assignedWorkers.Count;
+	public IReadOnlyList<WorkerData> AssignedWorkers => _assignedWorkers;
+	public event Action OnStationUpdated;
 
 	#region Interaction Logic
 
@@ -96,6 +102,23 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 	#endregion
 
 	#region Brewing Logic
+
+	private void BrewUpdate()
+	{
+		if (!IsBrewing)
+			return;
+
+		// 1. Tick the timer
+		_brewTimer += Time.deltaTime;
+
+		// 2. Update the progress bar
+		if (_brewingProgressBar != null && _brewingProgressBarFill != null)
+			_brewingProgressBarFill.fillAmount = BrewProgress;
+
+		// 3. Check if brewing has finished
+		if (_brewTimer >= _brewDuration)
+			FinishBrewing();
+	}
 
 	public void TryBrew(ItemDataSo itemToBrew)
 	{
@@ -206,6 +229,30 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 					break;
 			}
 		}
+	}
+
+	#endregion
+
+	#region Worker System Logic
+
+	public bool AssignWorker(WorkerData worker)
+	{
+		if (worker == null || _assignedWorkers.Contains(worker) || _assignedWorkers.Count >= _workerCount)
+			return false;
+
+		_assignedWorkers.Add(worker);
+		OnStationUpdated?.Invoke();
+		return true;
+	}
+
+	public bool UnassignWorker(WorkerData worker)
+	{
+		if (worker == null || !_assignedWorkers.Contains(worker))
+			return false;
+
+		_assignedWorkers.Remove(worker);
+		OnStationUpdated?.Invoke();
+		return true;
 	}
 
 	#endregion
