@@ -238,20 +238,22 @@ public class WorkerManager : MonoBehaviour
 		if (workerData == null || !_hiredWorkersList.Contains(workerData))
 			return;
 
-		// 1. Remove the worker from the hired workers list
+		// 1. Remove the Worker from assigned station
+		workerData.AssignWorker(null);
+
+		// 2. Remove the worker from the hired workers list
 		_hiredWorkersList.Remove(workerData);
 
 		EventBus.RequestWorkerDataChanged();
 	}
 
-	public void AssignWorker(WorkerData workerData, WorkerAssignmentType assignmentType)
+	public void AssignWorker(WorkerData workerData, IWorkerStation station)
 	{
 		if (workerData == null || !_hiredWorkersList.Contains(workerData))
 			return;
 
-		workerData.AssignWorker(assignmentType);
-
-		EventBus.RequestWorkerDataChanged();
+		if (workerData.AssignWorker(station))
+			EventBus.RequestWorkerDataChanged();
 	}
 
 	/// <summary>

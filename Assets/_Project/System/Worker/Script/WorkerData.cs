@@ -41,14 +41,27 @@ public class WorkerData
 		Status = WorkerStatus.Available;
 	}
 
-	public void AssignWorker(WorkerAssignmentType assignmentType)
+	public IWorkerStation CurrentStation { get; private set; }
+
+	public bool AssignWorker(IWorkerStation station)
 	{
-		// 1. Update the assignment type
-		AssignmentType = assignmentType;
+		// Prevent being assigned to current station
+		if (CurrentStation == station)
+			return false;
 
-		// 2. Do not allow assignment changes to clear negaive or blocking statuses
+		// Prevent being assigned to a station that is already full
+		if (station != null && !station.AssignWorker(this))
+			return false;
+
+		// 1. Unassign worker from previous station
+		if (CurrentStation != null)
+			CurrentStation.UnassignWorker(this);
+
+		// 2. Set new station
+		CurrentStation = station;
+		AssignmentType = station == null ? WorkerAssignmentType.None : station.StationType;
 		RefreshStatusFromAssignment();
-
+		return true;
 	}
 
 	public void SetStatus(WorkerStatus status) => Status = status;

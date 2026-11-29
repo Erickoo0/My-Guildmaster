@@ -12,12 +12,12 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable,
 
 	[Header("Worker System Setup")]
 	[SerializeField] private string _stationName = "Alchemy Station";
-	[SerializeField] private int _workerCount = 1;
+	[SerializeField] private int _maxWorkerCount = 1;
 
 	[Header("Brewing")]
 	[SerializeField] private GameObject _brewingProgressBar;
 	[SerializeField] private Image _brewingProgressBarFill;
-	private readonly List<WorkerData> _assignedWorkers = new List<WorkerData>();
+	private readonly List<WorkerData> _assignedWorkersList = new List<WorkerData>();
 	private float _brewDuration;
 	private float _brewTimer;
 	private ItemDataSo _brewingItem;
@@ -26,7 +26,6 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable,
 	private ItemInstance[] _itemSlot = new ItemInstance[1];
 	public bool IsBrewing { get; private set; }
 	public float BrewProgress => IsBrewing ? _brewTimer/_brewDuration : 0f;
-
 
 	private void Start()
 	{
@@ -42,7 +41,15 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable,
 		BrewUpdate();
 	}
 
-	private void OnDestroy() => WorkerStationRegistry.Instance.UnregisterStation(this);
+	private void OnDestroy()
+	{
+		// Unassign workers from station
+		for (int i = _assignedWorkersList.Count - 1; i >= 0; i--)
+			_assignedWorkersList[i].AssignWorker(null);
+
+		// Remove station from registry
+		WorkerStationRegistry.Instance.UnregisterStation(this);
+	}
 	[Tooltip("The maximum number of items that can be stored in the station.")]
 	public int StorageCapacity => 1;
 	public bool CanDropToWorld => false;
@@ -50,9 +57,9 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable,
 
 	public string StationDisplayName => _stationName;
 	public WorkerAssignmentType StationType => WorkerAssignmentType.Alchemy;
-	public int WorkerCapacity => _workerCount;
-	public int WorkerCurrentCount => _assignedWorkers.Count;
-	public IReadOnlyList<WorkerData> AssignedWorkers => _assignedWorkers;
+	public int WorkerMaxCount => _maxWorkerCount;
+	public int WorkerCurrentCount => _assignedWorkersList.Count;
+	public IReadOnlyList<WorkerData> AssignedWorkersList => _assignedWorkersList;
 	public event Action OnStationUpdated;
 
 	#region Interaction Logic
@@ -158,11 +165,11 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable,
 	{
 		IsBrewing = false;
 		SetItem(0, new ItemInstance(_brewingItem, 1));
+		Debug.Log($"AlchemyStationManager: Finished brewing {_brewingItem.ItemName}");
+
 		_brewingItem = null;
 		if (_brewingProgressBar != null)
 			_brewingProgressBar.SetActive(false);
-
-		Debug.Log($"AlchemyStationManager: Finished brewing {_brewingItem.ItemName}");
 	}
 
 	public bool HasResources(ItemPropertyAlchemyRecipe recipe)
@@ -237,20 +244,20 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable,
 
 	public bool AssignWorker(WorkerData worker)
 	{
-		if (worker == null || _assignedWorkers.Contains(worker) || _assignedWorkers.Count >= _workerCount)
+		if (worker == null || _assignedWorkersList.Contains(worker) || _assignedWorkersList.Count >= _maxWorkerCount)
 			return false;
 
-		_assignedWorkers.Add(worker);
+		_assignedWorkersList.Add(worker);
 		OnStationUpdated?.Invoke();
 		return true;
 	}
 
 	public bool UnassignWorker(WorkerData worker)
 	{
-		if (worker == null || !_assignedWorkers.Contains(worker))
+		if (worker == null || !_assignedWorkersList.Contains(worker))
 			return false;
 
-		_assignedWorkers.Remove(worker);
+		_assignedWorkersList.Remove(worker);
 		OnStationUpdated?.Invoke();
 		return true;
 	}

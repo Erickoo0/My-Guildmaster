@@ -90,8 +90,8 @@ public static class EventBus
 	public static event Action<WorkerData> OnWorkerReleaseRequested;
 	public static void RequestWorkerRelease(WorkerData workerData) => OnWorkerReleaseRequested?.Invoke(workerData);
 
-	public static event Action<WorkerData, WorkerAssignmentType> OnWorkerAssignRequested;
-	public static void RequestWorkerAssign(WorkerData workerData, WorkerAssignmentType assignmentType) => OnWorkerAssignRequested?.Invoke(workerData, assignmentType);
+	public static event Action<WorkerData, IWorkerStation> OnWorkerAssignRequested;
+	public static void RequestWorkerAssign(WorkerData workerData, IWorkerStation station) => OnWorkerAssignRequested?.Invoke(workerData, station);
 
 	//-------------------------Research Events-------------------------
 	public static event Action OnResearchChanged;

@@ -7,10 +7,10 @@ public interface IWorkerStation
 {
 	string StationDisplayName { get; }
 	WorkerAssignmentType StationType { get; }
-	int WorkerCapacity { get; }
+	int WorkerMaxCount { get; }
 	int WorkerCurrentCount { get; }
 
-	IReadOnlyList<WorkerData> AssignedWorkers { get; }
+	IReadOnlyList<WorkerData> AssignedWorkersList { get; }
 
 	event Action OnStationUpdated;
 
