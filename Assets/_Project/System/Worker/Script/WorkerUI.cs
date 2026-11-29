@@ -52,6 +52,12 @@ public class WorkerUI : MonoBehaviour
 	[SerializeField] private Button _unassignButton;
 	[SerializeField] private Button _releaseButton;
 
+	[Header("Assignment")]
+	[SerializeField] private Button _assignButton;
+	[SerializeField] private GameObject _stationDropdownPanel;
+	[SerializeField] private Transform _stationOptionsContainer;
+	[SerializeField] private WorkerStationOptionUI _stationOptionPrefab;
+
 	private readonly MenuType _menuType = MenuType.Worker;
 	private WorkerUITab _currentTab = WorkerUITab.Recruits;
 	private WorkerData _selectedWorker;
@@ -61,9 +67,12 @@ public class WorkerUI : MonoBehaviour
 		EventBus.OnMenuToggleRequested += HandleMenuToggle;
 		EventBus.OnTotalSustenanceChanged += UpdateSustenanceDisplay;
 		EventBus.OnWorkerDataChanged += RefreshUI;
+		WorkerStationRegistry.OnRegistryChanged += RefreshStationDropdownIfOpen;
+
 
 		_hireButton.onClick.AddListener(HireWorker);
 		_unassignButton.onClick.AddListener(UnassignWorker);
+		_assignButton.onClick.AddListener(ToggleStationDropdown);
 		_releaseButton.onClick.AddListener(ReleaseWorker);
 		_recruitTabButton.onClick.AddListener(() => SwitchTab(WorkerUITab.Recruits));
 		_workerTabButton.onClick.AddListener(() => SwitchTab(WorkerUITab.Workers));
@@ -79,9 +88,11 @@ public class WorkerUI : MonoBehaviour
 		EventBus.OnMenuToggleRequested -= HandleMenuToggle;
 		EventBus.OnTotalSustenanceChanged -= UpdateSustenanceDisplay;
 		EventBus.OnWorkerDataChanged -= RefreshUI;
+		WorkerStationRegistry.OnRegistryChanged -= RefreshStationDropdownIfOpen;
 
 		_hireButton.onClick.RemoveListener(HireWorker);
 		_unassignButton.onClick.RemoveListener(UnassignWorker);
+		_assignButton.onClick.RemoveListener(ToggleStationDropdown);
 		_releaseButton.onClick.RemoveListener(ReleaseWorker);
 		_recruitTabButton.onClick.RemoveAllListeners();
 		_workerTabButton.onClick.RemoveAllListeners();
@@ -102,7 +113,10 @@ public class WorkerUI : MonoBehaviour
 			SwitchTab(_currentTab);
 
 		} else if (_workerMenuPanel.activeSelf)
+		{
 			EventBus.RequestCloseMenu(_workerMenuPanel);
+			CloseStationDropdown();
+		}
 	}
 
 	private void SwitchTab(WorkerUITab tab)
@@ -218,12 +232,16 @@ public class WorkerUI : MonoBehaviour
 			_workerSkillLevel.text = "Skill Level: " + _selectedWorker.SkillLevel.ToString();
 			_workerMaintenanceLevel.text = "Maintenance Level: " + _selectedWorker.MaintenanceLevel.ToString();
 			_workerSalary.text = "Salary: " + _selectedWorker.Salary.ToString();
-			_workerAssignment.text = _selectedWorker.AssignmentType.ToString();
-			_workerStatus.text = _selectedWorker.Status.ToString();
 			_unassignButton.interactable = _selectedWorker.AssignmentType != WorkerAssignmentType.None;
+			_assignButton.interactable = true;
 			_releaseButton.interactable = true;
 			_workerSpecialization.text = "";
 			_workerDescription.text = "This is a description of the worker.";
+
+			string stationName = _selectedWorker.CurrentStation != null ? _selectedWorker.CurrentStation.StationDisplayName : "None";
+			_workerAssignment.text = $"Assigned: {stationName}";
+			_workerStatus.text = $"Status: {_selectedWorker.Status}";
+			CloseStationDropdown();
 		}
 	}
 
@@ -241,7 +259,8 @@ public class WorkerUI : MonoBehaviour
 		if (_selectedWorker == null)
 			return;
 
-		EventBus.RequestWorkerAssign(_selectedWorker, WorkerAssignmentType.None);
+		CloseStationDropdown();
+		EventBus.RequestWorkerAssign(_selectedWorker, null);
 	}
 
 	private void ReleaseWorker()
@@ -277,7 +296,53 @@ public class WorkerUI : MonoBehaviour
 		_workerAssignment.text = "";
 		_workerStatus.text = "";
 		_unassignButton.interactable = false;
+		_assignButton.interactable = false;
 		_releaseButton.interactable = false;
+
+		CloseStationDropdown();
+	}
+
+	private void ToggleStationDropdown()
+	{
+		if (_selectedWorker == null)
+			return;
+
+		if (_stationDropdownPanel.activeSelf)
+			CloseStationDropdown();
+		else
+		{
+			_stationDropdownPanel.SetActive(true);
+			PopulateStationDropdown();
+		}
+	}
+
+	private void CloseStationDropdown() => _stationDropdownPanel.SetActive(false);
+
+	private void RefreshStationDropdownIfOpen()
+	{
+		if (_stationDropdownPanel.activeSelf)
+			PopulateStationDropdown();
+	}
+
+	private void PopulateStationDropdown()
+	{
+		ClearSlots(_stationOptionsContainer);
+
+		foreach (IWorkerStation station in WorkerStationRegistry.Instance.ActiveStationsList)
+		{
+			WorkerStationOptionUI optionUI = Instantiate(_stationOptionPrefab, _stationOptionsContainer);
+			bool isAlreadyAssigned = _selectedWorker != null && _selectedWorker.CurrentStation != null && _selectedWorker.CurrentStation == station;
+			optionUI.Setup(station, isAlreadyAssigned, OnStationOptionSelected);
+		}
+	}
+
+	private void OnStationOptionSelected(IWorkerStation station)
+	{
+		if (_selectedWorker == null || station == null)
+			return;
+
+		EventBus.RequestWorkerAssign(_selectedWorker, station);
+		CloseStationDropdown();
 	}
 
 	private enum WorkerUITab { Recruits, Workers }
