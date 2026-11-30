@@ -10,11 +10,11 @@ public interface IWorkerStation
 	int WorkerMaxCount { get; }
 	int WorkerCurrentCount { get; }
 
-	IReadOnlyList<WorkerData> AssignedWorkersList { get; }
+	IReadOnlyList<WorkerHired> AssignedWorkersList { get; }
 
 	event Action OnStationUpdated;
 
-	bool AssignWorker(WorkerData worker);
+	bool AssignWorker(WorkerHired worker);
 
-	bool UnassignWorker(WorkerData worker);
+	bool UnassignWorker(WorkerHired worker);
 }

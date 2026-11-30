@@ -5,7 +5,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Handles the UI for a hired worker slot.
 /// </summary>
-public class WorkerDataSlotUI : MonoBehaviour
+public class WorkerHiredSlotUI : MonoBehaviour
 {
 	[Header("References")]
 	[SerializeField] private Image _workerPortrait;
@@ -18,25 +18,25 @@ public class WorkerDataSlotUI : MonoBehaviour
 	[SerializeField] private TextMeshProUGUI _status;
 	[SerializeField] private Button _slotButton;
 
-	private WorkerData _workerData;
+	private WorkerHired _workerHired;
 
 	private void OnDestroy() => _slotButton.onClick.RemoveAllListeners();
 
-	public void Setup(WorkerData workerData, Action<WorkerData> onSlotSelected)
+	public void Setup(WorkerHired workerHired, Action<WorkerHired> onSlotSelected)
 	{
-		_workerData = workerData;
-		_workerPortrait.sprite = workerData.WorkerPortrait;
-		_workerName.text = workerData.WorkerName;
-		_workerSkillLevel.text = $"Skill Level: {workerData.SkillLevel}";
-		_workerMaintenanceLevel.text = $"Maintenance Level: {workerData.MaintenanceLevel}";
-		_salary.text = workerData.Salary.ToString();
-		_sustenanceRequired.text = workerData.SustenanceRequiredPerDay.ToString();
+		_workerHired = workerHired;
+		_workerPortrait.sprite = workerHired.WorkerPortrait;
+		_workerName.text = workerHired.WorkerName;
+		_workerSkillLevel.text = $"Skill Level: {workerHired.SkillLevel}";
+		_workerMaintenanceLevel.text = $"Maintenance Level: {workerHired.MaintenanceLevel}";
+		_salary.text = workerHired.Salary.ToString();
+		_sustenanceRequired.text = workerHired.SustenanceRequiredPerDay.ToString();
 
-		string stationName = workerData.CurrentStation != null ? workerData.CurrentStation.StationDisplayName : "None";
+		string stationName = workerHired.CurrentStation != null ? workerHired.CurrentStation.StationDisplayName : "None";
 		_assignment.text = $"Assignment: {stationName}";
-		_status.text = $"Status: {workerData.Status}";
+		_status.text = $"Status: {workerHired.Status}";
 
 		_slotButton.onClick.RemoveAllListeners();
-		_slotButton.onClick.AddListener(() => onSlotSelected?.Invoke(workerData));
+		_slotButton.onClick.AddListener(() => onSlotSelected?.Invoke(workerHired));
 	}
 }

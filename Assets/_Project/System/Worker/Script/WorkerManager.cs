@@ -41,15 +41,15 @@ public class WorkerManager : MonoBehaviour
 
 	[Header("References")]
 	[SerializeField] private WorkerGenerationProfile _workerGenerationProfile;
-	private readonly List<WorkerData> _hiredWorkersList = new List<WorkerData>();
-	private readonly List<WorkerData> _recruitPoolList = new List<WorkerData>();
+	private readonly List<WorkerHired> _hiredWorkersList = new List<WorkerHired>();
+	private readonly List<WorkerHired> _recruitPoolList = new List<WorkerHired>();
 
 	private WorkerRecruitGenerator _workerRecruitGenerator;
 	public static WorkerManager Instance { get; private set; }
 
 	public int CurrentSustenance { get; private set; }
-	public IReadOnlyList<WorkerData> HiredWorkersList => _hiredWorkersList;
-	public IReadOnlyList<WorkerData> RecruitPoolList => _recruitPoolList;
+	public IReadOnlyList<WorkerHired> HiredWorkersList => _hiredWorkersList;
+	public IReadOnlyList<WorkerHired> RecruitPoolList => _recruitPoolList;
 
 	private void Awake()
 	{
@@ -129,7 +129,7 @@ public class WorkerManager : MonoBehaviour
 		int totalSalary = 0;
 
 		// 1. Loop through all hired workers and add their salaries
-		foreach (WorkerData workerData in _hiredWorkersList)
+		foreach (WorkerHired workerData in _hiredWorkersList)
 			totalSalary += workerData.Salary;
 
 		return totalSalary;
@@ -143,7 +143,7 @@ public class WorkerManager : MonoBehaviour
 	{
 		int totalSustenance = 0;
 
-		foreach (WorkerData workerData in _hiredWorkersList)
+		foreach (WorkerHired workerData in _hiredWorkersList)
 			totalSustenance += workerData.SustenanceRequiredPerDay;
 
 		return totalSustenance;
@@ -160,7 +160,7 @@ public class WorkerManager : MonoBehaviour
 		// 2. If we have enough sustenance, feed the workers!
 		if (CurrentSustenance >= totalSustenanceRequired)
 		{
-			foreach (WorkerData workerData in _hiredWorkersList)
+			foreach (WorkerHired workerData in _hiredWorkersList)
 			{
 				// If the worker was previously hungry, update their status as they have been fed!
 				if (workerData.Status == WorkerStatus.Hungry)
@@ -173,7 +173,7 @@ public class WorkerManager : MonoBehaviour
 		// 3. If we don't have enough sustenance, set workers to Hungry
 		else
 		{
-			foreach (WorkerData workerData in _hiredWorkersList)
+			foreach (WorkerHired workerData in _hiredWorkersList)
 				workerData.SetStatus(WorkerStatus.Hungry);
 		}
 
@@ -207,8 +207,8 @@ public class WorkerManager : MonoBehaviour
 		}
 
 		// 1. Tell the Recruit API to generate a new pool of recruits and add it to the list
-		List<WorkerData> generatedRecruitsList = _workerRecruitGenerator.GenerateRecruitPool();
-		foreach (WorkerData workerData in generatedRecruitsList)
+		List<WorkerHired> generatedRecruitsList = _workerRecruitGenerator.GenerateRecruitPool();
+		foreach (WorkerHired workerData in generatedRecruitsList)
 		{
 			if (workerData != null)
 				_recruitPoolList.Add(workerData);
@@ -217,54 +217,54 @@ public class WorkerManager : MonoBehaviour
 		EventBus.RequestWorkerDataChanged();
 	}
 
-	public void HireWorker(WorkerData workerData)
+	public void HireWorker(WorkerHired workerHired)
 	{
 		// Safety Check
-		if (workerData == null || !_recruitPoolList.Contains(workerData))
+		if (workerHired == null || !_recruitPoolList.Contains(workerHired))
 			return;
 
 		// 1. Remove the recruit from the recruit pool list
-		_recruitPoolList.Remove(workerData);
+		_recruitPoolList.Remove(workerHired);
 
 		// 2. Add the worker to the hired workers list
-		_hiredWorkersList.Add(workerData);
+		_hiredWorkersList.Add(workerHired);
 
 		EventBus.RequestWorkerDataChanged();
 	}
 
-	public void ReleaseWorker(WorkerData workerData)
+	public void ReleaseWorker(WorkerHired workerHired)
 	{
 		// Safety Check
-		if (workerData == null || !_hiredWorkersList.Contains(workerData))
+		if (workerHired == null || !_hiredWorkersList.Contains(workerHired))
 			return;
 
 		// 1. Remove the Worker from assigned station
-		workerData.AssignWorker(null);
+		workerHired.AssignWorker(null);
 
 		// 2. Remove the worker from the hired workers list
-		_hiredWorkersList.Remove(workerData);
+		_hiredWorkersList.Remove(workerHired);
 
 		EventBus.RequestWorkerDataChanged();
 	}
 
-	public void AssignWorker(WorkerData workerData, IWorkerStation station)
+	public void AssignWorker(WorkerHired workerHired, IWorkerStation station)
 	{
-		if (workerData == null || !_hiredWorkersList.Contains(workerData))
+		if (workerHired == null || !_hiredWorkersList.Contains(workerHired))
 			return;
 
-		if (workerData.AssignWorker(station))
+		if (workerHired.AssignWorker(station))
 			EventBus.RequestWorkerDataChanged();
 	}
 
 	/// <summary>
 	/// Get a list of workers assigned to a given specific station
 	/// </summary>
-	public List<WorkerData> GetWorkersAssignedToStation(WorkerAssignmentType assignmentType)
+	public List<WorkerHired> GetWorkersAssignedToStation(WorkerAssignmentType assignmentType)
 	{
 		// 1. Create a list for the workers assigned to the station
-		List<WorkerData> assignedWorkersList = new List<WorkerData>();
+		List<WorkerHired> assignedWorkersList = new List<WorkerHired>();
 
-		foreach (WorkerData workerData in _hiredWorkersList)
+		foreach (WorkerHired workerData in _hiredWorkersList)
 		{
 			if (workerData.AssignmentType == assignmentType)
 				assignedWorkersList.Add(workerData);
@@ -275,7 +275,7 @@ public class WorkerManager : MonoBehaviour
 	public float GetWorkerWorkMultiplier(WorkerAssignmentType assignmentType)
 	{
 		// 1. Get the list of assigned workers from the given station
-		List<WorkerData> assignedWorkersList = GetWorkersAssignedToStation(assignmentType);
+		List<WorkerHired> assignedWorkersList = GetWorkersAssignedToStation(assignmentType);
 
 		// 2. If there are no workers, just return 
 		if (assignedWorkersList.Count == 0)
@@ -284,7 +284,7 @@ public class WorkerManager : MonoBehaviour
 		float totalMultiplier = 1f;
 
 		// 3. Iterate through the list of assigned workers and calculate the total multiplier
-		foreach (WorkerData workerData in assignedWorkersList)
+		foreach (WorkerHired workerData in assignedWorkersList)
 			totalMultiplier += workerData.GetWorkMultiplier() - 1f;
 
 		return totalMultiplier;

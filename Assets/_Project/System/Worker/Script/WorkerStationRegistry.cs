@@ -9,7 +9,6 @@ public class WorkerStationRegistry : MonoBehaviour
 
 	private readonly List<IWorkerStation> _activeStationsList = new List<IWorkerStation>();
 	public static WorkerStationRegistry Instance { get; private set; }
-
 	public IReadOnlyList<IWorkerStation> ActiveStationsList => _activeStationsList;
 
 	private void Awake()
@@ -47,5 +46,14 @@ public class WorkerStationRegistry : MonoBehaviour
 			_activeStationsList.Remove(station);
 			OnRegistryChanged?.Invoke();
 		}
+	}
+
+	public IWorkerStation GetStationByType(WorkerAssignmentType stationType)
+	{
+		foreach (IWorkerStation station in _activeStationsList)
+			if (station.StationType == stationType)
+				return station;
+
+		return null;
 	}
 }

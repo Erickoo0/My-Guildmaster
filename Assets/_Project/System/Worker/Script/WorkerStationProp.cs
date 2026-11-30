@@ -11,7 +11,7 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 	[SerializeField] private string _stationName = "New Station";
 	[SerializeField] private WorkerAssignmentType _stationType;
 	[SerializeField] private int _maxWorkerCount = 1;
-	private readonly List<WorkerData> _assignedWorkersList = new List<WorkerData>();
+	private readonly List<WorkerHired> _assignedWorkersList = new List<WorkerHired>();
 
 	private void Start() => WorkerStationRegistry.Instance.RegisterStation(this);
 
@@ -29,10 +29,10 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 	public WorkerAssignmentType StationType => _stationType;
 	public int WorkerMaxCount => _maxWorkerCount;
 	public int WorkerCurrentCount => _assignedWorkersList.Count;
-	public IReadOnlyList<WorkerData> AssignedWorkersList => _assignedWorkersList;
+	public IReadOnlyList<WorkerHired> AssignedWorkersList => _assignedWorkersList;
 	public event Action OnStationUpdated;
 
-	public bool AssignWorker(WorkerData worker)
+	public bool AssignWorker(WorkerHired worker)
 	{
 		if (worker == null || _assignedWorkersList.Contains(worker) || _assignedWorkersList.Count >= _maxWorkerCount)
 			return false;
@@ -42,7 +42,7 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 		return true;
 	}
 
-	public bool UnassignWorker(WorkerData worker)
+	public bool UnassignWorker(WorkerHired worker)
 	{
 		if (worker == null || !_assignedWorkersList.Contains(worker))
 			return false;

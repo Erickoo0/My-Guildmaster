@@ -20,7 +20,7 @@ public class WorkerUI : MonoBehaviour
 	[Header("Worker Lists")]
 	[SerializeField] private WorkerRecruitSlotUI _recruitSlotPrefab;
 	[SerializeField] private Transform _recruitSlotContainer;
-	[SerializeField] private WorkerDataSlotUI _workerSlotPrefab;
+	[SerializeField] private WorkerHiredSlotUI _workerSlotPrefab;
 	[SerializeField] private Transform _workerSlotContainer;
 
 	[Header("Guild Information")]
@@ -56,11 +56,11 @@ public class WorkerUI : MonoBehaviour
 	[SerializeField] private Button _assignButton;
 	[SerializeField] private GameObject _stationDropdownPanel;
 	[SerializeField] private Transform _stationOptionsContainer;
-	[SerializeField] private WorkerStationOptionUI _stationOptionPrefab;
+	[SerializeField] private WorkerAssignStationUI _assignStationPrefab;
 
 	private readonly MenuType _menuType = MenuType.Worker;
 	private WorkerUITab _currentTab = WorkerUITab.Recruits;
-	private WorkerData _selectedWorker;
+	private WorkerHired _selectedWorker;
 
 	private void Start()
 	{
@@ -182,7 +182,7 @@ public class WorkerUI : MonoBehaviour
 		ClearSlots(_recruitSlotContainer);
 
 		// 2. Create new slot prefabs
-		foreach (WorkerData workerData in WorkerManager.Instance.RecruitPoolList)
+		foreach (WorkerHired workerData in WorkerManager.Instance.RecruitPoolList)
 		{
 			WorkerRecruitSlotUI recruitSlotUI = Instantiate(_recruitSlotPrefab, _recruitSlotContainer);
 			recruitSlotUI.Setup(workerData, SelectWorker);
@@ -197,9 +197,9 @@ public class WorkerUI : MonoBehaviour
 
 		ClearSlots(_workerSlotContainer);
 
-		foreach (WorkerData workerData in WorkerManager.Instance.HiredWorkersList)
+		foreach (WorkerHired workerData in WorkerManager.Instance.HiredWorkersList)
 		{
-			WorkerDataSlotUI workerSlotUI = Instantiate(_workerSlotPrefab, _workerSlotContainer);
+			WorkerHiredSlotUI workerSlotUI = Instantiate(_workerSlotPrefab, _workerSlotContainer);
 			workerSlotUI.Setup(workerData, SelectWorker);
 		}
 	}
@@ -210,7 +210,7 @@ public class WorkerUI : MonoBehaviour
 			Destroy(container.GetChild(i).gameObject);
 	}
 
-	private void SelectWorker(WorkerData worker)
+	private void SelectWorker(WorkerHired worker)
 	{
 		_selectedWorker = worker;
 
@@ -330,9 +330,9 @@ public class WorkerUI : MonoBehaviour
 
 		foreach (IWorkerStation station in WorkerStationRegistry.Instance.ActiveStationsList)
 		{
-			WorkerStationOptionUI optionUI = Instantiate(_stationOptionPrefab, _stationOptionsContainer);
+			WorkerAssignStationUI ui = Instantiate(_assignStationPrefab, _stationOptionsContainer);
 			bool isAlreadyAssigned = _selectedWorker != null && _selectedWorker.CurrentStation != null && _selectedWorker.CurrentStation == station;
-			optionUI.Setup(station, isAlreadyAssigned, OnStationOptionSelected);
+			ui.Setup(station, isAlreadyAssigned, OnStationOptionSelected);
 		}
 	}
 

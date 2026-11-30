@@ -16,20 +16,20 @@ public class WorkerRecruitSlotUI : MonoBehaviour
 	[SerializeField] private TextMeshProUGUI _sustenanceRequired;
 	[SerializeField] private Button _slotButton;
 
-	private WorkerData _workerData;
+	private WorkerHired _workerHired;
 
 	private void OnDestroy() => _slotButton.onClick.RemoveAllListeners();
 
-	public void Setup(WorkerData workerData, Action<WorkerData> OnSlotSelected)
+	public void Setup(WorkerHired workerHired, Action<WorkerHired> OnSlotSelected)
 	{
-		_workerData = workerData;
-		_workerPortrait.sprite = workerData.WorkerPortrait;
-		_workerName.text = workerData.WorkerName;
-		_workerSkillLevel.text = $"Skill Level: {workerData.SkillLevel}";
-		_workerMaintenanceLevel.text = $"Maintenance Level: {workerData.MaintenanceLevel}";
-		_salary.text = $"Salary: {workerData.Salary}";
-		_sustenanceRequired.text = $"Sustenance Rate: {workerData.SustenanceRequiredPerDay}";
+		_workerHired = workerHired;
+		_workerPortrait.sprite = workerHired.WorkerPortrait;
+		_workerName.text = workerHired.WorkerName;
+		_workerSkillLevel.text = $"Skill Level: {workerHired.SkillLevel}";
+		_workerMaintenanceLevel.text = $"Maintenance Level: {workerHired.MaintenanceLevel}";
+		_salary.text = $"Salary: {workerHired.Salary}";
+		_sustenanceRequired.text = $"Sustenance Rate: {workerHired.SustenanceRequiredPerDay}";
 		_slotButton.onClick.RemoveAllListeners();
-		_slotButton.onClick.AddListener(() => OnSlotSelected?.Invoke(workerData));
+		_slotButton.onClick.AddListener(() => OnSlotSelected?.Invoke(workerHired));
 	}
 }

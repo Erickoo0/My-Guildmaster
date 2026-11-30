@@ -19,10 +19,10 @@ public class WorkerRecruitGenerator
 	/// <summary>
 	/// Generates a pool of worker recruits.
 	/// </summary>
-	public List<WorkerData> GenerateRecruitPool()
+	public List<WorkerHired> GenerateRecruitPool()
 	{
 		// 1. Create an empty list
-		List<WorkerData> recruitsList = new List<WorkerData>();
+		List<WorkerHired> recruitsList = new List<WorkerHired>();
 
 		if (_workerGenerationProfile == null)
 		{
@@ -42,7 +42,7 @@ public class WorkerRecruitGenerator
 	/// <summary>
 	/// Generates a single worker recruit.
 	/// </summary>
-	public WorkerData GenerateRecruit()
+	public WorkerHired GenerateRecruit()
 	{
 		if (_workerGenerationProfile == null)
 		{
@@ -59,7 +59,7 @@ public class WorkerRecruitGenerator
 		int salary = Random.Range(_workerGenerationProfile.SalaryMin, _workerGenerationProfile.SalaryMax + 1);
 		int sustenanceRequiredPerDay = Random.Range(_workerGenerationProfile.SustenanceRequiredPerDayMin, _workerGenerationProfile.SustenanceRequiredPerDayMax + 1);
 
-		return new WorkerData(workerID, workerName, workerPortrait, skillLevel, maintenanceLevel, salary, sustenanceRequiredPerDay);
+		return new WorkerHired(workerID, workerName, workerPortrait, skillLevel, maintenanceLevel, salary, sustenanceRequiredPerDay);
 	}
 
 	private string GetRandomName()

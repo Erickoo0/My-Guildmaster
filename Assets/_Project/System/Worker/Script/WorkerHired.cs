@@ -1,11 +1,11 @@
 using System;
 using UnityEngine;
 /// <summary>
-/// Runtime data class for an individual worker.
+/// Runtime data class for an individual hired worker.
 /// Handles metadata, assignment, and live stats.
 /// </summary>
 [Serializable]
-public class WorkerData
+public class WorkerHired
 {
 	[Header("Identity")]
 	[field: SerializeField] public string WorkerID { get; private set; }
@@ -23,7 +23,7 @@ public class WorkerData
 	[field: SerializeField] public WorkerStatus Status { get; private set; }
 
 	// Constructor
-	public WorkerData(
+	public WorkerHired(
 		string workerID, string workerName, Sprite workerPortrait,
 		int skillLevel, int maintenanceLevel, int salary, int sustenanceRequiredPerDay
 	)

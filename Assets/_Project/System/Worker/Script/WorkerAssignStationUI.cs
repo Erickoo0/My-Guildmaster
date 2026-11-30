@@ -5,7 +5,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Represents a single station option inside the WorkerUI assignment dropdown menu
 /// </summary>
-public class WorkerStationOptionUI : MonoBehaviour
+public class WorkerAssignStationUI : MonoBehaviour
 {
 	[SerializeField] private TextMeshProUGUI _stationName;
 	[SerializeField] private Button _stationButton;

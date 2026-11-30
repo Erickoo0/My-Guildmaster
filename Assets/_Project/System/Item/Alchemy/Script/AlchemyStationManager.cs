@@ -17,7 +17,7 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable,
 	[Header("Brewing")]
 	[SerializeField] private GameObject _brewingProgressBar;
 	[SerializeField] private Image _brewingProgressBarFill;
-	private readonly List<WorkerData> _assignedWorkersList = new List<WorkerData>();
+	private readonly List<WorkerHired> _assignedWorkersList = new List<WorkerHired>();
 	private float _brewDuration;
 	private float _brewTimer;
 	private ItemDataSo _brewingItem;
@@ -59,7 +59,7 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable,
 	public WorkerAssignmentType StationType => WorkerAssignmentType.Alchemy;
 	public int WorkerMaxCount => _maxWorkerCount;
 	public int WorkerCurrentCount => _assignedWorkersList.Count;
-	public IReadOnlyList<WorkerData> AssignedWorkersList => _assignedWorkersList;
+	public IReadOnlyList<WorkerHired> AssignedWorkersList => _assignedWorkersList;
 	public event Action OnStationUpdated;
 
 	#region Interaction Logic
@@ -242,7 +242,7 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable,
 
 	#region Worker System Logic
 
-	public bool AssignWorker(WorkerData worker)
+	public bool AssignWorker(WorkerHired worker)
 	{
 		if (worker == null || _assignedWorkersList.Contains(worker) || _assignedWorkersList.Count >= _maxWorkerCount)
 			return false;
@@ -252,7 +252,7 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable,
 		return true;
 	}
 
-	public bool UnassignWorker(WorkerData worker)
+	public bool UnassignWorker(WorkerHired worker)
 	{
 		if (worker == null || !_assignedWorkersList.Contains(worker))
 			return false;
