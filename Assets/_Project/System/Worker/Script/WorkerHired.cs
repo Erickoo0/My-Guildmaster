@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
 /// Runtime data class representing an individual recruit or hired worker.
-/// Tracks identity, stats, station assignment, availability, and upkeep flags.
+/// Tracks identity, stats, specialty, morale, station assignment, availability, and upkeep flags.
 /// </summary>
 [Serializable]
 public class WorkerHired
 {
 	private const float SkillBonusPerLevel = 0.1f;
 	private const float UpkeepPenaltyMultiplier = 0.5f;
+	private const float MoraleResistancePerMaintenanceLevel = 0.2f;
 
 	[Header("Identity")]
 	[field: SerializeField] public string WorkerID { get; private set; }
@@ -19,8 +20,14 @@ public class WorkerHired
 	[Header("Stats")]
 	[field: SerializeField] public int SkillLevel { get; private set; }
 	[field: SerializeField] public int MaintenanceLevel { get; private set; }
+	[field: SerializeField] public int HireCost { get; private set; }
 	[field: SerializeField] public int Salary { get; private set; }
 	[field: SerializeField] public int SustenanceRequiredPerDay { get; private set; }
+	[field: SerializeField] public WorkerSpecialtySo Specialty { get; private set; }
+
+	[Header("Morale")]
+	[field: SerializeField] public float Morale { get; private set; }
+	[field: SerializeField] public float MaxMorale { get; private set; }
 
 	[Header("State")]
 	[field: SerializeField] public WorkerAssignmentType AssignmentType { get; private set; }
@@ -31,7 +38,8 @@ public class WorkerHired
 	// Constructor
 	public WorkerHired(
 		string workerID, string workerName, Sprite workerPortrait,
-		int skillLevel, int maintenanceLevel, int salary, int sustenanceRequiredPerDay
+		int skillLevel, int maintenanceLevel, int hireCost, int salary, int sustenanceRequiredPerDay,
+		WorkerSpecialtySo specialty = null, float startingMorale = 100f, float maxMorale = 100f
 	)
 	{
 		WorkerID = workerID;
@@ -39,8 +47,13 @@ public class WorkerHired
 		WorkerPortrait = workerPortrait;
 		SkillLevel = skillLevel;
 		MaintenanceLevel = maintenanceLevel;
-		Salary = salary;
-		SustenanceRequiredPerDay = sustenanceRequiredPerDay;
+		HireCost = Mathf.Max(0, hireCost);
+		Salary = Mathf.Max(0, salary);
+		SustenanceRequiredPerDay = Mathf.Max(0, sustenanceRequiredPerDay);
+		Specialty = specialty;
+
+		MaxMorale = Mathf.Max(1f, maxMorale);
+		Morale = Mathf.Clamp(startingMorale, 0f, MaxMorale);
 
 		AssignmentType = WorkerAssignmentType.None;
 		Status = WorkerStatus.Available;
@@ -49,6 +62,10 @@ public class WorkerHired
 	}
 
 	public IWorkerStation CurrentStation { get; private set; }
+
+	public bool IsSpecialtyActive => Specialty != null
+		&& AssignmentType != WorkerAssignmentType.None
+		&& AssignmentType == Specialty.TargetStationType;
 
 	#region ASSIGNMENT_AND_STATUS
 
@@ -128,12 +145,71 @@ public class WorkerHired
 		return $"{Status} ({string.Join(", ", penalties)})";
 	}
 
+	/// <summary>
+	/// Returns a formatted label for this worker's specialty and whether its station bonus is active.
+	/// </summary>
+	public string GetSpecialtyDisplayText()
+	{
+		if (Specialty == null)
+			return "None";
+
+		return IsSpecialtyActive ? $"{Specialty.DisplayName} (Active)" : Specialty.DisplayName;
+	}
+
+	#endregion
+
+	#region MORALE
+
+	/// <summary>
+	/// Adjusts worker morale within [0, MaxMorale].
+	/// Higher MaintenanceLevel makes it easier to maintain high morale by reducing negative morale loss.
+	/// </summary>
+	public void ModifyMorale(float delta)
+	{
+		if (Mathf.Approximately(delta, 0f))
+			return;
+
+		// 1. Scale down morale loss based on MaintenanceLevel (higher level = stronger resistance)
+		float effectiveDelta = delta;
+		if (delta < 0f)
+		{
+			float resistance = 1f + Mathf.Max(0, MaintenanceLevel - 1)*MoraleResistancePerMaintenanceLevel;
+			effectiveDelta = delta/resistance;
+		}
+
+		// 2. Apply change and clamp within valid morale bounds
+		Morale = Mathf.Clamp(Morale + effectiveDelta, 0f, MaxMorale);
+	}
+
+	/// <summary>
+	/// Returns the morale scaling multiplier applied to work output.
+	/// Kept static at 1.0 for the demo MVP until morale decay and tier effects are enabled.
+	/// </summary>
+	public float GetMoraleMultiplier() => 1f;
+
+	public string GetMoraleString()
+	{
+		float moralePercent = (Morale/MaxMorale)*100f;
+
+		switch (moralePercent)
+		{
+		case >= 80f:
+			return "Happy";
+		case >= 50f:
+			return "Content";
+		case >= 30f:
+			return "Unhappy";
+		default:
+			return "Angry";
+		}
+	}
+
 	#endregion
 
 	#region WORK_MULTIPLIER
 
 	/// <summary>
-	/// Calculates the positive speed bonus contributed by this worker.
+	/// Calculates the positive speed bonus contributed by this worker, including any active specialty bonus.
 	/// Hungry and unpaid flags independently reduce this bonus without ever making it negative.
 	/// </summary>
 	public float GetWorkBonus()
@@ -142,8 +218,10 @@ public class WorkerHired
 		if (Status == WorkerStatus.Unavailable)
 			return 0f;
 
-		// 2. Calculate base bonus from skill level
-		float skillBonus = SkillLevel*SkillBonusPerLevel;
+		// 2. Combine base skill bonus with active station specialty bonus
+		float totalBonus = SkillLevel*SkillBonusPerLevel;
+		if (IsSpecialtyActive)
+			totalBonus += Specialty.WorkBonus;
 
 		// 3. Apply upkeep penalties independently for hunger and unpaid wages
 		float upkeepPenalty = 1f;
@@ -152,7 +230,8 @@ public class WorkerHired
 		if (IsUnpaid)
 			upkeepPenalty *= UpkeepPenaltyMultiplier;
 
-		return Mathf.Max(0f, skillBonus*upkeepPenalty);
+		// 4. Apply morale multiplier (currently static at 1.0) and keep bonus non-negative
+		return Mathf.Max(0f, totalBonus*upkeepPenalty*GetMoraleMultiplier());
 	}
 
 	/// <summary>

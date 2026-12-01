@@ -101,21 +101,13 @@ public class WorkerAssignedPanelUI : MonoBehaviour
 		ClearSlots();
 
 		// 2. Handle unbound station state
-		if (_boundStation == null)
+		if (_boundStation == null && _stationCapacity != null)
 		{
-			if (_title != null)
-				_title.text = "No Station";
-
-			if (_stationCapacity != null)
-				_stationCapacity.text = "Assigned Workers (0/0)";
-
+			_stationCapacity.text = "(0/0)";
 			return;
 		}
 
-		// 3. Update station title and capacity header
-		if (_title != null)
-			_title.text = _boundStation.StationDisplayName;
-
+		// 3. Update capacity header
 		if (_stationCapacity != null)
 			_stationCapacity.text = $"Assigned Workers ({_boundStation.WorkerCurrentCount}/{_boundStation.WorkerMaxCount})";
 

@@ -107,4 +107,8 @@ public static class EventBus
 
 	public static event Action<ItemDataSo> OnAlchemyRecipeUnlocked;
 	public static void RequestAlchemyRecipeUnlocked(ItemDataSo unlockedRecipe) => OnAlchemyRecipeUnlocked?.Invoke(unlockedRecipe);
+
+	//-------------------------Currency Events------------------------------
+	public static event Action<int> OnGoldChanged;
+	public static void NotifyGoldChanged(int currentGold) => OnGoldChanged?.Invoke(currentGold);
 }

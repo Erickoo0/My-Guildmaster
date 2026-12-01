@@ -45,13 +45,14 @@ public class WorkerUI : MonoBehaviour
 	[SerializeField] private GameObject _workerDetailsPanel;
 	[SerializeField] private Image _workerPortrait;
 	[SerializeField] private TextMeshProUGUI _workerName;
-	[SerializeField] private TextMeshProUGUI _workerSpecialization;
 	[SerializeField] private TextMeshProUGUI _workerSkillLevel;
 	[SerializeField] private TextMeshProUGUI _workerMaintenanceLevel;
+	[SerializeField] private TextMeshProUGUI _workerMorale;
 	[SerializeField] private TextMeshProUGUI _workerSalary;
+	[SerializeField] private Image _workerSustenanceIcon;
+	[SerializeField] private TextMeshProUGUI _workerSustenance;
 	[SerializeField] private TextMeshProUGUI _workerDescription;
 	[SerializeField] private TextMeshProUGUI _workerAssignment;
-	[SerializeField] private TextMeshProUGUI _workerStatus;
 	[SerializeField] private Button _unassignButton;
 	[SerializeField] private Button _releaseButton;
 
@@ -72,6 +73,7 @@ public class WorkerUI : MonoBehaviour
 		EventBus.OnTotalSustenanceChanged += UpdateSustenanceDisplay;
 		EventBus.OnWorkerDataChanged += RefreshUI;
 		EventBus.OnWorkerStationRegistryChanged += RefreshStationDropdownIfOpen;
+		EventBus.OnGoldChanged += HandleGoldChanged;
 
 		// 2. Wire up menu buttons
 		_hireButton.onClick.AddListener(HireWorker);
@@ -96,6 +98,7 @@ public class WorkerUI : MonoBehaviour
 		EventBus.OnTotalSustenanceChanged -= UpdateSustenanceDisplay;
 		EventBus.OnWorkerDataChanged -= RefreshUI;
 		EventBus.OnWorkerStationRegistryChanged -= RefreshStationDropdownIfOpen;
+		EventBus.OnGoldChanged -= HandleGoldChanged;
 
 		// 2. Remove UI button listeners safely
 		if (_hireButton != null) _hireButton.onClick.RemoveListener(HireWorker);
@@ -164,6 +167,8 @@ public class WorkerUI : MonoBehaviour
 			_totalSustenanceText.text = $"{totalSustenance}";
 	}
 
+	private void HandleGoldChanged(int _) => UpdateHireButtonInteractable();
+
 	/// <summary>
 	/// Rebuilds recruit and hired worker slot lists, guild upkeep totals, and selected worker details.
 	/// </summary>
@@ -180,9 +185,29 @@ public class WorkerUI : MonoBehaviour
 		_dailySustenanceText.text = $"Daily Sustenance: {WorkerManager.Instance.GetTotalDailySustenance()}";
 		_dailySalaryText.text = $"Daily Salary: {WorkerManager.Instance.GetTotalDailySalary()}";
 
-		// 3. Re-display details for the selected worker if still selected
+		// 3. Re-display selected worker if they still exist in the active tab, otherwise clear stale details
 		if (_selectedWorker != null)
-			SelectWorker(_selectedWorker);
+		{
+			if (IsWorkerInActiveTab(_selectedWorker))
+				SelectWorker(_selectedWorker);
+			else
+				ClearWorkerDetails();
+		}
+	}
+
+	private bool IsWorkerInActiveTab(WorkerHired worker)
+	{
+		var activeList = _currentTab == WorkerUITab.Recruits
+			? WorkerManager.Instance.RecruitPoolList
+			: WorkerManager.Instance.HiredWorkersList;
+
+		for (int i = 0; i < activeList.Count; i++)
+		{
+			if (activeList[i] == worker)
+				return true;
+		}
+
+		return false;
 	}
 
 	private void RefreshRecruitSlots()
@@ -242,25 +267,35 @@ public class WorkerUI : MonoBehaviour
 			_recruitPortrait.sprite = _selectedWorker.WorkerPortrait;
 			_recruitPortrait.enabled = _selectedWorker.WorkerPortrait != null;
 			_recruitName.text = _selectedWorker.WorkerName;
-			_recruitSkillLevel.text = $"Skill Level: {_selectedWorker.SkillLevel}";
-			_recruitMaintenanceLevel.text = $"Maintenance Level: {_selectedWorker.MaintenanceLevel}";
-			_recruitSalary.text = $"Salary: {_selectedWorker.Salary}";
-			_recruitDescription.text = "This is a description of the recruit.";
-			_hireButton.interactable = true;
+			_recruitSkillLevel.text = $"<color=#F6D475><b>Skill Level:<b></color> <size=135%>{_selectedWorker.SkillLevel}</size>";
+			_recruitMaintenanceLevel.text = $"<color=#F6D475><b>Maintenance Level:<b></color> <size=135%>{_selectedWorker.MaintenanceLevel}</size>";
+			_recruitSalary.text = $"<color=#F6D475><b>Hire:<b></color> <size=135%>{_selectedWorker.HireCost}g</size> | <color=#F6D475><b>Daily:<b></color> <size=135%>{_selectedWorker.Salary}g</size>";
+
+			string specialtyText = _selectedWorker.Specialty != null
+				? $"Specialty: {_selectedWorker.Specialty.DisplayName} \n(+{Mathf.RoundToInt(_selectedWorker.Specialty.WorkBonus*100f)}% at {_selectedWorker.Specialty.TargetStationType})\n{_selectedWorker.Specialty.Description}"
+				: "Specialty: None";
+			_recruitDescription.text = specialtyText;
+
+			UpdateHireButtonInteractable();
 		} else if (_currentTab == WorkerUITab.Workers)
 		{
 			_workerPortrait.sprite = _selectedWorker.WorkerPortrait;
 			_workerPortrait.enabled = _selectedWorker.WorkerPortrait != null;
 			_workerName.text = _selectedWorker.WorkerName;
-			_workerSkillLevel.text = $"Skill Level: {_selectedWorker.SkillLevel}";
-			_workerMaintenanceLevel.text = $"Maintenance Level: {_selectedWorker.MaintenanceLevel}";
-			_workerSalary.text = $"Salary: {_selectedWorker.Salary}";
-			_workerSpecialization.text = "";
-			_workerDescription.text = "This is a description of the worker.";
+			_workerSkillLevel.text = $"<color=#F6D475><b>Skill Level:<b></color> <size=135%>{_selectedWorker.SkillLevel}</size>";
+			_workerMaintenanceLevel.text = $"<color=#F6D475><b>Maintenance Level:<b></color> <size=135%>{_selectedWorker.MaintenanceLevel}</size>";
+			_workerSalary.text = $"<color=#F6D475><b>Salary:<b></color> <size=135%>{_selectedWorker.Salary}g/day</size>";
+			_workerMorale.text = $"{_selectedWorker.GetMoraleString()}";
+			_workerSustenanceIcon.enabled = true;
+			_workerSustenance.text = $"{_selectedWorker.SustenanceRequiredPerDay}";
+
+			string specialtyText = _selectedWorker.Specialty != null
+				? $"Specialty: {_selectedWorker.Specialty.DisplayName} \n(+{Mathf.RoundToInt(_selectedWorker.Specialty.WorkBonus*100f)}% at {_selectedWorker.Specialty.TargetStationType})\n{_selectedWorker.Specialty.Description}"
+				: "Specialty: None";
+			_workerDescription.text = specialtyText;
 
 			string stationName = _selectedWorker.CurrentStation != null ? _selectedWorker.CurrentStation.StationDisplayName : "None";
 			_workerAssignment.text = $"Assigned: {stationName}";
-			_workerStatus.text = $"Status: {_selectedWorker.GetStatusDisplayText()}";
 
 			_unassignButton.interactable = _selectedWorker.AssignmentType != WorkerAssignmentType.None;
 			_assignButton.interactable = true;
@@ -268,6 +303,18 @@ public class WorkerUI : MonoBehaviour
 
 			CloseStationDropdown();
 		}
+	}
+
+	private void UpdateHireButtonInteractable()
+	{
+		if (_hireButton == null)
+			return;
+
+		bool canHire = _currentTab == WorkerUITab.Recruits
+			&& _selectedWorker != null
+			&& (GoldManager.Instance == null || GoldManager.Instance.CanAfford(_selectedWorker.HireCost));
+
+		_hireButton.interactable = canHire;
 	}
 
 	private void ClearWorkerDetails()
@@ -288,13 +335,14 @@ public class WorkerUI : MonoBehaviour
 		_workerPortrait.sprite = null;
 		_workerPortrait.enabled = false;
 		_workerName.text = "Select a worker";
-		_workerSpecialization.text = "";
 		_workerSkillLevel.text = "";
 		_workerMaintenanceLevel.text = "";
+		_workerMorale.text = "";
 		_workerSalary.text = "";
+		_workerSustenance.text = "";
+		_workerSustenanceIcon.enabled = false;
 		_workerDescription.text = "";
 		_workerAssignment.text = "";
-		_workerStatus.text = "";
 		_unassignButton.interactable = false;
 		_assignButton.interactable = false;
 		_releaseButton.interactable = false;
@@ -312,7 +360,14 @@ public class WorkerUI : MonoBehaviour
 		if (_selectedWorker == null)
 			return;
 
-		// Clear selection before requesting so RefreshUI does not re-render the removed recruit
+		// 1. Verify affordability before clearing UI selection
+		if (GoldManager.Instance != null && !GoldManager.Instance.CanAfford(_selectedWorker.HireCost))
+		{
+			UpdateHireButtonInteractable();
+			return;
+		}
+
+		// 2. Clear selection before requesting so RefreshUI does not re-render the removed recruit
 		WorkerHired workerToHire = _selectedWorker;
 		ClearWorkerDetails();
 		EventBus.RequestWorkerHire(workerToHire);

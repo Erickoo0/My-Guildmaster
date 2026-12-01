@@ -1,11 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
 /// <summary>
 /// Generates recruitable workers using a WorkerGenerationProfile.
-/// Rolls unique IDs, names, portraits, and randomized stats within configured bounds.
+/// Rolls unique IDs, names, portraits, stats, stat-correlated upkeep costs, specialties, and morale defaults.
 /// </summary>
 public class WorkerRecruitGenerator
 {
@@ -39,7 +39,7 @@ public class WorkerRecruitGenerator
 	}
 
 	/// <summary>
-	/// Generates a single worker recruit with randomized identity and stats.
+	/// Generates a single worker recruit with randomized identity, stats, correlated costs, and specialty.
 	/// </summary>
 	public WorkerHired GenerateRecruit()
 	{
@@ -54,14 +54,56 @@ public class WorkerRecruitGenerator
 		string workerName = GetRandomName();
 		Sprite workerPortrait = GetRandomPortrait();
 
-		// 2. Roll worker stats within inclusive profile ranges
+		// 2. Roll core worker stats within inclusive profile ranges
 		int skillLevel = Random.Range(_workerGenerationProfile.SkillLevelMin, _workerGenerationProfile.SkillLevelMax + 1);
 		int maintenanceLevel = Random.Range(_workerGenerationProfile.MaintenanceLevelMin, _workerGenerationProfile.MaintenanceLevelMax + 1);
-		int salary = Random.Range(_workerGenerationProfile.SalaryMin, _workerGenerationProfile.SalaryMax + 1);
-		int sustenanceRequiredPerDay = Random.Range(_workerGenerationProfile.SustenanceRequiredPerDayMin, _workerGenerationProfile.SustenanceRequiredPerDayMax + 1);
 
-		// 3. Construct and return the new worker instance
-		return new WorkerHired(workerID, workerName, workerPortrait, skillLevel, maintenanceLevel, salary, sustenanceRequiredPerDay);
+		// 3. Roll stat-correlated hiring cost, daily salary, and daily sustenance with random variance
+		int hireCost = RollHireCost(skillLevel);
+		int salary = RollSalary(skillLevel);
+		int sustenanceRequiredPerDay = RollSustenance(skillLevel);
+
+		// 4. Roll a random specialty from the profile pool
+		WorkerSpecialtySo specialty = GetRandomSpecialty();
+
+		// 5. Construct and return the new worker instance with profile morale defaults
+		return new WorkerHired(
+			workerID,
+			workerName,
+			workerPortrait,
+			skillLevel,
+			maintenanceLevel,
+			hireCost,
+			salary,
+			sustenanceRequiredPerDay,
+			specialty,
+			_workerGenerationProfile.StartingMorale,
+			_workerGenerationProfile.MaxMorale
+			);
+	}
+
+	#region RANDOMIZATION_HELPERS
+
+	private int RollHireCost(int skillLevel)
+	{
+		int variance = Random.Range(-_workerGenerationProfile.HireCostVariance, _workerGenerationProfile.HireCostVariance + 1);
+		int rawCost = _workerGenerationProfile.HireCostBase + (skillLevel - 1)*_workerGenerationProfile.HireCostPerSkillLevel + variance;
+		return Mathf.Clamp(rawCost, _workerGenerationProfile.HireCostMin, _workerGenerationProfile.HireCostMax);
+	}
+
+	private int RollSalary(int skillLevel)
+	{
+		int variance = Random.Range(-_workerGenerationProfile.SalaryVariance, _workerGenerationProfile.SalaryVariance + 1);
+		int rawSalary = _workerGenerationProfile.SalaryBase + (skillLevel - 1)*_workerGenerationProfile.SalaryPerSkillLevel + variance;
+		return Mathf.Clamp(rawSalary, _workerGenerationProfile.SalaryMin, _workerGenerationProfile.SalaryMax);
+	}
+
+	private int RollSustenance(int skillLevel)
+	{
+		int variance = Random.Range(-_workerGenerationProfile.SustenanceVariance, _workerGenerationProfile.SustenanceVariance + 1);
+		int scaledSustenance = Mathf.RoundToInt(_workerGenerationProfile.SustenanceBase + (skillLevel - 1)*_workerGenerationProfile.SustenancePerSkillLevel);
+		int rawSustenance = scaledSustenance + variance;
+		return Mathf.Clamp(rawSustenance, _workerGenerationProfile.SustenanceRequiredPerDayMin, _workerGenerationProfile.SustenanceRequiredPerDayMax);
 	}
 
 	private string GetRandomName()
@@ -83,4 +125,26 @@ public class WorkerRecruitGenerator
 
 		return _workerGenerationProfile.WorkerPortraitPool[Random.Range(0, _workerGenerationProfile.WorkerPortraitPool.Length)];
 	}
+
+	private WorkerSpecialtySo GetRandomSpecialty()
+	{
+		WorkerSpecialtySo[] specialtyPool = _workerGenerationProfile.SpecialtyPool;
+		if (specialtyPool == null || specialtyPool.Length == 0)
+			return null;
+
+		// Collect non-null entries in case an Inspector array slot was left empty
+		List<WorkerSpecialtySo> validSpecialties = new List<WorkerSpecialtySo>(specialtyPool.Length);
+		for (int i = 0; i < specialtyPool.Length; i++)
+		{
+			if (specialtyPool[i] != null)
+				validSpecialties.Add(specialtyPool[i]);
+		}
+
+		if (validSpecialties.Count == 0)
+			return null;
+
+		return validSpecialties[Random.Range(0, validSpecialties.Count)];
+	}
+
+	#endregion
 }

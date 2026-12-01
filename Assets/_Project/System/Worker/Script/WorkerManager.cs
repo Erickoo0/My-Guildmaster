@@ -42,11 +42,14 @@ public class WorkerManager : MonoBehaviour
 
 	private readonly List<WorkerHired> _hiredWorkersList = new List<WorkerHired>();
 	private readonly List<WorkerHired> _recruitPoolList = new List<WorkerHired>();
+	private bool _isConsumingFood;
 
 	private WorkerRecruitGenerator _workerRecruitGenerator;
+
 	public static WorkerManager Instance { get; private set; }
 
 	public int CurrentSustenance { get; private set; }
+	public int StoredSustenanceSurplus { get; private set; }
 	public IReadOnlyList<WorkerHired> HiredWorkersList => _hiredWorkersList;
 	public IReadOnlyList<WorkerHired> RecruitPoolList => _recruitPoolList;
 
@@ -93,37 +96,59 @@ public class WorkerManager : MonoBehaviour
 
 	#region SUSTENANCE_AND_UPKEEP
 
-	private void HandleInventoryChanged(int slotIndex) => RecalculateSustenance();
+	private void HandleInventoryChanged(int slotIndex)
+	{
+		// Avoid recalculating mid-batch while daily upkeep is draining multiple food slots
+		if (_isConsumingFood)
+			return;
 
-	private void HandleDayChanged(object sender, TimeSpan time) => PayDailyUpkeep();
+		RecalculateSustenance();
+	}
+
+	private void HandleDayChanged(object sender, TimeSpan time)
+	{
+		// 1. Process daily sustenance and salary upkeep for hired workers
+		PayDailyUpkeep();
+
+		// 2. Refresh available recruits for the new day
+		RefreshRecruitPool();
+	}
 
 	/// <summary>
-	/// Recalculates total sustenance available across all food items in the player's inventory.
+	/// Recalculates total sustenance available from carried-over surplus plus food in player inventory.
 	/// </summary>
 	private void RecalculateSustenance()
 	{
+		int newSustenance = StoredSustenanceSurplus + GetInventoryFoodSustenance();
+
+		if (newSustenance != CurrentSustenance)
+		{
+			CurrentSustenance = newSustenance;
+			EventBus.NotifyTotalSustenanceChanged(CurrentSustenance);
+		}
+	}
+
+	/// <summary>
+	/// Sums the sustenance value of all food items currently stored in player inventory.
+	/// </summary>
+	private int GetInventoryFoodSustenance()
+	{
 		if (ItemStoragePlayer.Instance == null)
-			return;
+			return 0;
 
-		int newSustenance = 0;
+		int inventorySustenance = 0;
 
-		// 1. Sum sustenance values of all food items in player storage
 		for (int i = 0; i < ItemStoragePlayer.Instance.StorageCapacity; i++)
 		{
 			ItemInstance item = ItemStoragePlayer.Instance.GetItem(i);
 			if (item == null || item.DataSo == null)
 				continue;
 
-			if (item.DataSo.TryGetProperty(out ItemPropertyFood foodProperty))
-				newSustenance += foodProperty.SustenanceValue*item.stackSize;
+			if (item.DataSo.TryGetProperty(out ItemPropertyFood foodProperty) && foodProperty.SustenanceValue > 0)
+				inventorySustenance += foodProperty.SustenanceValue*item.stackSize;
 		}
 
-		// 2. Broadcast updated sustenance total only if it changed
-		if (newSustenance != CurrentSustenance)
-		{
-			CurrentSustenance = newSustenance;
-			EventBus.NotifyTotalSustenanceChanged(CurrentSustenance);
-		}
+		return inventorySustenance;
 	}
 
 	/// <summary>
@@ -153,7 +178,9 @@ public class WorkerManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Evaluates daily food and salary upkeep for all hired workers and updates their upkeep flags.
+	/// Processes daily food and salary upkeep in hired roster order.
+	/// Supports partial fulfillment: workers are fed and paid in order until resources run out.
+	/// Leftover sustenance from consumed food items carries over in StoredSustenanceSurplus.
 	/// </summary>
 	private void PayDailyUpkeep()
 	{
@@ -161,19 +188,112 @@ public class WorkerManager : MonoBehaviour
 		if (_hiredWorkersList.Count == 0)
 			return;
 
-		// 2. Evaluate sustenance availability and update each worker's hunger flag
-		int totalSustenanceRequired = GetTotalDailySustenance();
-		bool hasEnoughSustenance = CurrentSustenance >= totalSustenanceRequired;
+		// 2. Feed workers in hired roster order using surplus first, then inventory food items
+		_isConsumingFood = true;
+		for (int i = 0; i < _hiredWorkersList.Count; i++)
+		{
+			WorkerHired workerData = _hiredWorkersList[i];
+			bool wasFed = TryFeedWorker(workerData);
+			workerData.SetHungry(!wasFed);
+		}
+		_isConsumingFood = false;
 
-		foreach (WorkerHired workerData in _hiredWorkersList)
-			workerData.SetHungry(!hasEnoughSustenance);
+		// 3. Refresh total sustenance display once after batch food consumption
+		RecalculateSustenance();
 
-		// 3. TODO: Consume food items from storage when food consumption is implemented
+		// 4. Pay daily salaries in hired roster order using GoldManager
+		for (int i = 0; i < _hiredWorkersList.Count; i++)
+		{
+			WorkerHired workerData = _hiredWorkersList[i];
+			bool wasPaid = TryPayWorkerSalary(workerData);
+			workerData.SetUnpaid(!wasPaid);
+		}
 
-		// 4. TODO: Check player gold, pay daily salary, and update workerData.SetUnpaid(...)
-
-		// 5. Notify listeners that worker states may have changed
+		// 5. Notify UI and listeners that worker upkeep states updated
 		EventBus.NotifyWorkerDataChanged();
+	}
+
+	private bool TryFeedWorker(WorkerHired workerData)
+	{
+		int required = workerData.SustenanceRequiredPerDay;
+		if (required <= 0)
+			return true;
+
+		// 1. Verify combined surplus + inventory food can cover this worker's daily requirement
+		int availableSustenance = StoredSustenanceSurplus + GetInventoryFoodSustenance();
+		if (availableSustenance < required)
+			return false;
+
+		// 2. Consume inventory food items (lowest sustenance value first) until surplus covers requirement
+		while (StoredSustenanceSurplus < required)
+		{
+			if (!TryConsumeLowestValueFoodItem(out int gainedSustenance))
+				return false;
+
+			StoredSustenanceSurplus += gainedSustenance;
+		}
+
+		// 3. Deduct required sustenance and retain any remainder as carryover surplus
+		StoredSustenanceSurplus -= required;
+		return true;
+	}
+
+	/// <summary>
+	/// Consumes one unit of the lowest-sustenance food item in player inventory to minimize excess draw.
+	/// </summary>
+	private bool TryConsumeLowestValueFoodItem(out int gainedSustenance)
+	{
+		gainedSustenance = 0;
+
+		if (ItemStoragePlayer.Instance == null)
+			return false;
+
+		int bestSlotIndex = -1;
+		int lowestFoodValue = int.MaxValue;
+
+		// 1. Find the inventory slot holding the lowest positive SustenanceValue food item
+		for (int i = 0; i < ItemStoragePlayer.Instance.StorageCapacity; i++)
+		{
+			ItemInstance item = ItemStoragePlayer.Instance.GetItem(i);
+			if (item == null || item.DataSo == null || item.stackSize <= 0)
+				continue;
+
+			if (item.DataSo.TryGetProperty(out ItemPropertyFood foodProperty)
+				&& foodProperty.SustenanceValue > 0
+				&& foodProperty.SustenanceValue < lowestFoodValue)
+			{
+				lowestFoodValue = foodProperty.SustenanceValue;
+				bestSlotIndex = i;
+			}
+		}
+
+		if (bestSlotIndex < 0)
+			return false;
+
+		// 2. Consume 1 item from the selected stack and update player storage
+		ItemInstance chosenItem = ItemStoragePlayer.Instance.GetItem(bestSlotIndex);
+		if (chosenItem.stackSize > 1)
+		{
+			chosenItem.stackSize -= 1;
+			ItemStoragePlayer.Instance.SetItem(bestSlotIndex, chosenItem);
+		} else
+		{
+			ItemStoragePlayer.Instance.SetItem(bestSlotIndex, null);
+		}
+
+		gainedSustenance = lowestFoodValue;
+		return true;
+	}
+
+	private bool TryPayWorkerSalary(WorkerHired workerData)
+	{
+		if (workerData.Salary <= 0)
+			return true;
+
+		if (GoldManager.Instance == null)
+			return false;
+
+		return GoldManager.Instance.TrySpendGold(workerData.Salary);
 	}
 
 	#endregion
@@ -208,18 +328,28 @@ public class WorkerManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Moves a recruit from the recruit pool into the hired worker roster.
+	/// Spends gold for the recruit's HireCost and moves them into the hired worker roster.
 	/// </summary>
 	public void HireWorker(WorkerHired workerHired)
 	{
 		if (workerHired == null || !_recruitPoolList.Contains(workerHired))
 			return;
 
-		// 1. Move worker from recruit pool to hired roster
+		// 1. Deduct hiring cost via GoldManager before finalizing hire
+		if (workerHired.HireCost > 0)
+		{
+			if (GoldManager.Instance == null || !GoldManager.Instance.TrySpendGold(workerHired.HireCost))
+			{
+				Debug.Log($"WorkerManager: Not enough gold to hire {workerHired.WorkerName} (Cost: {workerHired.HireCost}g).");
+				return;
+			}
+		}
+
+		// 2. Move worker from recruit pool to hired roster
 		_recruitPoolList.Remove(workerHired);
 		_hiredWorkersList.Add(workerHired);
 
-		// 2. Notify listeners that worker lists changed
+		// 3. Notify listeners that worker lists changed
 		EventBus.NotifyWorkerDataChanged();
 	}
 
@@ -262,7 +392,7 @@ public class WorkerManager : MonoBehaviour
 		if (station == null || station.WorkerCurrentCount == 0)
 			return;
 
-		// 1. Copy references before mutating the station's assigned worker list
+		// 1. Unassign workers in reverse order while mutating the station's assigned list
 		bool anyUnassigned = false;
 		for (int i = station.AssignedWorkersList.Count - 1; i >= 0; i--)
 		{

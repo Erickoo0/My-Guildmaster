@@ -33,10 +33,10 @@ public class WorkerRecruitSlotUI : MonoBehaviour
 		// 1. Populate recruit visuals and stat labels
 		_workerPortrait.sprite = workerHired.WorkerPortrait;
 		_workerName.text = workerHired.WorkerName;
-		_workerSkillLevel.text = $"Skill Level: {workerHired.SkillLevel}";
-		_workerMaintenanceLevel.text = $"Maintenance Level: {workerHired.MaintenanceLevel}";
-		_salary.text = $"Salary: {workerHired.Salary}";
-		_sustenanceRequired.text = $"Sustenance Rate: {workerHired.SustenanceRequiredPerDay}";
+		_workerSkillLevel.text = $"{workerHired.SkillLevel}";
+		_workerMaintenanceLevel.text = $"{workerHired.MaintenanceLevel}";
+		_salary.text = $"{workerHired.HireCost}g         {workerHired.Salary}g";
+		_sustenanceRequired.text = $"{workerHired.SustenanceRequiredPerDay}";
 
 		// 2. Wire slot selection callback
 		_slotButton.onClick.RemoveAllListeners();

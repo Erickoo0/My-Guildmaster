@@ -10,8 +10,7 @@ public class WorkerHiredSlotUI : MonoBehaviour
 	[Header("References")]
 	[SerializeField] private Image _workerPortrait;
 	[SerializeField] private TextMeshProUGUI _workerName;
-	[SerializeField] private TextMeshProUGUI _workerSkillLevel;
-	[SerializeField] private TextMeshProUGUI _workerMaintenanceLevel;
+	[SerializeField] private TextMeshProUGUI _workerMorale;
 	[SerializeField] private TextMeshProUGUI _salary;
 	[SerializeField] private TextMeshProUGUI _sustenanceRequired;
 	[SerializeField] private TextMeshProUGUI _assignment;
@@ -35,15 +34,14 @@ public class WorkerHiredSlotUI : MonoBehaviour
 		// 1. Populate identity and stats
 		_workerPortrait.sprite = workerHired.WorkerPortrait;
 		_workerName.text = workerHired.WorkerName;
-		_workerSkillLevel.text = $"Skill Level: {workerHired.SkillLevel}";
-		_workerMaintenanceLevel.text = $"Maintenance Level: {workerHired.MaintenanceLevel}";
+		_workerMorale.text = $"{workerHired.Morale}";
 		_salary.text = workerHired.Salary.ToString();
 		_sustenanceRequired.text = workerHired.SustenanceRequiredPerDay.ToString();
 
 		// 2. Populate current station assignment and upkeep-aware status
 		string stationName = workerHired.CurrentStation != null ? workerHired.CurrentStation.StationDisplayName : "None";
-		_assignment.text = $"Assignment: {stationName}";
-		_status.text = $"Status: {workerHired.GetStatusDisplayText()}";
+		_assignment.text = $"<color=#B98D66><b>Assignment:<b></color> {stationName}";
+		_status.text = $"{workerHired.GetStatusDisplayText()}";
 
 		// 3. Wire slot selection callback
 		_slotButton.onClick.RemoveAllListeners();

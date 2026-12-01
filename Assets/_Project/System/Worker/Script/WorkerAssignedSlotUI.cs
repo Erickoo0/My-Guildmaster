@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.Serialization;
 using UnityEngine.UI;
 /// <summary>
 /// Displays a single worker currently assigned to a station within that station's UI panel.
@@ -11,8 +10,8 @@ public class WorkerAssignedSlotUI : MonoBehaviour
 	[SerializeField] private Image _portrait;
 	[SerializeField] private TextMeshProUGUI _name;
 	[SerializeField] private TextMeshProUGUI _skillLevel;
-	[FormerlySerializedAs("_morale")]
-	[SerializeField] private TextMeshProUGUI _maintenanceLevel;
+	[SerializeField] private TextMeshProUGUI _specialization;
+	[SerializeField] private TextMeshProUGUI _morale;
 	[SerializeField] private Button _unassignButton;
 
 	private void OnDestroy()
@@ -32,8 +31,9 @@ public class WorkerAssignedSlotUI : MonoBehaviour
 		// 1. Populate worker visuals and stat labels
 		_portrait.sprite = worker.WorkerPortrait;
 		_name.text = worker.WorkerName;
-		_skillLevel.text = $"Skill Level: {worker.SkillLevel}";
-		_maintenanceLevel.text = $"Maintenance Level: {worker.MaintenanceLevel}";
+		_skillLevel.text = $"<color=#A17461><b>Skill Level:<b></color> {worker.SkillLevel}";
+		_specialization.text = worker.Specialty.DisplayName;
+		_morale.text = $"<color=#A17461><b>Morale:<b></color> {worker.GetMoraleString()}";
 
 		// 2. Wire unassign action through EventBus
 		_unassignButton.onClick.RemoveAllListeners();
