@@ -3,7 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 /// <summary>
-/// Handles the UI for a hired worker slot.
+/// Displays a single hired worker entry in the WorkerUI roster list.
 /// </summary>
 public class WorkerHiredSlotUI : MonoBehaviour
 {
@@ -18,13 +18,21 @@ public class WorkerHiredSlotUI : MonoBehaviour
 	[SerializeField] private TextMeshProUGUI _status;
 	[SerializeField] private Button _slotButton;
 
-	private WorkerHired _workerHired;
+	private void OnDestroy()
+	{
+		if (_slotButton != null)
+			_slotButton.onClick.RemoveAllListeners();
+	}
 
-	private void OnDestroy() => _slotButton.onClick.RemoveAllListeners();
-
+	/// <summary>
+	/// Populates the slot UI with the hired worker's stats, assignment, and status.
+	/// </summary>
 	public void Setup(WorkerHired workerHired, Action<WorkerHired> onSlotSelected)
 	{
-		_workerHired = workerHired;
+		if (workerHired == null)
+			return;
+
+		// 1. Populate identity and stats
 		_workerPortrait.sprite = workerHired.WorkerPortrait;
 		_workerName.text = workerHired.WorkerName;
 		_workerSkillLevel.text = $"Skill Level: {workerHired.SkillLevel}";
@@ -32,10 +40,12 @@ public class WorkerHiredSlotUI : MonoBehaviour
 		_salary.text = workerHired.Salary.ToString();
 		_sustenanceRequired.text = workerHired.SustenanceRequiredPerDay.ToString();
 
+		// 2. Populate current station assignment and upkeep-aware status
 		string stationName = workerHired.CurrentStation != null ? workerHired.CurrentStation.StationDisplayName : "None";
 		_assignment.text = $"Assignment: {stationName}";
-		_status.text = $"Status: {workerHired.Status}";
+		_status.text = $"Status: {workerHired.GetStatusDisplayText()}";
 
+		// 3. Wire slot selection callback
 		_slotButton.onClick.RemoveAllListeners();
 		_slotButton.onClick.AddListener(() => onSlotSelected?.Invoke(workerHired));
 	}

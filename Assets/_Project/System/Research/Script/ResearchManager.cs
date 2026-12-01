@@ -1,15 +1,15 @@
 using UnityEngine;
 /// <summary>
-/// Manages the research system.
-/// Holds ResearchTree, ResearchLedger, etc,
+/// Manages the global research system.
+/// Tracks the ResearchTree, ResearchLedger, active research timer, and unlocked rewards.
 /// </summary>
 public class ResearchManager : MonoBehaviour
 {
-
 	[Header("References")]
 	[SerializeField] private ResearchTree _researchTree;
 
 	private ResearchLedger _researchLedger;
+
 	public static ResearchManager Instance { get; private set; }
 
 	public ResearchTree ResearchTree => _researchTree;
@@ -31,23 +31,27 @@ public class ResearchManager : MonoBehaviour
 	private void Start()
 	{
 		ReapplyUnlockedResearchRewards();
-		EventBus.RequestResearchChanged();
+		EventBus.NotifyResearchChanged();
 	}
 
 	private void Update()
 	{
-		// 1. Check if we are actively researching
-		if (!_researchLedger.IsResearching || ActiveResearchNode == null)
+		// 1. Check if we are actively researching a node
+		if (_researchLedger == null || !_researchLedger.IsResearching || ActiveResearchNode == null)
 			return;
 
-		// 2. Tick the timer
-		float researchWorkMultiplier = WorkerManager.Instance.GetWorkerWorkMultiplier(WorkerAssignmentType.Research);
+		// 2. Tick research progress scaled by all workers assigned to Research
+		float researchWorkMultiplier = WorkerManager.Instance != null
+			? WorkerManager.Instance.CalculateGlobalWorkMultiplier(WorkerAssignmentType.Research)
+			: 1f;
 		_researchLedger.AddResearchProgress(Time.deltaTime*researchWorkMultiplier);
 
-		// 4. Check for completion
+		// 3. Complete research once required time is reached
 		if (_researchLedger.CurrentResearchProgress >= ActiveResearchNode.ResearchTime)
 			CompleteResearch(ActiveResearchNode);
 	}
+
+	#region RESEARCH_MANAGEMENT
 
 	private void SetupLedger()
 	{
@@ -61,39 +65,47 @@ public class ResearchManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Checks if a ResearchNode can be unlocked.
+	/// Checks if a ResearchNode meets all prerequisites and can be started.
 	/// </summary>
-	public bool CanUnlockResearchNode(string researchNodeID) => _researchTree.CanUnlockResearchNode(researchNodeID, _researchLedger);
+	public bool CanUnlockResearchNode(string researchNodeID)
+	{
+		if (_researchTree == null || _researchLedger == null)
+			return false;
+
+		return _researchTree.CanUnlockResearchNode(researchNodeID, _researchLedger);
+	}
 
 	/// <summary>
-	/// Attempts to unlock a ResearchNode and apply its rewards
+	/// Attempts to begin researching the specified ResearchNode.
 	/// </summary>
 	public bool TryStartResearch(string researchNodeID)
 	{
-		// 1. Check if unlockable
+		// 1. Verify prerequisites and unlock eligibility
 		if (!CanUnlockResearchNode(researchNodeID))
 			return false;
 
-		// 2. Check if already researching 
+		// 2. Prevent starting a second research while one is already active
 		if (_researchLedger.IsResearching)
 		{
-			Debug.Log($"ResearchManager: Already researching another node");
+			Debug.Log("ResearchManager: Already researching another node.");
 			return false;
 		}
 
-		// 3. Set the active research
+		// 3. Set the active research node in both manager and ledger
 		ActiveResearchNode = _researchTree.GetResearchNodeByID(researchNodeID);
+		if (ActiveResearchNode == null)
+			return false;
+
 		_researchLedger.SetActiveResearch(researchNodeID);
 
-		// 4. Notify observers
-		EventBus.RequestResearchChanged();
+		// 4. Notify observers that research state changed
+		EventBus.NotifyResearchChanged();
 
 		return true;
 	}
 
 	/// <summary>
-	/// Reapplies rewards from all unlocked research nodes.
-	/// Useful after loading saved games.
+	/// Reapplies all persistent rewards from unlocked research nodes (e.g., after loading a save).
 	/// </summary>
 	public void ReapplyUnlockedResearchRewards()
 	{
@@ -106,18 +118,26 @@ public class ResearchManager : MonoBehaviour
 			if (researchNode == null)
 				continue;
 
-			// Only apply reward if the reward is persistent
+			// Only reapply rewards marked as persistent
 			foreach (ResearchReward reward in researchNode.RewardsList)
+			{
 				if (reward != null && reward.IsPersistent)
 					reward.ApplyReward();
+			}
 		}
 	}
 
 	private void CompleteResearch(ResearchNode researchNode)
 	{
+		// 1. Record node as unlocked and clear active research state
 		_researchLedger.UnlockResearchNode(researchNode.ID);
 		_researchLedger.ClearActiveResearch();
+		ActiveResearchNode = null;
+
+		// 2. Grant node rewards and notify UI/listeners
 		researchNode.ApplyRewards();
-		EventBus.RequestResearchChanged();
+		EventBus.NotifyResearchChanged();
 	}
+
+	#endregion
 }

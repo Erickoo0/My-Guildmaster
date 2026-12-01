@@ -7,22 +7,17 @@ public enum MenuType
 
 public static class EventBus
 {
-
-	public static EventHandler<TimeSpan> OnDayChanged;
-
 	//-----------------------Dialogue Events--------------------------
-	//Signals when a dialogue option is selected that has an action
-	public static Action<string, object> OnDialogueEventRequested;
-
+	// Signals when a dialogue option is selected that has an action
+	public static event Action<string, object> OnDialogueEventRequested;
+	public static void RequestDialogueEvent(string dialogueEvent, object data) => OnDialogueEventRequested?.Invoke(dialogueEvent, data);
 
 	//-----------------------Time Events--------------------------
 	public static event EventHandler<TimeSpan> OnWorldTimeChanged;
 	public static void RequestUpdateWorldTime(object sender, TimeSpan time) => OnWorldTimeChanged?.Invoke(sender, time);
+
+	public static event EventHandler<TimeSpan> OnDayChanged;
 	public static void RequestDayChanged(object sender, TimeSpan time) => OnDayChanged?.Invoke(sender, time);
-	public static void RequestDialogueEvent(string dialogueEvent, object data)
-	{
-		OnDialogueEventRequested?.Invoke(dialogueEvent, data);
-	}
 
 	//-----------------------Stat/Flag Events--------------------------
 	public static event Action<FlagKeys.GameFlag, bool> OnGameFlagChanged;
@@ -38,7 +33,7 @@ public static class EventBus
 	public static event Action<GameObject> OnMenuCloseRequested;
 	public static void RequestCloseMenu(GameObject menu = null) => OnMenuCloseRequested?.Invoke(menu);
 
-	// Used for prefabs which cant hold references to GameObject UI menus
+	// Used for prefabs which can't hold references to GameObject UI menus
 	public static event Action<MenuType> OnMenuToggleRequested;
 	public static void RequestMenuToggle(MenuType menuType) => OnMenuToggleRequested?.Invoke(menuType);
 
@@ -50,7 +45,6 @@ public static class EventBus
 
 	public static event Action<IItemStorage> OnStorageOpenRequested;
 	public static void RequestOpenStorage(IItemStorage storage) => OnStorageOpenRequested?.Invoke(storage);
-
 
 	//--------------------------QuestUI Events-------------------------
 	public static event Action<string, int> OnUpdateQuestObjectiveRequested;
@@ -79,10 +73,13 @@ public static class EventBus
 
 	//-------------------------Worker/Sustenance Events-------------------------
 	public static event Action<int> OnTotalSustenanceChanged;
-	public static void RequestTotalSustenanceChanged(int newTotal) => OnTotalSustenanceChanged?.Invoke(newTotal);
+	public static void NotifyTotalSustenanceChanged(int newTotal) => OnTotalSustenanceChanged?.Invoke(newTotal);
 
 	public static event Action OnWorkerDataChanged;
-	public static void RequestWorkerDataChanged() => OnWorkerDataChanged?.Invoke();
+	public static void NotifyWorkerDataChanged() => OnWorkerDataChanged?.Invoke();
+
+	public static event Action OnWorkerStationRegistryChanged;
+	public static void NotifyWorkerStationRegistryChanged() => OnWorkerStationRegistryChanged?.Invoke();
 
 	public static event Action<WorkerHired> OnWorkerHireRequested;
 	public static void RequestWorkerHire(WorkerHired workerHired) => OnWorkerHireRequested?.Invoke(workerHired);
@@ -95,7 +92,7 @@ public static class EventBus
 
 	//-------------------------Research Events-------------------------
 	public static event Action OnResearchChanged;
-	public static void RequestResearchChanged() => OnResearchChanged?.Invoke();
+	public static void NotifyResearchChanged() => OnResearchChanged?.Invoke();
 
 	//-------------------------Crafting Events-------------------------
 	public static event Action<ItemDataSo> OnCraftItemRequested;
@@ -105,8 +102,8 @@ public static class EventBus
 	public static void RequestCraftingRecipeUnlocked(ItemDataSo unlockedRecipe) => OnCraftingRecipeUnlocked?.Invoke(unlockedRecipe);
 
 	//-------------------------Alchemy Events-------------------------------
-	public static event Action<AlchemyStationManager> OnAlchemyStationOpened;
-	public static void RequestOpenAlchemyStation(AlchemyStationManager station) => OnAlchemyStationOpened?.Invoke(station);
+	public static event Action<AlchemyStationManager> OnAlchemyStationOpenRequested;
+	public static void RequestOpenAlchemyStation(AlchemyStationManager station) => OnAlchemyStationOpenRequested?.Invoke(station);
 
 	public static event Action<ItemDataSo> OnAlchemyRecipeUnlocked;
 	public static void RequestAlchemyRecipeUnlocked(ItemDataSo unlockedRecipe) => OnAlchemyRecipeUnlocked?.Invoke(unlockedRecipe);

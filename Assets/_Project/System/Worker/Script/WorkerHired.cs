@@ -1,12 +1,16 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
-/// Runtime data class for an individual hired worker.
-/// Handles metadata, assignment, and live stats.
+/// Runtime data class representing an individual recruit or hired worker.
+/// Tracks identity, stats, station assignment, availability, and upkeep flags.
 /// </summary>
 [Serializable]
 public class WorkerHired
 {
+	private const float SkillBonusPerLevel = 0.1f;
+	private const float UpkeepPenaltyMultiplier = 0.5f;
+
 	[Header("Identity")]
 	[field: SerializeField] public string WorkerID { get; private set; }
 	[field: SerializeField] public string WorkerName { get; private set; }
@@ -21,6 +25,8 @@ public class WorkerHired
 	[Header("State")]
 	[field: SerializeField] public WorkerAssignmentType AssignmentType { get; private set; }
 	[field: SerializeField] public WorkerStatus Status { get; private set; }
+	[field: SerializeField] public bool IsHungry { get; private set; }
+	[field: SerializeField] public bool IsUnpaid { get; private set; }
 
 	// Constructor
 	public WorkerHired(
@@ -28,7 +34,6 @@ public class WorkerHired
 		int skillLevel, int maintenanceLevel, int salary, int sustenanceRequiredPerDay
 	)
 	{
-		// Pass all the data
 		WorkerID = workerID;
 		WorkerName = workerName;
 		WorkerPortrait = workerPortrait;
@@ -39,49 +44,121 @@ public class WorkerHired
 
 		AssignmentType = WorkerAssignmentType.None;
 		Status = WorkerStatus.Available;
+		IsHungry = false;
+		IsUnpaid = false;
 	}
 
 	public IWorkerStation CurrentStation { get; private set; }
 
+	#region ASSIGNMENT_AND_STATUS
+
+	/// <summary>
+	/// Assigns this worker to the target station, or unassigns them when station is null.
+	/// </summary>
 	public bool AssignWorker(IWorkerStation station)
 	{
-		// Prevent being assigned to current station
+		// 1. Prevent reassigning to the station the worker is already on
 		if (CurrentStation == station)
 			return false;
 
-		// Prevent being assigned to a station that is already full
+		// 2. Claim a slot on the new station before leaving the previous station
 		if (station != null && !station.AssignWorker(this))
 			return false;
 
-		// 1. Unassign worker from previous station
+		// 3. Release the slot on the previous station
 		if (CurrentStation != null)
 			CurrentStation.UnassignWorker(this);
 
-		// 2. Set new station
+		// 4. Update current station reference, assignment type, and availability status
 		CurrentStation = station;
 		AssignmentType = station == null ? WorkerAssignmentType.None : station.StationType;
 		RefreshStatusFromAssignment();
 		return true;
 	}
 
-	public void SetStatus(WorkerStatus status) => Status = status;
+	public void SetHungry(bool isHungry) => IsHungry = isHungry;
 
+	public void SetUnpaid(bool isUnpaid) => IsUnpaid = isUnpaid;
+
+	/// <summary>
+	/// Marks the worker as unavailable or restores their status based on current assignment.
+	/// </summary>
+	public void SetUnavailable(bool isUnavailable)
+	{
+		if (isUnavailable)
+			Status = WorkerStatus.Unavailable;
+		else
+			Status = AssignmentType == WorkerAssignmentType.None ? WorkerStatus.Available : WorkerStatus.Assigned;
+	}
+
+	/// <summary>
+	/// Updates Available/Assigned status from the worker's current assignment unless unavailable.
+	/// </summary>
 	public void RefreshStatusFromAssignment()
 	{
-		if (Status == WorkerStatus.Hungry || Status == WorkerStatus.Unpaid || Status == WorkerStatus.Unavailable)
+		if (Status == WorkerStatus.Unavailable)
 			return;
 
 		Status = AssignmentType == WorkerAssignmentType.None ? WorkerStatus.Available : WorkerStatus.Assigned;
 	}
 
-	public float GetWorkMultiplier()
+	/// <summary>
+	/// Builds a readable status string combining availability status with active upkeep penalties.
+	/// </summary>
+	public string GetStatusDisplayText()
 	{
-		// Calculate the skill bonus based off the workers skill level
-		float skillBonus = SkillLevel*0.1f;
-		// Apply a penality if the worker is hungry or unpaid
-		float statusPenalty = Status == WorkerStatus.Hungry || Status == WorkerStatus.Unpaid ? 0.5f : 1f;
+		// 1. Collect any active upkeep condition labels
+		List<string> penalties = null;
+		if (IsHungry)
+		{
+			penalties ??= new List<string>(2);
+			penalties.Add("Hungry");
+		}
+		if (IsUnpaid)
+		{
+			penalties ??= new List<string>(2);
+			penalties.Add("Unpaid");
+		}
 
-		// Return the work speed multiplier
-		return Mathf.Max(0.1f, (1f + skillBonus)*statusPenalty);
+		// 2. Return base status alone if there are no upkeep penalties
+		if (penalties == null)
+			return Status.ToString();
+
+		// 3. Append active penalties in parentheses
+		return $"{Status} ({string.Join(", ", penalties)})";
 	}
+
+	#endregion
+
+	#region WORK_MULTIPLIER
+
+	/// <summary>
+	/// Calculates the positive speed bonus contributed by this worker.
+	/// Hungry and unpaid flags independently reduce this bonus without ever making it negative.
+	/// </summary>
+	public float GetWorkBonus()
+	{
+		// 1. Unavailable workers contribute no work speed bonus
+		if (Status == WorkerStatus.Unavailable)
+			return 0f;
+
+		// 2. Calculate base bonus from skill level
+		float skillBonus = SkillLevel*SkillBonusPerLevel;
+
+		// 3. Apply upkeep penalties independently for hunger and unpaid wages
+		float upkeepPenalty = 1f;
+		if (IsHungry)
+			upkeepPenalty *= UpkeepPenaltyMultiplier;
+		if (IsUnpaid)
+			upkeepPenalty *= UpkeepPenaltyMultiplier;
+
+		return Mathf.Max(0f, skillBonus*upkeepPenalty);
+	}
+
+	/// <summary>
+	/// Returns this worker's standalone work speed multiplier (always >= 1.0).
+	/// </summary>
+	public float GetWorkMultiplier() => 1f + GetWorkBonus();
+
+	#endregion
 }

@@ -2,8 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
-/// Identifies the type of assignment a worker is currently performing.
-/// Links to stations.
+/// Identifies the type of station or task a worker is currently assigned to.
 /// </summary>
 public enum WorkerAssignmentType
 {
@@ -21,26 +20,26 @@ public enum WorkerAssignmentType
 }
 
 /// <summary>
-/// Track the workers current condition
+/// Tracks a worker's availability and assignment state.
+/// Upkeep penalties (IsHungry, IsUnpaid) are tracked independently on WorkerHired.
 /// </summary>
 public enum WorkerStatus
 {
 	Available,
 	Assigned,
-	Unavailable,
-	Hungry,
-	Unpaid
+	Unavailable
 }
 
 /// <summary>
 /// Manages the worker system.
-/// Handles recruits, worker management, assigning workers to stations, managing salary and sustenance.
+/// Handles recruitment, worker roster, station assignments, daily upkeep, and work speed multipliers.
 /// </summary>
 public class WorkerManager : MonoBehaviour
 {
 
 	[Header("References")]
 	[SerializeField] private WorkerGenerationProfile _workerGenerationProfile;
+
 	private readonly List<WorkerHired> _hiredWorkersList = new List<WorkerHired>();
 	private readonly List<WorkerHired> _recruitPoolList = new List<WorkerHired>();
 
@@ -60,31 +59,36 @@ public class WorkerManager : MonoBehaviour
 		}
 		Instance = this;
 
-		// Create a worker recruit generator passing the workerGenerationProfile scriptableObject
+		// Create the recruit generator with the configured generation profile
 		_workerRecruitGenerator = new WorkerRecruitGenerator(_workerGenerationProfile);
 	}
 
 	private void Start()
 	{
-		// Subscribe to all events
+		// 1. Subscribe to time, inventory, and worker request events
 		EventBus.OnDayChanged += HandleDayChanged;
-		ItemStoragePlayer.Instance.OnSlotUpdated += HandleInventoryChanged;
 		EventBus.OnWorkerHireRequested += HireWorker;
 		EventBus.OnWorkerReleaseRequested += ReleaseWorker;
 		EventBus.OnWorkerAssignRequested += AssignWorker;
 
+		if (ItemStoragePlayer.Instance != null)
+			ItemStoragePlayer.Instance.OnSlotUpdated += HandleInventoryChanged;
+
+		// 2. Initialize starting recruits and sustenance totals
 		RefreshRecruitPool();
 		RecalculateSustenance();
 	}
 
 	private void OnDestroy()
 	{
-		// Unsubscribe from all events
+		// Unsubscribe from all global and inventory events safely
 		EventBus.OnDayChanged -= HandleDayChanged;
-		ItemStoragePlayer.Instance.OnSlotUpdated -= HandleInventoryChanged;
 		EventBus.OnWorkerHireRequested -= HireWorker;
 		EventBus.OnWorkerReleaseRequested -= ReleaseWorker;
 		EventBus.OnWorkerAssignRequested -= AssignWorker;
+
+		if (ItemStoragePlayer.Instance != null)
+			ItemStoragePlayer.Instance.OnSlotUpdated -= HandleInventoryChanged;
 	}
 
 	#region SUSTENANCE_AND_UPKEEP
@@ -94,41 +98,41 @@ public class WorkerManager : MonoBehaviour
 	private void HandleDayChanged(object sender, TimeSpan time) => PayDailyUpkeep();
 
 	/// <summary>
-	/// Calculates the total sustenance value of all items in the player's inventory.
+	/// Recalculates total sustenance available across all food items in the player's inventory.
 	/// </summary>
 	private void RecalculateSustenance()
 	{
+		if (ItemStoragePlayer.Instance == null)
+			return;
+
 		int newSustenance = 0;
 
+		// 1. Sum sustenance values of all food items in player storage
 		for (int i = 0; i < ItemStoragePlayer.Instance.StorageCapacity; i++)
 		{
 			ItemInstance item = ItemStoragePlayer.Instance.GetItem(i);
-
 			if (item == null || item.DataSo == null)
 				continue;
 
-			// Check for any items with a food property
 			if (item.DataSo.TryGetProperty(out ItemPropertyFood foodProperty))
 				newSustenance += foodProperty.SustenanceValue*item.stackSize;
 		}
 
-		// If value has changed, broadcast it
+		// 2. Broadcast updated sustenance total only if it changed
 		if (newSustenance != CurrentSustenance)
 		{
 			CurrentSustenance = newSustenance;
-			EventBus.RequestTotalSustenanceChanged(CurrentSustenance);
+			EventBus.NotifyTotalSustenanceChanged(CurrentSustenance);
 		}
 	}
 
 	/// <summary>
-	/// Calculate the total daily salary of all hired workers
+	/// Calculates the combined daily salary of all hired workers.
 	/// </summary>
-	/// <returns></returns>
 	public int GetTotalDailySalary()
 	{
 		int totalSalary = 0;
 
-		// 1. Loop through all hired workers and add their salaries
 		foreach (WorkerHired workerData in _hiredWorkersList)
 			totalSalary += workerData.Salary;
 
@@ -136,9 +140,8 @@ public class WorkerManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Calculate the total daily sustenance required of all hired workers
+	/// Calculates the combined daily sustenance required by all hired workers.
 	/// </summary>
-	/// <returns></returns>
 	public int GetTotalDailySustenance()
 	{
 		int totalSustenance = 0;
@@ -149,64 +152,50 @@ public class WorkerManager : MonoBehaviour
 		return totalSustenance;
 	}
 
+	/// <summary>
+	/// Evaluates daily food and salary upkeep for all hired workers and updates their upkeep flags.
+	/// </summary>
 	private void PayDailyUpkeep()
 	{
-		// 1. Check if we actually have workers
+		// 1. Skip upkeep if there are no hired workers
 		if (_hiredWorkersList.Count == 0)
 			return;
 
+		// 2. Evaluate sustenance availability and update each worker's hunger flag
 		int totalSustenanceRequired = GetTotalDailySustenance();
+		bool hasEnoughSustenance = CurrentSustenance >= totalSustenanceRequired;
 
-		// 2. If we have enough sustenance, feed the workers!
-		if (CurrentSustenance >= totalSustenanceRequired)
-		{
-			foreach (WorkerHired workerData in _hiredWorkersList)
-			{
-				// If the worker was previously hungry, update their status as they have been fed!
-				if (workerData.Status == WorkerStatus.Hungry)
-				{
-					WorkerStatus newStatus = workerData.AssignmentType == WorkerAssignmentType.None ? WorkerStatus.Available : WorkerStatus.Assigned;
-					workerData.SetStatus(newStatus);
-				}
-			}
-		}
-		// 3. If we don't have enough sustenance, set workers to Hungry
-		else
-		{
-			foreach (WorkerHired workerData in _hiredWorkersList)
-				workerData.SetStatus(WorkerStatus.Hungry);
-		}
+		foreach (WorkerHired workerData in _hiredWorkersList)
+			workerData.SetHungry(!hasEnoughSustenance);
 
-		// 4. Consume FOod Logic implement later
+		// 3. TODO: Consume food items from storage when food consumption is implemented
 
-		// 5. Check if we have enough Gold
+		// 4. TODO: Check player gold, pay daily salary, and update workerData.SetUnpaid(...)
 
-		// 6. Set worker status
-
-		// 7. Pay Gold
-
-		EventBus.RequestWorkerDataChanged();
+		// 5. Notify listeners that worker states may have changed
+		EventBus.NotifyWorkerDataChanged();
 	}
 
 	#endregion
 
-	#region ASSIGNMENT_AND_STATION
+	#region RECRUITMENT_AND_ASSIGNMENT
 
 	/// <summary>
-	/// Refreshes the recruit pool list with new workers generated by the worker recruit generator.
+	/// Clears and regenerates the recruit pool from the configured WorkerGenerationProfile.
 	/// </summary>
 	public void RefreshRecruitPool()
 	{
+		// 1. Clear existing recruit pool
 		_recruitPoolList.Clear();
 
 		if (_workerGenerationProfile == null)
 		{
-			Debug.LogWarning("WorkerManageR: WorkerRecruitGenerator is null.");
-			EventBus.RequestWorkerDataChanged();
+			Debug.LogWarning("WorkerManager: No WorkerGenerationProfile assigned.");
+			EventBus.NotifyWorkerDataChanged();
 			return;
 		}
 
-		// 1. Tell the Recruit API to generate a new pool of recruits and add it to the list
+		// 2. Generate a new batch of recruits and populate the pool
 		List<WorkerHired> generatedRecruitsList = _workerRecruitGenerator.GenerateRecruitPool();
 		foreach (WorkerHired workerData in generatedRecruitsList)
 		{
@@ -214,54 +203,88 @@ public class WorkerManager : MonoBehaviour
 				_recruitPoolList.Add(workerData);
 		}
 
-		EventBus.RequestWorkerDataChanged();
+		// 3. Notify UI and listeners that the recruit pool updated
+		EventBus.NotifyWorkerDataChanged();
 	}
 
+	/// <summary>
+	/// Moves a recruit from the recruit pool into the hired worker roster.
+	/// </summary>
 	public void HireWorker(WorkerHired workerHired)
 	{
-		// Safety Check
 		if (workerHired == null || !_recruitPoolList.Contains(workerHired))
 			return;
 
-		// 1. Remove the recruit from the recruit pool list
+		// 1. Move worker from recruit pool to hired roster
 		_recruitPoolList.Remove(workerHired);
-
-		// 2. Add the worker to the hired workers list
 		_hiredWorkersList.Add(workerHired);
 
-		EventBus.RequestWorkerDataChanged();
+		// 2. Notify listeners that worker lists changed
+		EventBus.NotifyWorkerDataChanged();
 	}
 
+	/// <summary>
+	/// Unassigns a hired worker from any active station and removes them from the roster.
+	/// </summary>
 	public void ReleaseWorker(WorkerHired workerHired)
 	{
-		// Safety Check
 		if (workerHired == null || !_hiredWorkersList.Contains(workerHired))
 			return;
 
-		// 1. Remove the Worker from assigned station
+		// 1. Unassign the worker from their current station
 		workerHired.AssignWorker(null);
 
-		// 2. Remove the worker from the hired workers list
+		// 2. Remove the worker from the hired roster
 		_hiredWorkersList.Remove(workerHired);
 
-		EventBus.RequestWorkerDataChanged();
+		// 3. Notify listeners that worker lists changed
+		EventBus.NotifyWorkerDataChanged();
 	}
 
+	/// <summary>
+	/// Assigns a hired worker to a station (or unassigns them when station is null) and broadcasts the update.
+	/// </summary>
 	public void AssignWorker(WorkerHired workerHired, IWorkerStation station)
 	{
 		if (workerHired == null || !_hiredWorkersList.Contains(workerHired))
 			return;
 
 		if (workerHired.AssignWorker(station))
-			EventBus.RequestWorkerDataChanged();
+			EventBus.NotifyWorkerDataChanged();
 	}
 
 	/// <summary>
-	/// Get a list of workers assigned to a given specific station
+	/// Unassigns all workers currently assigned to a station (e.g., when that station is destroyed)
+	/// and broadcasts a single worker data update.
+	/// </summary>
+	public void UnassignWorkersFromStation(IWorkerStation station)
+	{
+		if (station == null || station.WorkerCurrentCount == 0)
+			return;
+
+		// 1. Copy references before mutating the station's assigned worker list
+		bool anyUnassigned = false;
+		for (int i = station.AssignedWorkersList.Count - 1; i >= 0; i--)
+		{
+			WorkerHired worker = station.AssignedWorkersList[i];
+			if (worker != null && worker.AssignWorker(null))
+				anyUnassigned = true;
+		}
+
+		// 2. Broadcast a single update if at least one worker was unassigned
+		if (anyUnassigned)
+			EventBus.NotifyWorkerDataChanged();
+	}
+
+	#endregion
+
+	#region WORKER_QUERIES_AND_MULTIPLIERS
+
+	/// <summary>
+	/// Returns a list of all hired workers currently assigned to stations of the specified type.
 	/// </summary>
 	public List<WorkerHired> GetWorkersAssignedToStation(WorkerAssignmentType assignmentType)
 	{
-		// 1. Create a list for the workers assigned to the station
 		List<WorkerHired> assignedWorkersList = new List<WorkerHired>();
 
 		foreach (WorkerHired workerData in _hiredWorkersList)
@@ -269,23 +292,46 @@ public class WorkerManager : MonoBehaviour
 			if (workerData.AssignmentType == assignmentType)
 				assignedWorkersList.Add(workerData);
 		}
+
 		return assignedWorkersList;
 	}
 
-	public float GetWorkerWorkMultiplier(WorkerAssignmentType assignmentType)
+	/// <summary>
+	/// Shared helper that calculates the combined work speed multiplier for any collection of assigned workers.
+	/// Used by individual stations (e.g., Alchemy) for per-station speed scaling.
+	/// </summary>
+	public static float CalculateLocalWorkMultiplier(IReadOnlyList<WorkerHired> assignedWorkersList)
 	{
-		// 1. Get the list of assigned workers from the given station
-		List<WorkerHired> assignedWorkersList = GetWorkersAssignedToStation(assignmentType);
-
-		// 2. If there are no workers, just return 
-		if (assignedWorkersList.Count == 0)
+		// 1. Base multiplier with no assigned workers is 1.0
+		if (assignedWorkersList == null || assignedWorkersList.Count == 0)
 			return 1f;
 
+		// 2. Add each worker's positive work bonus onto the base multiplier
+		float totalMultiplier = 1f;
+		for (int i = 0; i < assignedWorkersList.Count; i++)
+		{
+			WorkerHired workerData = assignedWorkersList[i];
+			if (workerData != null)
+				totalMultiplier += workerData.GetWorkBonus();
+		}
+
+		return totalMultiplier;
+	}
+
+	/// <summary>
+	/// Calculates the combined work speed multiplier across all workers assigned to a global station type
+	/// (e.g., Research). Iterates directly to avoid per-frame allocations in Update loops.
+	/// </summary>
+	public float CalculateGlobalWorkMultiplier(WorkerAssignmentType assignmentType)
+	{
 		float totalMultiplier = 1f;
 
-		// 3. Iterate through the list of assigned workers and calculate the total multiplier
-		foreach (WorkerHired workerData in assignedWorkersList)
-			totalMultiplier += workerData.GetWorkMultiplier() - 1f;
+		for (int i = 0; i < _hiredWorkersList.Count; i++)
+		{
+			WorkerHired workerData = _hiredWorkersList[i];
+			if (workerData != null && workerData.AssignmentType == assignmentType)
+				totalMultiplier += workerData.GetWorkBonus();
+		}
 
 		return totalMultiplier;
 	}

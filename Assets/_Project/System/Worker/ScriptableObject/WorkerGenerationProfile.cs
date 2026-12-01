@@ -1,7 +1,7 @@
 using UnityEngine;
 /// <summary>
-/// Defines the profile for generating a recruit worker.
-/// Stats, name pool, refresh rules.
+/// Static configuration profile for generating recruitable workers.
+/// Defines recruit pool size, name and portrait pools, and stat ranges.
 /// </summary>
 [CreateAssetMenu(fileName = "Worker_Generation_Profile", menuName = "Worker/Generation Profile")]
 public class WorkerGenerationProfile : ScriptableObject
@@ -34,6 +34,7 @@ public class WorkerGenerationProfile : ScriptableObject
 
 	private void OnValidate()
 	{
+		// Clamp recruitment and stat bounds so min values never exceed max values
 		RecruitPoolSize = Mathf.Max(0, RecruitPoolSize);
 
 		SkillLevelMin = Mathf.Max(1, SkillLevelMin);
