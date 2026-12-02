@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 09aeaa49b3208ab4c80d01299ec43cde, type: 3}
   m_Name: Worker_Specialty_Book_Nerd
   m_EditorClassIdentifier: Assembly-CSharp::WorkerSpecialtySo
-  <SpecialtyID>k__BackingField: 
-  <DisplayName>k__BackingField: 
-  <Description>k__BackingField: 
+  <SpecialtyID>k__BackingField: Worker_Specialty_Book_Nerd
+  <DisplayName>k__BackingField: Book Nerd
+  <Description>k__BackingField: Obsessed with researching academia
   <Icon>k__BackingField: {fileID: 0}
-  <TargetStationType>k__BackingField: 0
+  <TargetStationType>k__BackingField: 3
   <WorkBonus>k__BackingField: 0.25

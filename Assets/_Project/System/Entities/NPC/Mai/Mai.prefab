@@ -392,6 +392,10 @@ PrefabInstance:
       propertyPath: m_labelHash
       value: 1.3971405e-28
       objectReference: {fileID: 0}
+    - target: {fileID: 7178337551593566575, guid: c97aa17d95a1c2b41b1bf599355a5d61, type: 3}
+      propertyPath: m_SpriteLibraryAsset
+      value: 
+      objectReference: {fileID: 7108339969198208228, guid: 7b5759c91b626a6429acd0723c88dc53, type: 3}
     - target: {fileID: 7323937701070422547, guid: c97aa17d95a1c2b41b1bf599355a5d61, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.9081542
@@ -432,6 +436,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7784717602424025579, guid: c97aa17d95a1c2b41b1bf599355a5d61, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 4723107735738678597, guid: b6e95c8ab9bc1aa43b9015542050a92c, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
