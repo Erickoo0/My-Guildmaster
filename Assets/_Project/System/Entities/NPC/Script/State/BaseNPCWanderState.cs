@@ -2,6 +2,10 @@ using System.Collections.Generic;
 using UnityEngine;
 public abstract class BaseNPCWanderState : State<NPCController>
 {
+	public string stateName;
+
+	[Header("Pathing Logic")]
+	[SerializeField] protected bool walkInSequence = false;
 	protected readonly float _positionCheckInterval = 0.5f;
 	protected readonly float _stuckThreshold = 0.1f;
 	protected readonly float _stuckTimerMax = 5f;
@@ -16,34 +20,42 @@ public abstract class BaseNPCWanderState : State<NPCController>
 
 	[Header("Anti-Stuck Variables")]
 	protected float _stuckTimer;
-	public string stateName;
-
-	[Header("Pathing Logic")]
-	[SerializeField] protected bool walkInSequence = false;
 
 	// 1. Child classes must provide the correct POI IDs
 	protected virtual List<string> GetPOITargetIDs() => new List<string>();
 
 	public override void Enter()
 	{
-		// 1.  Tell the AI to start calculating paths again
-		if (controller.aiLerp != null)
-		{
-			controller.aiLerp.canSearch = true;
-			controller.aiLerp.canMove = true;
-		}
-
-		// 2. Reset state flags
+		// 1. Reset state flags and cached selection
+		_selectedPOI = null;
+		_IsMovingToTransit = false;
 		_stuckTimer = 0f;
 		_positionCheckTimer = _positionCheckInterval;
 		_lastPosition = controller.transform.position;
 
-		// 3. Ask the POI Registry for the POI objects
+		// 2. Ask the POI Registry for the POI objects
 		_poiList = POIRegistry.GetPOIByIDs(GetPOITargetIDs());
 
-		// 4. Set Destination
+		// 3. If valid POIs exist, enable pathfinding and pick a destination; otherwise remain idle in place
 		if (_poiList.Count > 0)
+		{
+			if (controller.aiLerp != null)
+			{
+				controller.aiLerp.canSearch = true;
+				controller.aiLerp.canMove = true;
+			}
+
 			SetNewDestination();
+		} else
+		{
+			if (controller.aiLerp != null)
+			{
+				controller.aiLerp.canSearch = false;
+				controller.aiLerp.canMove = false;
+			}
+
+			controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
+		}
 	}
 
 	public override void Update()
@@ -51,8 +63,9 @@ public abstract class BaseNPCWanderState : State<NPCController>
 		// Safety Check
 		if (controller.aiLerp == null) return;
 
-		// 1. Pause state logic if knocked back
+		// 1. Pause state logic if knocked back or no valid destination is assigned
 		if (controller.EntityMover != null && controller.EntityMover.IsKnockedBack) return;
+		if (_selectedPOI == null) return;
 
 		// 2. Destination Arrival logic
 		if (!controller.aiLerp.pathPending && controller.aiLerp.reachedEndOfPath)
@@ -145,6 +158,8 @@ public abstract class BaseNPCWanderState : State<NPCController>
 
 	protected virtual void OnReachedDestination()
 	{
+		if (_selectedPOI == null) return;
+
 		// 1. Check if POI is a teleporter
 		if (!string.IsNullOrEmpty(_selectedPOI.TeleportPOI))
 		{
@@ -161,13 +176,13 @@ public abstract class BaseNPCWanderState : State<NPCController>
 				if (controller._rigidbody2D != null) controller._rigidbody2D.linearVelocity = Vector2.zero;
 
 				controller.currentLocation = teleportTarget.Location;
-				controller.EntityAnimator.FaceDirection(teleportTarget.lookDirection);
+				controller.EntityAnimator?.FaceDirection(teleportTarget.lookDirection);
 			} else
 				Debug.LogWarning($"[{controller.gameObject.name}] Teleport failed! Could not find POI with ID: '{_selectedPOI.TeleportPOI}' in the POIRegistry.");
 		} else // If not a teleporter, normal arrival
 		{
 			controller.currentLocation = _selectedPOI.Location;
-			controller.EntityAnimator.FaceDirection(_selectedPOI.lookDirection);
+			controller.EntityAnimator?.FaceDirection(_selectedPOI.lookDirection);
 		}
 
 		// Check if we just arrived at a transit POI, if so, skip idle, and keep moving

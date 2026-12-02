@@ -71,8 +71,9 @@ public class NPCController : ControllerBase
 
 	protected virtual void Start()
 	{
-		// Start by entering the spawn state 
-		StateMachine.SetupState(IdleState);
+		// Start by entering the spawn state only if no scheduled state was set during runtime spawning
+		if (StateMachine.CurrentState == null)
+			StateMachine.SetupState(IdleState);
 	}
 
 	protected override void Update()
@@ -88,6 +89,35 @@ public class NPCController : ControllerBase
 			EvaluateOverrideStates();
 			evaluationTimer = 0f;
 		}
+	}
+
+	/// <summary>
+	/// Replaces this NPC's work POI list with a new set of POI IDs and immediately redirects them
+	/// if they are currently scheduled to work.
+	/// </summary>
+	public void SetWorkPOIs(IReadOnlyList<string> workPoiIds)
+	{
+		// 1. Ensure schedule data exists and assign a fresh copy so instances never share list references
+		if (NpcScheduleData == null)
+			NpcScheduleData = new NPCScheduleData();
+
+		NpcScheduleData.WorkPOIList = workPoiIds != null
+			? new List<string>(workPoiIds)
+			: new List<string>();
+
+		// 2. If the NPC is currently on their work shift and not overridden, re-enter WorkState immediately
+		if (!IsOverrideState && _scheduleController != null && _scheduleController.CurrentScheduledState == WorkState)
+		{
+			StateMachine.ChangeState(WorkState);
+		}
+	}
+
+	/// <summary>
+	/// Immediately evaluates the NPC's schedule against the current world time.
+	/// </summary>
+	public void EvaluateCurrentSchedule()
+	{
+		_scheduleController?.EvaluateCurrentSchedule();
 	}
 
 	public void EvaluateOverrideStates()

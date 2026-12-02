@@ -6,14 +6,35 @@ public class NPCScheduleController : MonoBehaviour
 	private NPCController _npcController;
 	public State CurrentScheduledState { get; private set; }
 
-	private void Start()
+	private void Awake()
 	{
 		_npcController = GetComponent<NPCController>();
+	}
+
+	private void Start()
+	{
+		// Immediately sync runtime-spawned NPCs to the active world hour if not already scheduled
+		if (CurrentScheduledState == null && WorldTime.HasInitializedTime)
+			EvaluateCurrentSchedule();
 	}
 
 	private void OnEnable() => EventBus.OnWorldTimeChanged += HandleTimeChanged;
 
 	private void OnDisable() => EventBus.OnWorldTimeChanged -= HandleTimeChanged;
+
+	/// <summary>
+	/// Immediately evaluates this NPC's schedule using the current world time.
+	/// Prevents runtime-spawned NPCs from waiting until the next in-game minute tick.
+	/// </summary>
+	public void EvaluateCurrentSchedule()
+	{
+		if (!WorldTime.HasInitializedTime || _npcController == null)
+			return;
+
+		int currentHour = WorldTime.CurrentWorldTime.Hours;
+		_lastCheckedHour = currentHour;
+		EvaluateSchedule(currentHour);
+	}
 
 	private void HandleTimeChanged(object sender, TimeSpan time)
 	{

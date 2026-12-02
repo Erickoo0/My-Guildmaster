@@ -44,13 +44,14 @@ public class WorldTimeCalendar : MonoBehaviour
 		if (CurrentDay != _previousDay)
 		{
 			_previousDay = CurrentDay;
-			OnNewDayStarted();
+			OnNewDayStarted(sender, time);
 		}
 	}
 
-	private void OnNewDayStarted()
+	private void OnNewDayStarted(object sender, TimeSpan time)
 	{
 		// New Day Started logic later
+		EventBus.NotifyDayChanged(sender, time);
 	}
 
 	// Helper method to pass the date to other scripts

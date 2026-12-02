@@ -30,10 +30,13 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 	private NPCController _npcController;
 	public string[] CurrentSpeechBubble => GetSpeechBubbleForCurrentState();
 
-	private void Start()
+	private void Awake()
 	{
 		_npcController = GetComponent<NPCController>();
+	}
 
+	private void Start()
+	{
 		// Evaluate the daily dialogue immediately for the first time
 		EvaluateDailyDialogue(this, TimeSpan.Zero);
 	}
@@ -70,8 +73,23 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 
 	public DialogueGroup CurrentDialogueGroup => GetDialogueForCurrentState();
 
+	/// <summary>
+	/// Overrides this NPC's display name and portrait at runtime (used for spawned guild workers).
+	/// </summary>
+	public void InitializeIdentity(string workerName, Sprite portrait)
+	{
+		if (!string.IsNullOrEmpty(workerName))
+			dialogueName = workerName;
+
+		if (portrait != null)
+			dialoguePortrait = portrait;
+	}
+
 	private void EvaluateDailyDialogue(object sender, TimeSpan time)
 	{
+		if (npcDialogueData == null)
+			return;
+
 		// Pass the DialogueGroup Array to the SelectGroup method for each state
 		_dailyDefaultGroup = SelectGroup(npcDialogueData.DefaultDialogueNode);
 		_dailyHomeGroup = SelectGroup(npcDialogueData.HomeDialogueNode);
@@ -132,9 +150,13 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 	/// </summary>
 	private DialogueGroup GetDialogueForCurrentState()
 	{
+		if (npcDialogueData == null) return null;
+
 		// 1. Check for global override DialogueGroups (ex: quest turn in)
 		DialogueGroup globalPriorityGroup = SelectGroup(npcDialogueData.GlobalDialogueNodes);
 		if (globalPriorityGroup != null) return globalPriorityGroup;
+
+		if (_npcController == null) return _dailyDefaultGroup;
 
 		// 2. Check if in Override State and use its DialogueNode
 		if (_npcController.IsOverrideState && _npcController.OverrideState is IStateOverrider stateOverrider)
@@ -161,9 +183,11 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 	/// </summary>
 	private string[] GetSpeechBubbleForCurrentState()
 	{
+		if (speechBubbleData == null) return null;
+
 		// 1. Get the Schedule ControllerEntity
 		var scheduleController = GetComponent<NPCScheduleController>();
-		if (scheduleController == null) return speechBubbleData.DefaultSpeechBubbles;
+		if (scheduleController == null || _npcController == null) return speechBubbleData.DefaultSpeechBubbles;
 
 		var scheduledState = scheduleController.CurrentScheduledState;
 

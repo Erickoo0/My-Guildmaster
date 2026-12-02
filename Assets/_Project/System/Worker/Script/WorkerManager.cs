@@ -40,12 +40,24 @@ public class WorkerManager : MonoBehaviour
 	[Header("References")]
 	[SerializeField] private WorkerGenerationProfile _workerGenerationProfile;
 
+	[Header("Worker NPC Spawning")]
+	[SerializeField] private NPCController _workerNpcPrefab;
+	[SerializeField] private Transform _spawnedWorkersParent;
+	[HierarchySelector(typeof(PointOfInterest))]
+	[SerializeField] private string _workerSpawnPOIId = "POI_Guild_Player_Interior_Entrance";
+	[SerializeField] private GameLocation _defaultSpawnLocation = GameLocation.Guild_Player_Interior;
+	[HierarchySelector(typeof(PointOfInterest))]
+	[SerializeField] private List<string> _unassignedWorkPOIIds = new List<string>
+	{
+		"POI_Guild_Player_Interior_Entrance"
+	};
+
 	private readonly List<WorkerHired> _hiredWorkersList = new List<WorkerHired>();
 	private readonly List<WorkerHired> _recruitPoolList = new List<WorkerHired>();
+	private readonly Dictionary<WorkerHired, NPCController> _spawnedWorkerNpcs = new Dictionary<WorkerHired, NPCController>();
 	private bool _isConsumingFood;
 
 	private WorkerRecruitGenerator _workerRecruitGenerator;
-
 	public static WorkerManager Instance { get; private set; }
 
 	public int CurrentSustenance { get; private set; }
@@ -328,7 +340,7 @@ public class WorkerManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Spends gold for the recruit's HireCost and moves them into the hired worker roster.
+	/// Spends gold for the recruit's HireCost, moves them into the hired roster, and spawns their world NPC.
 	/// </summary>
 	public void HireWorker(WorkerHired workerHired)
 	{
@@ -349,12 +361,15 @@ public class WorkerManager : MonoBehaviour
 		_recruitPoolList.Remove(workerHired);
 		_hiredWorkersList.Add(workerHired);
 
-		// 3. Notify listeners that worker lists changed
+		// 3. Spawn the worker's physical NPC inside the guild
+		SpawnWorkerNpc(workerHired);
+
+		// 4. Notify listeners that worker lists changed
 		EventBus.NotifyWorkerDataChanged();
 	}
 
 	/// <summary>
-	/// Unassigns a hired worker from any active station and removes them from the roster.
+	/// Unassigns a hired worker from any active station, despawns their NPC, and removes them from the roster.
 	/// </summary>
 	public void ReleaseWorker(WorkerHired workerHired)
 	{
@@ -364,15 +379,19 @@ public class WorkerManager : MonoBehaviour
 		// 1. Unassign the worker from their current station
 		workerHired.AssignWorker(null);
 
-		// 2. Remove the worker from the hired roster
+		// 2. Despawn the worker's world NPC
+		DespawnWorkerNpc(workerHired);
+
+		// 3. Remove the worker from the hired roster
 		_hiredWorkersList.Remove(workerHired);
 
-		// 3. Notify listeners that worker lists changed
+		// 4. Notify listeners that worker lists changed
 		EventBus.NotifyWorkerDataChanged();
 	}
 
 	/// <summary>
-	/// Assigns a hired worker to a station (or unassigns them when station is null) and broadcasts the update.
+	/// Assigns a hired worker to a station (or unassigns them when station is null),
+	/// updates their NPC's work POIs, and broadcasts the update.
 	/// </summary>
 	public void AssignWorker(WorkerHired workerHired, IWorkerStation station)
 	{
@@ -380,12 +399,15 @@ public class WorkerManager : MonoBehaviour
 			return;
 
 		if (workerHired.AssignWorker(station))
+		{
+			SyncWorkerNpcWorkPOIs(workerHired);
 			EventBus.NotifyWorkerDataChanged();
+		}
 	}
 
 	/// <summary>
-	/// Unassigns all workers currently assigned to a station (e.g., when that station is destroyed)
-	/// and broadcasts a single worker data update.
+	/// Unassigns all workers currently assigned to a station (e.g., when that station is destroyed),
+	/// redirects their NPCs back to unassigned guild POIs, and broadcasts a single worker data update.
 	/// </summary>
 	public void UnassignWorkersFromStation(IWorkerStation station)
 	{
@@ -398,12 +420,123 @@ public class WorkerManager : MonoBehaviour
 		{
 			WorkerHired worker = station.AssignedWorkersList[i];
 			if (worker != null && worker.AssignWorker(null))
+			{
+				SyncWorkerNpcWorkPOIs(worker);
 				anyUnassigned = true;
+			}
 		}
 
 		// 2. Broadcast a single update if at least one worker was unassigned
 		if (anyUnassigned)
 			EventBus.NotifyWorkerDataChanged();
+	}
+
+	#endregion
+
+	#region WORKER_NPC_MANAGEMENT
+
+	/// <summary>
+	/// Returns the active world NPCController for the given hired worker, or null if not spawned.
+	/// </summary>
+	public NPCController GetWorkerNpc(WorkerHired workerHired)
+	{
+		if (workerHired == null)
+			return null;
+
+		return _spawnedWorkerNpcs.TryGetValue(workerHired, out NPCController npc) ? npc : null;
+	}
+
+	/// <summary>
+	/// Instantiates the generic worker NPC prefab at the guild entrance POI and initializes their identity and schedule.
+	/// </summary>
+	private void SpawnWorkerNpc(WorkerHired workerHired)
+	{
+		if (workerHired == null)
+			return;
+
+		if (_workerNpcPrefab == null)
+		{
+			Debug.LogWarning("WorkerManager: No worker NPC prefab assigned. Skipping NPC spawn.");
+			return;
+		}
+
+		// 1. Resolve spawn position and GameLocation from the configured guild entrance POI
+		Vector3 spawnPosition = transform.position;
+		GameLocation spawnLocation = _defaultSpawnLocation;
+
+		PointOfInterest spawnPoi = POIRegistry.GetPOIByID(_workerSpawnPOIId);
+		if (spawnPoi != null)
+		{
+			spawnPosition = spawnPoi.transform.position;
+			spawnLocation = spawnPoi.Location;
+		} else
+		{
+			Debug.LogWarning($"WorkerManager: Spawn POI '{_workerSpawnPOIId}' not found in POIRegistry. Falling back to WorkerManager position.");
+		}
+
+		// 2. Instantiate the worker NPC prefab and set up world placement
+		NPCController workerNpc = Instantiate(_workerNpcPrefab, spawnPosition, Quaternion.identity, _spawnedWorkersParent);
+		workerNpc.gameObject.name = $"Worker_{workerHired.WorkerName}";
+		workerNpc.currentLocation = spawnLocation;
+
+		if (workerNpc.aiLerp != null)
+			workerNpc.aiLerp.Teleport(spawnPosition);
+
+		// 3. Apply the generated worker's name and portrait to the NPC component
+		if (workerNpc.TryGetComponent(out Npc npcComponent))
+			npcComponent.InitializeIdentity(workerHired.WorkerName, workerHired.WorkerPortrait);
+
+		// 4. Register the spawned NPC, assign initial unassigned work POIs, and immediately evaluate current schedule
+		_spawnedWorkerNpcs[workerHired] = workerNpc;
+		SyncWorkerNpcWorkPOIs(workerHired);
+		workerNpc.EvaluateCurrentSchedule();
+	}
+
+	/// <summary>
+	/// Destroys the spawned NPC GameObject for a released worker and removes it from tracking.
+	/// </summary>
+	private void DespawnWorkerNpc(WorkerHired workerHired)
+	{
+		if (workerHired == null || !_spawnedWorkerNpcs.TryGetValue(workerHired, out NPCController workerNpc))
+			return;
+
+		_spawnedWorkerNpcs.Remove(workerHired);
+
+		if (workerNpc != null)
+			Destroy(workerNpc.gameObject);
+	}
+
+	/// <summary>
+	/// Updates a hired worker's NPC WorkPOIList to match their assigned station's work POIs
+	/// (or falls back to unassigned guild POIs when not assigned to a station).
+	/// </summary>
+	private void SyncWorkerNpcWorkPOIs(WorkerHired workerHired)
+	{
+		if (workerHired == null || !_spawnedWorkerNpcs.TryGetValue(workerHired, out NPCController workerNpc) || workerNpc == null)
+			return;
+
+		// 1. Prefer the assigned station's work POI array when the worker is assigned to a station with valid POIs
+		IReadOnlyList<string> targetWorkPOIs = null;
+		if (workerHired.CurrentStation != null
+			&& workerHired.CurrentStation.WorkPOIIds != null
+			&& workerHired.CurrentStation.WorkPOIIds.Count > 0)
+		{
+			targetWorkPOIs = workerHired.CurrentStation.WorkPOIIds;
+		} else if (_unassignedWorkPOIIds != null && _unassignedWorkPOIIds.Count > 0)
+		{
+			// 2. Fallback to configured unassigned guild hangout POIs
+			targetWorkPOIs = _unassignedWorkPOIIds;
+		} else if (!string.IsNullOrEmpty(_workerSpawnPOIId))
+		{
+			// 3. Final fallback to the guild entrance spawn POI so work state never receives an empty list
+			targetWorkPOIs = new List<string>
+			{
+				_workerSpawnPOIId
+			};
+		}
+
+		// 4. Push the updated work POIs to the NPC (immediately redirects them if currently on work schedule)
+		workerNpc.SetWorkPOIs(targetWorkPOIs);
 	}
 
 	#endregion

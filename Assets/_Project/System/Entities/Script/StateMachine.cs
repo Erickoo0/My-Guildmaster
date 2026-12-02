@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 public class StateMachine : MonoBehaviour
 {
 	public State CurrentState { get; private set; }
@@ -17,7 +17,7 @@ public class StateMachine : MonoBehaviour
 	{
 		if (newState == null) return;
 
-		CurrentState.Exit();
+		CurrentState?.Exit();
 		CurrentState = newState;
 		CurrentState.Enter();
 	}

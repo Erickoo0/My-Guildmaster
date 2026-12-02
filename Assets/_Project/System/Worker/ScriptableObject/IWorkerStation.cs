@@ -9,6 +9,7 @@ public interface IWorkerStation
 	int WorkerMaxCount { get; }
 	int WorkerCurrentCount { get; }
 	IReadOnlyList<WorkerHired> AssignedWorkersList { get; }
+	IReadOnlyList<string> WorkPOIIds { get; }
 
 	/// <summary>
 	/// Attempts to add a worker to this station's slot list.

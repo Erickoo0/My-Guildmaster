@@ -17,7 +17,7 @@ public static class EventBus
 	public static void RequestUpdateWorldTime(object sender, TimeSpan time) => OnWorldTimeChanged?.Invoke(sender, time);
 
 	public static event EventHandler<TimeSpan> OnDayChanged;
-	public static void RequestDayChanged(object sender, TimeSpan time) => OnDayChanged?.Invoke(sender, time);
+	public static void NotifyDayChanged(object sender, TimeSpan time) => OnDayChanged?.Invoke(sender, time);
 
 	//-----------------------Stat/Flag Events--------------------------
 	public static event Action<FlagKeys.GameFlag, bool> OnGameFlagChanged;

@@ -6,10 +6,13 @@ public static class POIRegistry
 
 	public static void Add(PointOfInterest POI)
 	{
-		if (string.IsNullOrEmpty(POI.ID)) return;
+		if (POI == null || string.IsNullOrEmpty(POI.ID)) return;
 
-		if (POIRegistryDict.ContainsKey(POI.ID))
+		if (POIRegistryDict.TryGetValue(POI.ID, out PointOfInterest existingPOI))
 		{
+			// Ignore harmless re-registration of the same POI instance
+			if (existingPOI == POI) return;
+
 			Debug.LogWarning($"POI Registry: Duplicate ID '{POI.ID}'");
 			return;
 		}
@@ -19,7 +22,7 @@ public static class POIRegistry
 
 	public static void Remove(PointOfInterest POI)
 	{
-		if (string.IsNullOrEmpty(POI.ID)) return;
+		if (POI == null || string.IsNullOrEmpty(POI.ID)) return;
 
 		if (POIRegistryDict.TryGetValue(POI.ID, out PointOfInterest registeredPoi) && registeredPoi == POI)
 		{
@@ -27,16 +30,39 @@ public static class POIRegistry
 		}
 	}
 
+	/// <summary>
+	/// Returns true if this exact POI instance is currently registered under its ID.
+	/// </summary>
+	public static bool IsRegistered(PointOfInterest POI)
+	{
+		if (POI == null || string.IsNullOrEmpty(POI.ID))
+			return false;
+
+		return POIRegistryDict.TryGetValue(POI.ID, out PointOfInterest registeredPoi) && registeredPoi == POI;
+	}
+
+	/// <summary>
+	/// Returns true if the given ID is already registered by a different PointOfInterest instance.
+	/// </summary>
+	public static bool IsIDTakenByOther(string id, PointOfInterest requester)
+	{
+		if (string.IsNullOrEmpty(id))
+			return false;
+
+		return POIRegistryDict.TryGetValue(id, out PointOfInterest registeredPoi) && registeredPoi != requester;
+	}
+
 	public static List<PointOfInterest> GetPOIByIDs(List<string> ids)
 	{
 		// 1. Create an empty container to hold POIs we find
 		List<PointOfInterest> orderedResults = new List<PointOfInterest>();
+		if (ids == null) return orderedResults;
 
 		// 2.  Loop through the list of IDs in a specific list assigned
 		// Foreach respects the order of the list, so we can use it to find POIs in the correct order
 		foreach (string id in ids)
 		{
-			// Safety CHeck
+			// Safety Check
 			if (string.IsNullOrEmpty(id)) continue;
 
 			// 3. Search the "Master Registry" (POIList) for a POI that has a matching ID string.

@@ -30,9 +30,8 @@ public class NPCIdleState : BaseNPCIdleState
 	public override void Update()
 	{
 		if (_idleTime > 0) _idleTime -= Time.deltaTime;
-		else
+		else if (_scheduleController != null && _scheduleController.CurrentScheduledState != null)
 			stateMachine.ChangeState(_scheduleController.CurrentScheduledState);
-
 	}
 
 	public override void PhysicsUpdate() {}
