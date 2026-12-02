@@ -1,129 +1,43 @@
 using Pathfinding;
 using System;
 using UnityEngine;
+/// <summary>
+/// AI entity kiting state for ranged mobs.
+/// Retreats along valid walkable A* paths while facing the target until reaching
+/// <see cref="EntityKiteStateBase.preferredDistance"/>, then transitions to an attack or chase state.
+/// </summary>
 [Serializable]
 public class EntityKiteState : EntityKiteStateBase
 {
 	private Vector3 _currentKiteDestination;
 
-	public override void Enter()
-	{
-		if (controller.AILerp == null)
-		{
-			Debug.LogError("EntityKiteState: AiLerp is null!");
-			stateMachine.ChangeState(controller.IdleState);
-			return;
-		}
-
-
-		controller.AILerp.canMove = true;
-		controller.AILerp.canSearch = true;
-
-		_recheckTimer = 0f;
-	}
-
-	public override void Update()
-	{
-		// 1. Target lost check
-		if (controller.CurrentTarget == null)
-		{
-			stateMachine.ChangeState(controller.IdleState);
-			return;
-		}
-
-		// 2. If knocked back
-		if (controller.EntityMover != null && controller.EntityMover.IsKnockedBack) return;
-
-		Vector2 currentPosition = controller.transform.position;
-		Vector2 targetPosition = controller.CurrentTarget.position;
-		float distanceToTarget = Vector2.Distance(currentPosition, targetPosition);
-
-		// 2. Check if far enough
-		if (distanceToTarget >= preferredDistance)
-		{
-			EntitySkillStateBase selectedAttack = controller.SkillController.GetRandomSkillState();
-
-			// If attack is valid and cooldown is over, change to attack state
-			if (selectedAttack != null)
-				stateMachine.ChangeState(selectedAttack);
-			else // Otherwise, change to chase state (which will just hold position until cooldown is over)
-				stateMachine.ChangeState(controller.ChaseState);
-
-			return;
-		}
-
-		// 3. Kitting Movement Logic
-		_recheckTimer -= Time.deltaTime;
-
-		if (_recheckTimer <= 0)
-		{
-			TrySetKiteDestination();
-			_recheckTimer = recheckPathInterval;
-		}
-
-		// 4. Animation Logic (face the player while backing up)
-		Vector2 currentVelocity = controller.AILerp.velocity;
-
-		// If moving, face the player
-		if (currentVelocity.magnitude > 0.01f)
-		{
-			Vector2 facePlayerDirection = (targetPosition - currentPosition).normalized;
-			controller.EntityAnimator.FaceDirection(facePlayerDirection);
-			controller.EntityAnimator.SetMoveAnimation(currentVelocity);
-
-		} else // Otherwise, just idle
-		{
-			controller.EntityAnimator.SetMoveAnimation(Vector2.zero);
-		}
-	}
-
-	public override void PhysicsUpdate() {}
-	public override void HandleInput() {}
-
-	public override void Exit()
-	{
-		//controller.AILerp.canSearch = false;
-		controller.AILerp.canMove = false;
-		controller.AILerp.destination = controller.transform.position;
-
-		controller.EntityMover?.SetMoveDirection(Vector2.zero);
-		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
-	}
+	#region KITE_PATHING
 
 	private void TrySetKiteDestination()
 	{
+		if (AstarPath.active == null || controller.CurrentTarget == null || controller.AILerp == null)
+			return;
+
 		Vector2 currentPosition = controller.transform.position;
 		Vector2 targetPosition = controller.CurrentTarget.position;
+		Vector2 awayDirection = (currentPosition - targetPosition).normalized;
 
-
-		Vector2 awayDirection =
-			(currentPosition - targetPosition).normalized;
-
-
-
-		// Try several angles instead of only straight backwards
+		// 1. Test straight back and fanned escape angles to avoid backing into dead-end walls
 		Vector2[] directions =
 		{
-			awayDirection, Quaternion.Euler(0, 0, 45)*awayDirection, Quaternion.Euler(0, 0, -45)*awayDirection, Quaternion.Euler(0, 0, 90)*awayDirection, Quaternion.Euler(0, 0, -90)*awayDirection
+			awayDirection, Quaternion.Euler(0f, 0f, 45f)*awayDirection, Quaternion.Euler(0f, 0f, -45f)*awayDirection, Quaternion.Euler(0f, 0f, 90f)*awayDirection, Quaternion.Euler(0f, 0f, -90f)*awayDirection
 		};
 
-
-
+		// 2. Pick the first walkable candidate with a valid reachable A* path
 		foreach (Vector2 direction in directions)
 		{
 			Vector3 testPosition = currentPosition + direction*kiteDistance;
 			NNInfo nearest = AstarPath.active.GetNearest(testPosition, NNConstraint.Default);
 
-			if (nearest.node == null) continue;
-
-
-			if (!nearest.node.Walkable) continue;
+			if (nearest.node == null || !nearest.node.Walkable) continue;
 
 			Vector3 validPosition = (Vector3)nearest.position;
-
-			// Confirm the path actually exists
 			ABPath path = ABPath.Construct(controller.transform.position, validPosition);
-
 			AstarPath.StartPath(path);
 			path.BlockUntilCalculated();
 
@@ -136,8 +50,93 @@ public class EntityKiteState : EntityKiteStateBase
 			}
 		}
 
-		// No valid kite position found
-		controller.AILerp.destination =
-			controller.transform.position;
+		// 3. Hold current position if completely cornered
+		controller.AILerp.destination = controller.transform.position;
 	}
+
+	#endregion
+
+	#region STATE_LIFECYCLE
+
+	public override void Enter()
+	{
+		if (controller.AILerp == null)
+		{
+			Debug.LogError($"EntityKiteState: AILerp is null on {controller.gameObject.name}!");
+			stateMachine.ChangeState(controller.IdleState);
+			return;
+		}
+
+		controller.AILerp.canMove = true;
+		controller.AILerp.canSearch = true;
+		_recheckTimer = 0f;
+	}
+
+	public override void Update()
+	{
+		// 1. Return to idle if the target was lost
+		if (controller.CurrentTarget == null)
+		{
+			stateMachine.ChangeState(controller.IdleState);
+			return;
+		}
+
+		// 2. Yield movement control while knocked back
+		if (controller.EntityMover != null && controller.EntityMover.IsKnockedBack)
+			return;
+
+		Vector2 currentPosition = controller.transform.position;
+		Vector2 targetPosition = controller.CurrentTarget.position;
+		float distanceToTarget = Vector2.Distance(currentPosition, targetPosition);
+
+		// 3. Re-engage once the entity has created enough spacing
+		if (distanceToTarget >= preferredDistance)
+		{
+			EntitySkillStateBase selectedAttack = controller.SkillController?.GetRandomSkillState();
+
+			if (selectedAttack != null)
+				stateMachine.ChangeState(selectedAttack);
+			else
+				stateMachine.ChangeState(controller.ChaseState);
+
+			return;
+		}
+
+		// 4. Periodically recalculate a walkable retreat destination
+		_recheckTimer -= Time.deltaTime;
+		if (_recheckTimer <= 0f)
+		{
+			TrySetKiteDestination();
+			_recheckTimer = recheckPathInterval;
+		}
+
+		// 5. Animate movement while keeping facing locked onto the target
+		Vector2 currentVelocity = controller.AILerp.velocity;
+		if (currentVelocity.magnitude > 0.01f)
+		{
+			Vector2 faceTargetDirection = (targetPosition - currentPosition).normalized;
+			controller.EntityAnimator?.FaceDirection(faceTargetDirection);
+			controller.EntityAnimator?.SetMoveAnimation(currentVelocity);
+		} else
+		{
+			controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
+		}
+	}
+
+	public override void Exit()
+	{
+		// 1. Stop pathfinding movement cleanly
+		if (controller.AILerp != null)
+		{
+			controller.AILerp.canSearch = false;
+			controller.AILerp.canMove = false;
+			controller.AILerp.destination = controller.transform.position;
+		}
+
+		// 2. Zero out entity movement and walk animations
+		controller.EntityMover?.SetMoveDirection(Vector2.zero);
+		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
+	}
+
+	#endregion
 }

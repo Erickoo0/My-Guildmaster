@@ -2,18 +2,18 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 /// <summary>
-/// API for handling player input and states.
-/// Centralized script for cached reference of other components.
+/// Central player controller that routes input events, tracks world mouse position,
+/// caches core player component references, and manages player state machine transitions.
 /// </summary>
 public class ControllerPlayer : ControllerBase
 {
-
 	[Header("References")]
 	[HideInInspector] public SkillControllerPlayer SkillController;
 	public SpriteRenderer PlayerSpriteRenderer;
 	public Collider2D PlayerCollider;
 
 	[Header("Movement Settings")]
+	[Tooltip("Duration of a dash in FixedUpdate physics ticks.")]
 	public float DefaultDashTime = 10f;
 	[HideInInspector] public bool DashInput;
 
@@ -27,10 +27,11 @@ public class ControllerPlayer : ControllerBase
 	private Camera _mainCam;
 	private Vector2 _rawInput;
 	private Vector2 _rawMousePosition;
+
 	public IStatProvider StatProvider { get; private set; }
 	public CinemachineImpulseSource CinemachineImpulseSource { get; private set; }
 
-	// Public Data for States to Read
+	// Public state data read by player states
 	public Vector2 MovementInput { get; private set; }
 	public Vector3 WorldMousePosition { get; private set; }
 
@@ -38,13 +39,13 @@ public class ControllerPlayer : ControllerBase
 	{
 		base.Awake();
 
-		// Cache references
+		// 1. Cache core player references
 		SkillController = GetComponent<SkillControllerPlayer>();
 		StatProvider = GetComponent<IStatProvider>();
 		_mainCam = Camera.main;
 		CinemachineImpulseSource = GetComponent<CinemachineImpulseSource>();
 
-		// Setup states
+		// 2. Bind each configured state to this controller and state machine
 		IdleState?.Setup(this, StateMachine);
 		MoveState?.Setup(this, StateMachine);
 		DashState?.Setup(this, StateMachine);
@@ -53,7 +54,7 @@ public class ControllerPlayer : ControllerBase
 
 	protected virtual void Start()
 	{
-		// Default to the idle state
+		// Default to the idle state on startup
 		StateMachine.SetupState(IdleState);
 	}
 
@@ -63,15 +64,12 @@ public class ControllerPlayer : ControllerBase
 
 		if (_mainCam != null)
 		{
-			// Calculate the distance from the camera to the ground plane (Z=0)
+			// 1. Project the screen-space cursor onto the 2D gameplay plane (Z = 0)
 			float distanceToPlane = Mathf.Abs(_mainCam.transform.position.z);
-
 			Vector3 mouseScreenPos = new Vector3(_rawMousePosition.x, _rawMousePosition.y, distanceToPlane);
-
-			// Convert to world space
 			Vector3 worldPos = _mainCam.ScreenToWorldPoint(mouseScreenPos);
 
-			// Lock Z to 0 for 2D gameplay
+			// 2. Lock Z to 0 for 2D top-down aiming
 			WorldMousePosition = new Vector3(worldPos.x, worldPos.y, 0f);
 		}
 	}
@@ -79,47 +77,68 @@ public class ControllerPlayer : ControllerBase
 	private void OnEnable() => EventBus.OnPlayerMovementToggleRequested += SetCanMove;
 	private void OnDisable() => EventBus.OnPlayerMovementToggleRequested -= SetCanMove;
 
-	// ---- Input Routing ----
+	#region MOVEMENT_CONTROL
+
+	/// <summary>
+	/// Locks or unlocks player movement, clearing active movement/dash inputs when locked
+	/// and restoring any currently held movement keys when unlocked.
+	/// </summary>
+	public void SetCanMove(bool canMove)
+	{
+		_canMove = canMove;
+
+		// 1. Halt active movement and clear buffered inputs when locking movement
+		if (!_canMove)
+		{
+			MovementInput = Vector2.zero;
+			EntityMover?.SetMoveDirection(Vector2.zero);
+			DashInput = false;
+		} else
+		{
+			// 2. Restore any directional keys still held by the player
+			MovementInput = _rawInput;
+		}
+	}
+
+	#endregion
+
+	#region INPUT_ROUTING
+
+	/// <summary>
+	/// Records raw directional movement input and forwards it while movement is unlocked.
+	/// </summary>
 	public void OnMove(InputAction.CallbackContext context)
 	{
-		// Always track input even if player is not moving
+		// 1. Always track raw input so held keys resume seamlessly when movement unlocks
 		_rawInput = context.ReadValue<Vector2>();
 
-		// Only update movement input if player can move
+		// 2. Apply movement input only while the player is allowed to move
 		if (_canMove)
 			MovementInput = _rawInput;
 	}
 
+	/// <summary>
+	/// Queues a dash request when the dash input is performed while movement is unlocked.
+	/// </summary>
 	public void OnDash(InputAction.CallbackContext context)
 	{
-		if (context.performed) DashInput = true;
+		if (_canMove && context.performed)
+			DashInput = true;
 	}
 
+	/// <summary>
+	/// Stores the latest screen-space pointer coordinates for world-space aiming.
+	/// </summary>
 	public void OnPoint(InputAction.CallbackContext context)
 	{
 		_rawMousePosition = context.ReadValue<Vector2>();
 	}
 
-	public void OnAttackM1(InputAction.CallbackContext context) => SkillController.TryTriggerSkill(0, context);
-	public void OnAttackQ(InputAction.CallbackContext context) => SkillController.TryTriggerSkill(1, context);
-	public void OnAttackE(InputAction.CallbackContext context) => SkillController.TryTriggerSkill(2, context);
-	public void OnAttackR(InputAction.CallbackContext context) => SkillController.TryTriggerSkill(3, context);
-	public void OnAttackF(InputAction.CallbackContext context) => SkillController.TryTriggerSkill(4, context);
+	public void OnAttackM1(InputAction.CallbackContext context) => SkillController?.TryTriggerSkill(0, context);
+	public void OnAttackQ(InputAction.CallbackContext context) => SkillController?.TryTriggerSkill(1, context);
+	public void OnAttackE(InputAction.CallbackContext context) => SkillController?.TryTriggerSkill(2, context);
+	public void OnAttackR(InputAction.CallbackContext context) => SkillController?.TryTriggerSkill(3, context);
+	public void OnAttackF(InputAction.CallbackContext context) => SkillController?.TryTriggerSkill(4, context);
 
-	// ---- Helper Methods ----
-	public void SetCanMove(bool canMove)
-	{
-		_canMove = canMove;
-
-		// Clear input for animator and state machine
-		if (!_canMove)
-		{
-			MovementInput = Vector2.zero;
-			EntityMover.SetMoveDirection(Vector2.zero);
-			DashInput = false;
-		} else
-		{
-			MovementInput = _rawInput;
-		}
-	}
+	#endregion
 }

@@ -1,5 +1,9 @@
-﻿using System;
+using System;
 using UnityEngine;
+/// <summary>
+/// Standard player locomotion state. Drives movement and walk animation from player input,
+/// returning to idle when input stops or transitioning to dash when requested.
+/// </summary>
 [Serializable]
 public class PlayerMoveState : State<ControllerPlayer>
 {
@@ -7,25 +11,19 @@ public class PlayerMoveState : State<ControllerPlayer>
 	{
 		Vector2 input = controller.MovementInput;
 
+		// 1. Return to idle if the player stops providing directional input
 		if (input == Vector2.zero)
 		{
 			stateMachine.ChangeState(controller.IdleState);
 			return;
 		}
 
-		controller.EntityMover.SetMoveDirection(input);
-		controller.EntityAnimator.SetMoveAnimation(input);
+		// 2. Apply movement direction and update walk animation
+		controller.EntityMover?.SetMoveDirection(input);
+		controller.EntityAnimator?.SetMoveAnimation(input);
 
-		// Check for dash input
-		if (controller.DashInput == true)
-		{
+		// 3. Transition into a dash if dash input was buffered
+		if (controller.DashInput)
 			stateMachine.ChangeState(controller.DashState);
-		}
 	}
-
-	// Empty Methods
-	public override void Enter() {}
-	public override void PhysicsUpdate() {}
-	public override void HandleInput() {}
-	public override void Exit() {}
 }

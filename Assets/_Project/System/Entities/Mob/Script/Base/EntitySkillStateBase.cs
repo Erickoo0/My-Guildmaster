@@ -1,5 +1,10 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Base class for all AI entity (mob) skill execution states.
+/// Handles skill compilation, pausing pathfinding, temporarily expanding leash range during casts,
+/// cast-speed animation scaling, animation event subscription, and cooldown triggering.
+/// </summary>
 [Serializable]
 public abstract class EntitySkillStateBase : EntityActionStateBase
 {
@@ -7,15 +12,19 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 	[SerializeField] protected string _skillID;
 
 	protected float DefaultDetectionLostRange;
-	protected bool HasTriggered = false;
+	protected bool HasTriggered;
 	protected bool IsCasting;
 
 	[Header("References")]
 	protected SkillData SkillDataSource;
 	protected Vector2 SkillDirection;
-	protected SkillTree SkillTree; // Usually unused for entities
+	protected SkillTree SkillTree; // Usually null for non-player entities
+
+	private bool _hasOverriddenTargetRange;
 	public SkillDataInstance SkillDataInstance { get; private set; }
 	public float SelectionWeight => SkillDataSource != null ? SkillDataSource.SelectionWeight : 0f;
+
+	#region STATE_LIFECYCLE
 
 	public override void Setup(ControllerEntity controllerEntity, StateMachine stateMachine)
 	{
@@ -23,23 +32,32 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 
 		EventBus.OnSkillTreeLedgerChanged += HandleSkillTreeLedgerChanged;
 
-		// 1. Get the skill data
 		if (controllerEntity.SkillController?.SkillDatabase != null)
 		{
+			// 1. Resolve the base SkillData asset from the database
 			SkillDataSource = controllerEntity.SkillController.SkillDatabase.GetSkillDataByID<SkillData>(_skillID);
 			if (SkillDataSource != null)
 			{
-				// 2. Find the SkillTree for this skill (Most likely null for non-players)
-				SkillTree skillTree = controllerEntity.SkillController.SkillTreeDatabase != null
+				// 2. Resolve the optional SkillTree associated with this skill (typically null for mobs)
+				SkillTree = controllerEntity.SkillController.SkillTreeDatabase != null
 					? controllerEntity.SkillController.SkillTreeDatabase.GetSkillTreeByID(_skillID)
 					: null;
 
-				// 3. Compile SkilLDataInstance with SkillTree
+				// 3. Compile the runtime SkillDataInstance
 				RefreshSkillDataInstance();
-			} else Debug.LogError($"PlayerSkillStateBase: SkillDatabase is missing SkillID {_skillID}");
-		} else Debug.LogError("PlayerSkillStateBase: SkillController or SkillDatabase is null");
+			} else
+			{
+				Debug.LogError($"EntitySkillStateBase: SkillDatabase is missing SkillID {_skillID}");
+			}
+		} else
+		{
+			Debug.LogError("EntitySkillStateBase: SkillController or SkillDatabase is null");
+		}
 	}
 
+	/// <summary>
+	/// Unsubscribes from global EventBus notifications when the owning skill controller is destroyed.
+	/// </summary>
 	public void OnDestroy() => EventBus.OnSkillTreeLedgerChanged -= HandleSkillTreeLedgerChanged;
 
 	public override void Enter()
@@ -48,16 +66,17 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 
 		HasTriggered = false;
 		IsCasting = false;
+		_hasOverriddenTargetRange = false;
 
-		// Safety check
-		if (SkillDataSource == null)
+		// 1. Abort safely if skill data was not resolved
+		if (SkillDataSource == null || SkillDataInstance == null)
 		{
 			Debug.LogWarning($"EntitySkillStateBase: SkillDataSource is null for {controller.gameObject.name}");
 			stateMachine.ChangeState(controller.IdleState);
 			return;
 		}
 
-		// 1. Change to EntityMover
+		// 2. Pause AILerp pathfinding and stop residual rigidbody velocity
 		if (controller.AILerp != null)
 		{
 			controller.AILerp.canSearch = false;
@@ -65,29 +84,31 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 			controller.AILerp.destination = controller.transform.position;
 		}
 
-		// Force Rigidbody velocity zero
 		if (controller._rigidBody2D != null)
 			controller._rigidBody2D.linearVelocity = Vector2.zero;
 
-		// 2. Save default ranges
+		// 3. Temporarily widen target lost range so the mob finishes its committed attack
 		DefaultDetectionLostRange = controller.TargetLostRange;
 		controller.TargetLostRange = DefaultDetectionLostRange*4f;
+		_hasOverriddenTargetRange = true;
 
-		// 3. Force look direction update
+		// 4. Face the target before starting the directional skill animation
 		TryUpdateAttackDirection();
 		controller.EntityAnimator.FaceDirection(SkillDirection);
 
-		// 4. Start the animation
-		controller.EntityMover.SetMoveDirection(Vector2.zero);
+		// 5. Halt EntityMover and force an immediate transition into the skill clip
+		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 		controller.EntityAnimator.SetSpellAnimation(SkillDataInstance.AnimationTag);
-		controller.EntityAnimator.animator.Update(0f); // Force transition
+		controller.EntityAnimator.animator.Update(0f);
 
-		// 5. Use the helper method to cleanly grab the timing
-		float eventTime = GetAnimationEventTime();
-
-		// 6. Casting logic
-		float castSpeedMultiplier = eventTime/SkillDataInstance.CastTime;
+		// 6. Scale animator playback speed so the animation event aligns with CastTime
+		float eventTime = controller.EntityAnimator.GetCurrentClipEventTime();
+		float castSpeedMultiplier = SkillDataInstance.CastTime > 0f
+			? eventTime/SkillDataInstance.CastTime
+			: 1f;
 		controller.EntityAnimator.animator.speed = castSpeedMultiplier;
+
+		// 7. Show cast bar UI if configured for this skill
 		if (SkillDataInstance.DisplayCastBar)
 		{
 			IsCasting = true;
@@ -97,117 +118,127 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 
 	public override void Update()
 	{
-		// 1. Disable cast bar after attack has triggered
+		if (SkillDataInstance == null) return;
+
+		// 1. Hide cast bar once the attack animation event has fired
 		if (HasTriggered && IsCasting)
 		{
 			IsCasting = false;
 			controller.SkillController.CastBar?.StopCast();
 		}
 
-		// 2. Transition to Idle as soon as animation gets set to false via animationEnd event
+		// 2. Return to idle once the animation controller clears the skill bool parameter
 		if (!controller.EntityAnimator.animator.GetBool(SkillDataInstance.AnimationTag))
+		{
 			stateMachine.ChangeState(controller.IdleState);
+			return;
+		}
 
-		// 3. Change to Chase State if knocked back
-		if (controller.EntityMover.IsKnockedBack)
+		// 3. Interrupt into chase state if knocked back
+		if (controller.EntityMover != null && controller.EntityMover.IsKnockedBack)
 		{
 			stateMachine.ChangeState(controller.ChaseState);
 			return;
 		}
 
-		// 4. Face the target while winding up
+		// 4. Continue tracking the target during windup before the skill fires
 		if (!HasTriggered)
 			TryUpdateAttackDirection();
 		controller.EntityAnimator.FaceDirection(SkillDirection);
-
 	}
 
 	public override void Exit()
 	{
 		controller.EntityAnimator.OnAnimationEventRequested -= HandleAnimationEvent;
 
-		// 1. Disable cast bar
+		// 1. Stop any active cast bar display
 		IsCasting = false;
 		controller.SkillController.CastBar?.StopCast();
 
-		// 2. Reset animation
+		// 2. Restore normal animator speed and cancel the skill animation state
 		controller.EntityAnimator.animator.speed = 1f;
-		controller.EntityAnimator.animator.SetBool(SkillDataInstance.AnimationTag, false);
+		if (SkillDataInstance != null)
+			controller.EntityAnimator.animator.SetBool(SkillDataInstance.AnimationTag, false);
 		controller.EntityAnimator.RequestAnimationCancel();
 		controller.EntityAnimator.animator.Update(0f);
 
-		// 3. Face direction 
+		// 3. Re-orient toward the target on exit
 		if (TryUpdateAttackDirection())
 		{
 			controller.EntityAnimator.FaceDirection(SkillDirection);
 			controller.EntityAnimator.animator.Update(0f);
 		}
 
-		// 4. Restore default range
-		controller.TargetLostRange = DefaultDetectionLostRange;
+		// 4. Restore the original target leash range if Enter() overrode it
+		if (_hasOverriddenTargetRange)
+		{
+			controller.TargetLostRange = DefaultDetectionLostRange;
+			_hasOverriddenTargetRange = false;
+		}
 
-		// 5. Set cooldown
+		// 5. Start cooldown only if the skill actually executed
 		if (HasTriggered)
 			controller.SkillController.TriggerSkillCooldown(_skillID);
 	}
 
-	public override void PhysicsUpdate() {}
-	public override void HandleInput() {}
-
+	/// <summary>
+	/// Implemented by concrete entity skill states to execute the attack when its animation event fires.
+	/// </summary>
 	protected abstract void HandleAnimationEvent();
 
-	// --- Helper Methods ---
+	#endregion
 
-	private float GetAnimationEventTime()
-	{
-		var clipInfo = controller.EntityAnimator.animator.GetCurrentAnimatorClipInfo(0);
-		if (clipInfo.Length == 0) return 0f;
+	#region SKILL_DATA_AND_HELPERS
 
-		AnimationClip clip = clipInfo[0].clip;
-
-		foreach (var eventInfo in clip.events)
-		{
-			if (eventInfo.functionName == "RequestAnimationEvent")
-			{
-				return eventInfo.time;
-			}
-		}
-
-		// Default to full clip length if there is no event
-		return clip.length;
-	}
-
+	/// <summary>
+	/// Updates <see cref="SkillDirection"/> toward the controller's current target.
+	/// Returns false if no target is assigned.
+	/// </summary>
 	protected bool TryUpdateAttackDirection()
 	{
 		if (controller.CurrentTarget == null)
-		{
-			Debug.Log("EntitySkillStateBase: Target has become null");
 			return false;
-		}
 
 		SkillDirection = ((Vector2)controller.CurrentTarget.position - (Vector2)controller.transform.position).normalized;
-
 		return true;
 	}
 
-	public bool CheckRequirementsMet(GameObject context) => SkillDataInstance != null && SkillDataInstance.AreRequirementsMet(context);
+	/// <summary>
+	/// Builds a <see cref="CombatContext"/> populated with this entity's caster reference,
+	/// active skill data, and computed base damage for hitbox-based attacks.
+	/// </summary>
+	protected CombatContext CreateCombatContext()
+	{
+		return new CombatContext
+		{
+			User = controller.gameObject,
+			EffectsList = SkillDataInstance.EffectsList,
+			SkillDataInstance = SkillDataInstance,
+			SkillDamageBase = DamageCalculator.ComputeBaseSkillDamage(SkillDataInstance, controller.StatProvider)
+		};
+	}
+
+	/// <summary>
+	/// Returns true if all activation requirements for this skill are currently satisfied.
+	/// </summary>
+	public bool CheckRequirementsMet(GameObject context) =>
+		SkillDataInstance != null && SkillDataInstance.AreRequirementsMet(context);
 
 	private void HandleSkillTreeLedgerChanged(string skillDataID)
 	{
-		// Ignore the event if it's not for this state's skill
 		if (skillDataID != _skillID) return;
 		RefreshSkillDataInstance();
 	}
 
 	private void RefreshSkillDataInstance()
 	{
-		// Safety Check
 		if (SkillDataSource == null) return;
 
-		// 1. Recompile the SkilLDataInstance with the SkillTree's modifiers if it exists,
-		// otherwise, just create a new instance from the SkillDataSource
+		// Compile with active skill tree modifiers when available, otherwise clone base SkillData
 		SkillDataInstance = SkillTree != null
 			? SkillTreeCompiler.CompileSkillDataInstance(SkillTree)
 			: SkillDataSource.CreateSkillDataInstance();
 	}
+
+	#endregion
 }

@@ -1,5 +1,10 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Base class for all player skill execution states.
+/// Handles skill data compilation, cast-speed animation scaling, cast bar management,
+/// animation event subscription, and live recompilation when skill tree upgrades change.
+/// </summary>
 [Serializable]
 public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 {
@@ -7,7 +12,7 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 	[SerializeField] protected string _skillID;
 	[HideInInspector] public int CurrentSlotIndex = -1;
 
-	protected bool HasTriggered = false;
+	protected bool HasTriggered;
 	protected bool IsCasting;
 
 	[Header("References")]
@@ -18,6 +23,8 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 	public float MpCost => SkillDataInstance != null ? SkillDataInstance.MpCost : 0f;
 	public SkillTree SkillTreeInstance => SkillTree;
 
+	#region STATE_LIFECYCLE
+
 	public override void Setup(ControllerPlayer controller, StateMachine stateMachine)
 	{
 		base.Setup(controller, stateMachine);
@@ -26,21 +33,30 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 
 		if (controller.SkillController?.SkillDatabase != null)
 		{
-			// 1. Find the SkilLData with matching ID from database
+			// 1. Resolve the base SkillData asset from the database
 			SkillDataSource = controller.SkillController.SkillDatabase.GetSkillDataByID<SkillData>(_skillID);
 			if (SkillDataSource != null)
 			{
-				// 2. Find the SkillTree for this SkillData
+				// 2. Resolve the optional SkillTree associated with this skill
 				SkillTree = controller.SkillController.SkillTreeDatabase != null
 					? controller.SkillController.SkillTreeDatabase.GetSkillTreeByID(_skillID)
 					: null;
 
-				// 3. Compile SkilLDataInstance with SkillTree and SkillDataSource
+				// 3. Compile the runtime SkillDataInstance with any active skill tree modifiers
 				RefreshSkillDataInstance();
-			} else Debug.LogError($"PlayerSkillStateBase: SkillDatabase is missing SkillID {_skillID}");
-		} else Debug.LogError("PlayerSkillStateBase: SkillController or SkillDatabase is null");
+			} else
+			{
+				Debug.LogError($"PlayerSkillStateBase: SkillDatabase is missing SkillID {_skillID}");
+			}
+		} else
+		{
+			Debug.LogError("PlayerSkillStateBase: SkillController or SkillDatabase is null");
+		}
 	}
 
+	/// <summary>
+	/// Unsubscribes from global EventBus notifications when the owning skill controller is destroyed.
+	/// </summary>
 	public void OnDestroy() => EventBus.OnSkillTreeLedgerChanged -= HandleSkillTreeLedgerChanged;
 
 	public override void Enter()
@@ -50,24 +66,27 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 		HasTriggered = false;
 		IsCasting = false;
 
-		// Safety check
-		if (SkillDataSource == null || CurrentSlotIndex == -1)
+		// 1. Abort safely if skill metadata or slot binding is missing
+		if (SkillDataSource == null || SkillDataInstance == null || CurrentSlotIndex == -1)
 		{
-			Debug.LogWarning($"PlayerSkillStateBase: SkillDataSource or CurrentSlotIndex is null for {controller.gameObject.name}");
+			Debug.LogWarning($"PlayerSkillStateBase: SkillDataSource or CurrentSlotIndex is invalid for {controller.gameObject.name}");
 			stateMachine.ChangeState(controller.IdleState);
 			return;
 		}
 
+		// 2. Halt movement and immediately transition into the skill animation clip
 		controller.EntityMover.SetMoveDirection(Vector2.zero);
 		controller.EntityAnimator.SetSpellAnimation(SkillDataInstance.AnimationTag);
-		controller.EntityAnimator.animator.Update(0f); // Force transition
+		controller.EntityAnimator.animator.Update(0f);
 
-		// Get the exact time the event fires, rather than just clip length
-		float eventTime = GetAnimationEventTime();
-
-		// Cast Logic
-		float castSpeedMultiplier = eventTime/SkillDataInstance.CastTime;
+		// 3. Scale animator playback speed so the animation event aligns with CastTime
+		float eventTime = controller.EntityAnimator.GetCurrentClipEventTime();
+		float castSpeedMultiplier = SkillDataInstance.CastTime > 0f
+			? eventTime/SkillDataInstance.CastTime
+			: 1f;
 		controller.EntityAnimator.animator.speed = castSpeedMultiplier;
+
+		// 4. Begin cast bar feedback if this skill displays a cast bar
 		if (SkillDataInstance.DisplayCastBar)
 		{
 			IsCasting = true;
@@ -77,10 +96,9 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 
 	public override void Update()
 	{
-		// Safety check
 		if (SkillDataInstance == null || CurrentSlotIndex == -1) return;
 
-		// 1. Check if the skill keybind is still being held
+		// 1. Cancel the cast if the player releases the skill keybind before execution
 		if (!HasTriggered && IsCasting)
 		{
 			if (!controller.SkillController.IsSkillKeyHeld(CurrentSlotIndex))
@@ -91,13 +109,14 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 			}
 		}
 
-		// 2. Stop the cast bar when the skill executes
+		// 2. Hide the cast bar once the skill's animation event has fired
 		if (HasTriggered && IsCasting)
 		{
 			IsCasting = false;
 			controller.SkillController.CastBar?.StopCast();
 		}
 
+		// 3. Return to idle once the animation controller clears the skill tag
 		if (!controller.EntityAnimator.animator.GetBool(SkillDataInstance.AnimationTag))
 			stateMachine.ChangeState(controller.IdleState);
 	}
@@ -106,58 +125,40 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 	{
 		controller.EntityAnimator.OnAnimationEventRequested -= HandleAnimationEvent;
 
-		// 1. Disable cast bar
+		// 1. Stop any active cast bar display
 		IsCasting = false;
 		controller.SkillController.CastBar?.StopCast();
 
-		// 2. Reset animation
+		// 2. Restore normal animator speed and clear the skill bool parameter
 		controller.EntityAnimator.animator.speed = 1f;
-		controller.EntityAnimator.animator.SetBool(SkillDataInstance.AnimationTag, false);
+		if (SkillDataInstance != null)
+			controller.EntityAnimator.animator.SetBool(SkillDataInstance.AnimationTag, false);
 	}
 
-	public override void PhysicsUpdate() {}
-	public override void HandleInput() {}
-
-	// Child classes should implement this method to handle the attack logic
+	/// <summary>
+	/// Implemented by concrete player skill states to execute the skill when its animation event fires.
+	/// </summary>
 	protected abstract void HandleAnimationEvent();
 
-	//----Helper Methods----
-	private float GetAnimationEventTime()
-	{
-		var clipInfo = controller.EntityAnimator.animator.GetCurrentAnimatorClipInfo(0);
-		if (clipInfo.Length == 0) return 0f;
+	#endregion
 
-		AnimationClip clip = clipInfo[0].clip;
-
-		foreach (var eventInfo in clip.events)
-		{
-			// This string must perfectly match the method in EntityAnimator.cs
-			if (eventInfo.functionName == "RequestAnimationEvent")
-			{
-				return eventInfo.time;
-			}
-		}
-
-		// Default to full clip length if you forgot to place an event on the timeline
-		return clip.length;
-	}
+	#region SKILL_DATA
 
 	private void HandleSkillTreeLedgerChanged(string skillDataID)
 	{
-		// Ignore the event if it's not for this state's skill
 		if (skillDataID != _skillID) return;
 		RefreshSkillDataInstance();
 	}
 
 	private void RefreshSkillDataInstance()
 	{
-		// Safety Check
 		if (SkillDataSource == null) return;
 
-		// 1. Recompile the SkilLDataInstance with the SkillTree's modifiers if it exists,
-		// otherwise, just create a new instance from the SkillDataSource
+		// Compile with active skill tree modifiers when available, otherwise clone base SkillData
 		SkillDataInstance = SkillTree != null
 			? SkillTreeCompiler.CompileSkillDataInstance(SkillTree)
 			: SkillDataSource.CreateSkillDataInstance();
 	}
+
+	#endregion
 }

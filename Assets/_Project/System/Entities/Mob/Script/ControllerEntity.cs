@@ -5,12 +5,12 @@ using UnityEngine;
 public enum MobType { Passive, Neutral, Aggressive }
 
 /// <summary>
-/// API for handling Entity AI transitions, targeting, and states.
-/// Centralized script for cached reference of other components.
+/// Central AI controller for non-player combat entities (mobs).
+/// Manages target acquisition/loss, alert indicator timing, pathfinding references,
+/// and state machine transitions.
 /// </summary>
 public class ControllerEntity : ControllerBase
 {
-
 	[Header("References")]
 	[HideInInspector] public SkillControllerEntity SkillController;
 	[HideInInspector] public Rigidbody2D _rigidBody2D;
@@ -39,9 +39,10 @@ public class ControllerEntity : ControllerBase
 	[SerializeReference, SubclassSelector] public EntityKiteStateBase KiteState;
 
 	private readonly float _alertedTime = 1f;
-	private readonly Collider2D[] _targetingResults = new Collider2D[10]; // Pre-allocated array for targeting results
+	private readonly Collider2D[] _targetingResults = new Collider2D[10]; // Pre-allocated buffer for non-alloc overlap queries
 	private float _alertedTimer;
 	private ContactFilter2D _targetingFilter;
+
 	public IStatProvider StatProvider { get; private set; }
 	public Vector2 SpawnPosition { get; private set; }
 
@@ -49,14 +50,13 @@ public class ControllerEntity : ControllerBase
 	{
 		base.Awake();
 
-
-		// Cached references
+		// 1. Cache core component references
 		SkillController = GetComponent<SkillControllerEntity>();
 		StatProvider = GetComponent<IStatProvider>();
 		_rigidBody2D = GetComponent<Rigidbody2D>();
 		_targetingFilter = ContactFilter2D.noFilter;
 
-		// Disable AILerp movement by default (Controlled via states)
+		// 2. Disable AILerp movement by default so active states explicitly control pathfinding
 		AILerp = GetComponent<AILerp>();
 		if (AILerp != null)
 		{
@@ -64,14 +64,15 @@ public class ControllerEntity : ControllerBase
 			AILerp.updateRotation = false;
 		}
 
-		// Setup all states
+		// 3. Bind each configured state to this controller and state machine
 		SpawnState?.Setup(this, StateMachine);
 		IdleState?.Setup(this, StateMachine);
 		WanderState?.Setup(this, StateMachine);
 		ChaseState?.Setup(this, StateMachine);
 		KiteState?.Setup(this, StateMachine);
 
-		SpawnPosition = transform.position; // Cache the spawn position
+		// 4. Record spawn anchor and enter the initial spawn state
+		SpawnPosition = transform.position;
 		StateMachine.SetupState(SpawnState);
 	}
 
@@ -79,35 +80,75 @@ public class ControllerEntity : ControllerBase
 	{
 		base.Update();
 
-		// Safety Check
 		if (ChaseState == null) return;
 
-		// Begin target scan only after spawning
+		// 1. Scan for or validate targets once the entity finishes spawning
 		if (StateMachine.CurrentState != SpawnState)
 			UpdateTargeting();
 
-		// 2. Alert Countdown
-		if (_alertedTimer > 0)
+		// 2. Tick down and hide the alert icon when its display duration expires
+		if (_alertedTimer > 0f)
 			_alertedTimer -= Time.deltaTime;
 		else if (_alertIcon != null)
 			_alertIcon.SetActive(false);
-
 	}
 
-	//----Debug Methods-----
+	#region TARGETING
+
+	private void UpdateTargeting()
+	{
+		if (CurrentTarget == null)
+			FindTarget();
+		else if (!IsTargetInRange(TargetLostRange))
+			CurrentTarget = null;
+	}
+
+	private void FindTarget()
+	{
+		if (TargetableList == null) return;
+
+		// 1. Query all colliders within detection range
+		int hitCount = Physics2D.OverlapCircle(transform.position, TargetRange, _targetingFilter, _targetingResults);
+
+		// 2. Lock onto the first collider matching an ID in TargetableList
+		for (int i = 0; i < hitCount; i++)
+		{
+			Collider2D hit = _targetingResults[i];
+			if (!hit.TryGetComponent(out ITargetable targetInterface)) continue;
+			if (!TargetableList.Contains(targetInterface.GetTargetID())) continue;
+
+			CurrentTarget = hit.transform;
+
+			// 3. Trigger the alert icon indicator if configured
+			_alertedTimer = _alertedTime;
+			if (_alertIcon != null)
+				_alertIcon.SetActive(true);
+
+			return;
+		}
+	}
+
+	/// <summary>
+	/// Returns true if <see cref="CurrentTarget"/> is assigned and within the specified distance.
+	/// </summary>
+	public bool IsTargetInRange(float range) =>
+		CurrentTarget != null && Vector2.Distance(transform.position, CurrentTarget.transform.position) <= range;
+
+	#endregion
+
+	#region DEBUG_GIZMOS
+
 	private void OnDrawGizmosSelected()
 	{
-		// 1. Target Range 
+		// 1. Draw target acquisition range
 		Gizmos.color = Color.yellow;
 		DrawGizmoCircle(transform.position, TargetRange);
 
-		// 2. Target Lost Range
+		// 2. Draw target leash/lost range
 		Gizmos.color = Color.red;
 		DrawGizmoCircle(transform.position, TargetLostRange);
 
-
-		// 4. Wander Radius
-		// We check if SpawnPosition is zero to avoid drawing at world center before Start()
+		// 3. Draw wander radius around spawn anchor (skipped before Awake caches SpawnPosition)
 		if (SpawnPosition != Vector2.zero)
 		{
 			Gizmos.color = Color.green;
@@ -115,48 +156,10 @@ public class ControllerEntity : ControllerBase
 		}
 	}
 
-	//---- Targeting Methods ----
-	private void UpdateTargeting()
-	{
-		if (CurrentTarget == null)
-			FindTarget();
-		else if (CurrentTarget != null && !IsTargetInRange(TargetLostRange))
-			CurrentTarget = null;
-
-	}
-
-	private void FindTarget()
-	{
-		// Safety Check
-		if (TargetableList == null) return;
-
-		int hitCount = Physics2D.OverlapCircle(transform.position, TargetRange, _targetingFilter, _targetingResults);
-
-		// Check all collided instances if they are targetable
-		for (int i = 0; i < hitCount; i++)
-		{
-			Collider2D hit = _targetingResults[i];
-
-			if (!hit.TryGetComponent(out ITargetable targetInterface)) continue;
-			if (!TargetableList.Contains(targetInterface.GetTargetID())) continue;
-
-			CurrentTarget = hit.transform;
-
-			// Set the alert icon
-			_alertedTimer = _alertedTime;
-			_alertIcon.SetActive(true);
-
-			return; // Lock onto the first valid target and exit
-		}
-	}
-
-	public bool IsTargetInRange(float range) =>
-		CurrentTarget != null && Vector2.Distance(transform.position, CurrentTarget.transform.position) <= range;
-
 	private void DrawGizmoCircle(Vector2 center, float radius)
 	{
 		float angle = 0f;
-		Vector2 lastPoint = center + new Vector2(Mathf.Cos(0)*radius, Mathf.Sin(0)*radius);
+		Vector2 lastPoint = center + new Vector2(Mathf.Cos(0f)*radius, Mathf.Sin(0f)*radius);
 
 		for (int i = 1; i <= 32; i++)
 		{
@@ -166,4 +169,6 @@ public class ControllerEntity : ControllerBase
 			lastPoint = nextPoint;
 		}
 	}
+
+	#endregion
 }

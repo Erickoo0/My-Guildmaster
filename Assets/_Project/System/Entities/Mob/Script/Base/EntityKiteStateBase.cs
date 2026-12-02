@@ -1,5 +1,9 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Base state for AI entity kiting behaviors selected via <c>[SubclassSelector]</c>.
+/// Exposes serialized kiting distance thresholds and the trigger check used by chase states.
+/// </summary>
 [Serializable]
 public abstract class EntityKiteStateBase : EntityActionStateBase
 {
@@ -10,5 +14,8 @@ public abstract class EntityKiteStateBase : EntityActionStateBase
 
 	protected float _recheckTimer;
 
+	/// <summary>
+	/// Returns true when the target is closer than <see cref="kittingThreshold"/> and the entity should retreat.
+	/// </summary>
 	public bool CheckShouldKite(float currentDistance) => currentDistance < kittingThreshold;
 }

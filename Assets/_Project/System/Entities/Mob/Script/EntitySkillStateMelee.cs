@@ -1,5 +1,10 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// AI entity skill state for close-range melee attacks with an optional forward lunge.
+/// Lunges toward the target after a brief windup delay, activates an oriented melee hitbox on the
+/// animation event, and disables the hitbox once its active window expires.
+/// </summary>
 [Serializable]
 public class EntitySkillStateMelee : EntitySkillStateBase
 {
@@ -15,128 +20,137 @@ public class EntitySkillStateMelee : EntitySkillStateBase
 	private float _deactivateTimer;
 
 	private Collider2D _entityCollider;
-	private bool _hasLunged = false;
+	private bool _hasLunged;
+	private bool _hasModifiedExcludeLayers;
 	private HitBox _meleeHitbox;
 	private LayerMask _originalExcludeLayers;
-	private bool _reachedTarget = false;
+	private bool _reachedTarget;
+
+	#region MELEE_LOGIC
+
+	protected override void HandleAnimationEvent()
+	{
+		if (HasTriggered || SkillDataInstance == null || _meleeHitbox == null) return;
+		HasTriggered = true;
+
+		// 1. Rotate the melee hitbox to face the attack direction
+		float angle = Mathf.Atan2(SkillDirection.y, SkillDirection.x)*Mathf.Rad2Deg;
+		_meleeHitbox.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+
+		// 2. Configure and activate the melee hitbox
+		HitBoxSettings hitBoxSettings = new HitBoxSettings
+		{
+			MaxEnemiesHit = 999, // Melee swing can cleave multiple targets in range
+			HitOncePerTarget = true,
+			DestroyOnMaxHits = false,
+			HitImpact = SkillDataInstance.HitImpact
+		};
+
+		_meleeHitbox.Setup(CreateCombatContext(), hitBoxSettings);
+		_meleeHitbox.EnableHitBox = true;
+
+		// 3. End lunge momentum and schedule hitbox deactivation
+		controller.EntityMover?.StopMeleeLunge();
+		_deactivateTimer = Time.time + _activeDuration;
+	}
+
+	#endregion
+
+	#region STATE_LIFECYCLE
 
 	public override void Setup(ControllerEntity controller, StateMachine stateMachine)
 	{
 		base.Setup(controller, stateMachine);
 
+		// 1. Cache and disable the melee hitbox by default
 		_meleeHitbox = controller.GetComponentInChildren<HitBox>(true);
 		if (_meleeHitbox == null)
-		{
-			Debug.LogError("No HitBox found on " + controller.gameObject.name);
-			stateMachine.ChangeState(controller.IdleState);
-			return;
-		}
-		_meleeHitbox.EnableHitBox = false;
+			Debug.LogError($"EntitySkillStateMelee: No HitBox found on {controller.gameObject.name}");
+		else
+			_meleeHitbox.EnableHitBox = false;
 
+		// 2. Cache body collider for lunge pass-through
 		_entityCollider = controller.GetComponent<Collider2D>();
-
 		if (_entityCollider == null)
-		{
-			Debug.LogError("No Collider2D found on " + controller.gameObject.name + "");
-			stateMachine.ChangeState(controller.IdleState);
-			return;
-		}
+			Debug.LogError($"EntitySkillStateMelee: No Collider2D found on {controller.gameObject.name}");
 	}
 
 	public override void Enter()
 	{
 		base.Enter();
 
-		// Reset state variables
 		_currentLungeDelay = _lungeDelay;
 		_hasLunged = false;
+		_hasModifiedExcludeLayers = false;
 		_reachedTarget = false;
+
+		// Abort safely if required melee components are missing
+		if (_meleeHitbox == null || _entityCollider == null)
+			stateMachine.ChangeState(controller.IdleState);
 	}
 
 	public override void Update()
 	{
 		base.Update();
-		// Safety Check
+
 		if (stateMachine.CurrentState != this) return;
 
-		// 1. Lunge Initialization
+		// 1. Wait out the lunge windup delay, then begin lunging toward the target
 		if (!_hasLunged)
 		{
 			_currentLungeDelay -= Time.deltaTime;
-			if (_currentLungeDelay <= 0)
+			if (_currentLungeDelay <= 0f)
 			{
-				controller.EntityMover.StartMeleeLunge(SkillDirection, _lungeSpeed);
+				controller.EntityMover?.StartMeleeLunge(SkillDirection, _lungeSpeed);
 				_hasLunged = true;
 
-				// Ignore collisions during lunge
-				_originalExcludeLayers = _entityCollider.excludeLayers;
-				_entityCollider.excludeLayers |= _meleeHitbox.VictimLayer;
+				// Exclude victim collisions while lunging so the attacker doesn't snag early
+				if (_entityCollider != null && _meleeHitbox != null)
+				{
+					_originalExcludeLayers = _entityCollider.excludeLayers;
+					_entityCollider.excludeLayers |= _meleeHitbox.VictimLayer;
+					_hasModifiedExcludeLayers = true;
+				}
 			}
 		}
-		// 2. Handle Lunge Movement & Stopping Logic
+		// 2. Stop lunging once within melee stopping distance of the target
 		else if (!HasTriggered && !_reachedTarget && controller.CurrentTarget != null)
 		{
 			float distanceToTarget = Vector2.Distance(controller.transform.position, controller.CurrentTarget.position);
 
 			if (distanceToTarget <= _lungeStoppingDistance)
 			{
-				controller.EntityMover.StopMeleeLunge();
+				controller.EntityMover?.StopMeleeLunge();
 				_reachedTarget = true;
 			} else
 			{
-				controller.EntityMover.SetMoveDirection(SkillDirection);
+				controller.EntityMover?.SetMoveDirection(SkillDirection);
 			}
 		}
 
-		// 3. Turn the hitbox off once the active Duration expires
-		if (_meleeHitbox.EnableHitBox && Time.time >= _deactivateTimer)
+		// 3. Deactivate the hitbox once its active swing window expires
+		if (_meleeHitbox != null && _meleeHitbox.EnableHitBox && Time.time >= _deactivateTimer)
 			_meleeHitbox.EnableHitBox = false;
-
-	}
-
-	protected override void HandleAnimationEvent()
-	{
-		if (HasTriggered) return;
-		HasTriggered = true;
-
-		// 1. Position the Hitbox
-		float angle = Mathf.Atan2(SkillDirection.y, SkillDirection.x)*Mathf.Rad2Deg;
-		_meleeHitbox.transform.rotation = Quaternion.Euler(0, 0, angle);
-
-		// 2. Bundle the data and pass it to the hitbox
-		CombatContext combatContext = new CombatContext
-		{
-			User = controller.gameObject,
-			EffectsList = SkillDataInstance.EffectsList,
-			SkillDataInstance = SkillDataInstance,
-			SkillDamageBase = DamageCalculator.ComputeBaseSkillDamage(SkillDataInstance, controller.StatProvider) // Assuming parent state tracks pre-computed base damage
-		};
-
-		HitBoxSettings hitBoxSettings = new HitBoxSettings
-		{
-			MaxEnemiesHit = 999, // Dash typically hits anyone in the path
-			HitOncePerTarget = true,
-			DestroyOnMaxHits = false,
-			HitImpact = SkillDataInstance.HitImpact
-		};
-
-		_meleeHitbox.Setup(combatContext, hitBoxSettings);
-		_meleeHitbox.EnableHitBox = true;
-
-		// 3. Stop the lunge
-		controller.EntityMover.StopMeleeLunge();
-
-		_deactivateTimer = Time.time + _activeDuration;
 	}
 
 	public override void Exit()
 	{
 		_hasLunged = false;
 
-		controller.EntityMover.StopMeleeLunge();
-		_meleeHitbox.EnableHitBox = false;
-		_entityCollider.excludeLayers = _originalExcludeLayers;
+		// 1. Stop any active lunge and disable the melee hitbox
+		controller.EntityMover?.StopMeleeLunge();
+		if (_meleeHitbox != null)
+			_meleeHitbox.EnableHitBox = false;
+
+		// 2. Restore collision layers only if the lunge actually modified them
+		if (_hasModifiedExcludeLayers && _entityCollider != null)
+		{
+			_entityCollider.excludeLayers = _originalExcludeLayers;
+			_hasModifiedExcludeLayers = false;
+		}
 
 		base.Exit();
 	}
+
+	#endregion
 }

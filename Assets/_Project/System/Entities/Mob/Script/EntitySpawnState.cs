@@ -1,6 +1,11 @@
 using System;
 using UnityEngine;
 using Object = UnityEngine.Object;
+
+/// <summary>
+/// Initial AI entity spawn-in state. Plays an optional spawn visual effect for
+/// <see cref="spawnDuration"/> seconds before transitioning into <see cref="ControllerEntity.WanderState"/>.
+/// </summary>
 [Serializable]
 public class EntitySpawnState : EntitySpawnStateBase
 {
@@ -12,10 +17,11 @@ public class EntitySpawnState : EntitySpawnStateBase
 
 	public override void Enter()
 	{
-		controller.EntityMover.SetMoveDirection(Vector2.zero);
-
+		// 1. Keep the entity stationary and initialize the spawn delay timer
+		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 		_timer = spawnDuration;
 
+		// 2. Instantiate and configure the optional spawn VFX
 		if (spawnFXPrefab != null)
 		{
 			GameObject spawnFxInstance = Object.Instantiate(spawnFXPrefab, controller.transform.position, Quaternion.identity);
@@ -28,13 +34,7 @@ public class EntitySpawnState : EntitySpawnStateBase
 	{
 		_timer -= Time.deltaTime;
 
-		if (_timer <= 0)
-		{
+		if (_timer <= 0f)
 			stateMachine.ChangeState(controller.WanderState);
-		}
 	}
-
-	public override void PhysicsUpdate() {}
-	public override void HandleInput() {}
-	public override void Exit() {}
 }

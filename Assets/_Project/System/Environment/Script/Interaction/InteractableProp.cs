@@ -1,8 +1,7 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.Events;
 /// <summary>
-/// Generic interactable component for all prop objects
-/// Hooks into UnityEvents to easily assign responses in the inspector.
+/// Generic interactable component for world props that invokes Inspector-bound <see cref="UnityEvent"/> callbacks.
 /// </summary>
 public class InteractableProp : MonoBehaviour, IInteractable, IInteractionPointProvider
 {
@@ -17,22 +16,14 @@ public class InteractableProp : MonoBehaviour, IInteractable, IInteractionPointP
 	public void Interact(ControllerPlayer controllerPlayer)
 	{
 		if (!CanInteract()) return;
-		onInteract?.Invoke(); // Triggers whatever functionality is hooked up in the Unity Editor
+		onInteract?.Invoke();
 	}
 
-	public Vector2 GetInteractionPoint()
-	{
-		if (interactionPoint != null)
-			return interactionPoint.position;
-
-		return transform.position;
-	}
+	public Vector2 GetInteractionPoint() =>
+		interactionPoint != null ? interactionPoint.position : transform.position;
 
 	/// <summary>
-	/// Used to set the interactable state of the object.
+	/// Enables or disables player interaction with this prop.
 	/// </summary>
-	public void SetInteractable(bool value)
-	{
-		isInteractable = value;
-	}
+	public void SetInteractable(bool value) => isInteractable = value;
 }

@@ -1,6 +1,6 @@
 using UnityEngine;
 /// <summary>
-/// An interactable component for props to display a UI menu
+/// Interactable component for props that toggle a global UI menu via <see cref="EventBus"/>.
 /// </summary>
 public class InteractableMenu : MonoBehaviour, IInteractable
 {
@@ -13,11 +13,12 @@ public class InteractableMenu : MonoBehaviour, IInteractable
 
 	public void Interact(ControllerPlayer controllerPlayer)
 	{
-		if (!CanInteract())
-			return;
-
+		if (!CanInteract()) return;
 		EventBus.RequestMenuToggle(_menu);
 	}
 
+	/// <summary>
+	/// Enables or disables player interaction with this menu prop.
+	/// </summary>
 	public void SetInteractable(bool value) => _isInteractable = value;
 }

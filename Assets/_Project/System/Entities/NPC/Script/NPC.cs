@@ -115,7 +115,7 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 		if (!CanInteract())
 			return;
 
-		DialogueManager.Instance.StartDialogue(this, controllerPlayer);
+		DialogueManager.Instance?.StartDialogue(this);
 	}
 
 	#endregion

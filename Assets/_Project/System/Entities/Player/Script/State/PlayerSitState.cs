@@ -1,8 +1,8 @@
 using System;
 using UnityEngine;
 /// <summary>
-/// A state representing the player sitting.
-/// Locks movement, snaps position, and assigns the player to a seat
+/// State representing the player sitting on an <see cref="InteractableSeat"/>.
+/// Snaps position, locks movement, adjusts sprite sorting order, and ignores seat collisions.
 /// </summary>
 [Serializable]
 public class PlayerSitState : State<ControllerPlayer>
@@ -10,6 +10,10 @@ public class PlayerSitState : State<ControllerPlayer>
 	private int _originalSortingOrder;
 	private InteractableSeat _seat;
 	private Vector2 _seatPosition;
+
+	/// <summary>
+	/// Assigns the target seat and world snap position before entering the sit state.
+	/// </summary>
 	public void Setup(InteractableSeat seat, Vector2 seatPosition)
 	{
 		_seat = seat;
@@ -18,42 +22,57 @@ public class PlayerSitState : State<ControllerPlayer>
 
 	public override void Enter()
 	{
-		// 1. snap the players position to the seat position
+		// 1. Snap the player's position to the seat
 		controller.transform.position = _seatPosition;
 
-		// 2. Lock movement
-		controller.EntityMover.SetMoveDirection(Vector2.zero);
-		controller.EntityAnimator.SetMoveAnimation(Vector2.zero);
+		// 2. Lock player movement and halt walk animations
+		controller.EntityMover?.SetMoveDirection(Vector2.zero);
+		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
 		controller.SetCanMove(false);
 
-		// 3. adjust sorting orrder
-		_originalSortingOrder = controller.PlayerSpriteRenderer.sortingOrder;
-		controller.PlayerSpriteRenderer.sortingOrder += _seat.SortingOrderOffset;
+		// 3. Apply the seat's sorting order offset
+		if (controller.PlayerSpriteRenderer != null && _seat != null)
+		{
+			_originalSortingOrder = controller.PlayerSpriteRenderer.sortingOrder;
+			controller.PlayerSpriteRenderer.sortingOrder += _seat.SortingOrderOffset;
+		}
 
-		// 4. Disable collision
-		if (controller.PlayerCollider != null && _seat.SeatColliders != null)
+		// 4. Disable collision with the seat colliders
+		if (controller.PlayerCollider != null && _seat?.SeatColliders != null)
+		{
 			foreach (Collider2D seatCollider in _seat.SeatColliders)
-				Physics2D.IgnoreCollision(controller.PlayerCollider, seatCollider, true);
+			{
+				if (seatCollider != null)
+					Physics2D.IgnoreCollision(controller.PlayerCollider, seatCollider, true);
+			}
+		}
 
-		// 5. Set the sitting animation
-		controller.EntityAnimator.SetSitAnimation(true);
+		// 5. Play the sitting animation
+		controller.EntityAnimator?.SetSitAnimation(true);
 	}
 
 	public override void Exit()
 	{
-		// 1. Restore movement
+		// 1. Unlock player movement
 		controller.SetCanMove(true);
 
-		// 2. Restore collision
-		if (controller.PlayerCollider != null && _seat.SeatColliders != null)
+		// 2. Re-enable collision with the seat colliders if the seat is still valid
+		if (controller.PlayerCollider != null && _seat?.SeatColliders != null)
+		{
 			foreach (Collider2D seatCollider in _seat.SeatColliders)
-				Physics2D.IgnoreCollision(controller.PlayerCollider, seatCollider, false);
+			{
+				if (seatCollider != null)
+					Physics2D.IgnoreCollision(controller.PlayerCollider, seatCollider, false);
+			}
+		}
 
-		// 3. Unset the sitting animation
-		controller.PlayerSpriteRenderer.sortingOrder = _originalSortingOrder;
-		controller.EntityAnimator.SetSitAnimation(false);
+		// 3. Restore original sorting order and clear the sitting animation
+		if (controller.PlayerSpriteRenderer != null)
+			controller.PlayerSpriteRenderer.sortingOrder = _originalSortingOrder;
 
-		// 4. Free the seat
+		controller.EntityAnimator?.SetSitAnimation(false);
+
+		// 4. Release the seat reference
 		if (_seat != null)
 		{
 			_seat.FreeSeat();

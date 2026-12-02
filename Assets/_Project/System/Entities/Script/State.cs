@@ -1,13 +1,13 @@
 ﻿using System;
-
-public enum StateType { Idle, Wander, Chase, Action }
-
+/// <summary>
+/// Base class for all states managed by a StateMachine.
+/// Defines lifecycle hooks executed by the active StateMachine.
+/// </summary>
 [Serializable]
 public abstract class State
 {
-	protected StateMachine stateMachine; // Reference to the state machine
+	protected StateMachine stateMachine;
 
-	// Contracts that each state must fulfill
 	public virtual void Enter() {}
 	public virtual void Update() {}
 	public virtual void PhysicsUpdate() {}
@@ -15,13 +15,17 @@ public abstract class State
 	public virtual void Exit() {}
 }
 
+/// <summary>
+/// Generic base state bound to a specific ControllerBase subclass (e.g., ControllerPlayer, ControllerEntity, NPCController).
+/// </summary>
 [Serializable]
 public abstract class State<T> : State where T : ControllerBase
 {
-	// Specialized Reference holds the controller (ControllerPlayer / ControllerEntity)
 	protected T controller;
 
-
+	/// <summary>
+	/// Binds this state instance to its owning controller and StateMachine.
+	/// </summary>
 	public virtual void Setup(T controller, StateMachine stateMachine)
 	{
 		this.controller = controller;

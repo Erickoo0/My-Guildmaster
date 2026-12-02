@@ -1,6 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+/// <summary>
+/// A single step in a <see cref="DialogueGroup"/> containing spoken lines, optional branching choices,
+/// node-completion actions, and selection criteria evaluated on the starting node by NPCs.
+/// </summary>
 [Serializable]
 public class DialogueNode
 {
@@ -19,6 +23,10 @@ public class DialogueNode
 	public bool isImportant = false;
 }
 
+/// <summary>
+/// A player-selectable response button within a <see cref="DialogueNode"/> that can trigger actions
+/// and optionally route to another node by ID.
+/// </summary>
 [Serializable]
 public class DialogueOption
 {

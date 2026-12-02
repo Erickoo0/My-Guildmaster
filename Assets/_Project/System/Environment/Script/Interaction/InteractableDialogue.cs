@@ -1,6 +1,7 @@
 using UnityEngine;
 /// <summary>
-/// A interactable component for props to display dialogue.
+/// Interactable component that allows world props (signs, books, statues) to trigger
+/// dialogue using either a full <see cref="DialogueGroup"/> asset or inline dialogue strings.
 /// </summary>
 public class InteractableDialogue : MonoBehaviour, IInteractable, ISpeaker
 {
@@ -12,27 +13,36 @@ public class InteractableDialogue : MonoBehaviour, IInteractable, ISpeaker
 	[Header("Use either strings or dialogue group")]
 	[SerializeField] private string[] _dialogueLines;
 	[SerializeField] private DialogueGroup _dialogueGroup;
+
 	private Sprite _dialoguePortrait;
 	private DialogueGroup _runTimeDialogueGroup;
 
 	private void Awake()
 	{
-		// Set the potrait
-		_dialoguePortrait = GetComponent<SpriteRenderer>().sprite;
+		// Cache the prop's sprite as its dialogue portrait (checking children as fallback)
+		if (TryGetComponent(out SpriteRenderer spriteRenderer) || (spriteRenderer = GetComponentInChildren<SpriteRenderer>()) != null)
+			_dialoguePortrait = spriteRenderer.sprite;
 	}
 
-	public bool CanInteract() => _isInteractable && (_dialogueGroup != null || _dialogueLines.Length > 0);
+	private void OnDestroy()
+	{
+		// Runtime ScriptableObject instances are not auto-destroyed with their owning MonoBehaviour
+		if (_runTimeDialogueGroup != null)
+			Destroy(_runTimeDialogueGroup);
+	}
+
+	public bool CanInteract() =>
+		_isInteractable && (_dialogueGroup != null || (_dialogueLines != null && _dialogueLines.Length > 0));
 
 	public void Interact(ControllerPlayer controllerPlayer)
 	{
-		if (!CanInteract())
-			return;
-
-		DialogueManager.Instance.StartDialogue(this, controllerPlayer);
+		if (!CanInteract()) return;
+		DialogueManager.Instance?.StartDialogue(this);
 	}
 
 	public string DialogueName => _dialogueName;
 	public Sprite DialoguePortrait => _dialoguePortrait;
+
 	public DialogueGroup CurrentDialogueGroup
 	{
 		get
@@ -40,34 +50,34 @@ public class InteractableDialogue : MonoBehaviour, IInteractable, ISpeaker
 			if (_dialogueGroup != null)
 				return _dialogueGroup;
 
-			if (_runTimeDialogueGroup != null)
-				return _runTimeDialogueGroup;
+			if (_runTimeDialogueGroup == null)
+				GenerateRuntimeDialogueGroup();
 
-			GenerateRuntimeDialogueGroup();
 			return _runTimeDialogueGroup;
 		}
 	}
 
+	/// <summary>
+	/// Enables or disables player interaction with this dialogue prop.
+	/// </summary>
 	public void SetInteractable(bool value) => _isInteractable = value;
 
 	private void GenerateRuntimeDialogueGroup()
 	{
-		// 1. Create a blank DialogueGroup SO in memory
+		// 1. Allocate an in-memory DialogueGroup for simple inline string dialogues
 		_runTimeDialogueGroup = ScriptableObject.CreateInstance<DialogueGroup>();
 
-		// 2. Create a standard DialogueNode for the text
-		DialogueNode tempNode = new DialogueNode()
+		// 2. Wrap the configured lines in a default "Intro" node
+		DialogueNode tempNode = new DialogueNode
 		{
 			nodeID = "Intro",
 			dialogueLines = _dialogueLines,
-
-			// proviide some default values
 			dialogueOptions = new DialogueOption[0],
 			isImportant = false,
 			selectionWeight = 10f
 		};
 
-		// 3. Inject the new node into the blank DialogueGroup
+		// 3. Register the node on the runtime group
 		_runTimeDialogueGroup.DialogueNodes.Add(tempNode);
 	}
 }
