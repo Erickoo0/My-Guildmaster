@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09aeaa49b3208ab4c80d01299ec43cde, type: 3}
+  m_Name: Worker_Specialty_Food_Lover
+  m_EditorClassIdentifier: Assembly-CSharp::WorkerSpecialtySo
+  <SpecialtyID>k__BackingField: Worker_Specialty_Food_Lover
+  <DisplayName>k__BackingField: Food Lover
+  <Description>k__BackingField: Enjoys eating all kinds of foods
+  <Icon>k__BackingField: {fileID: 0}
+  <TargetStationType>k__BackingField: 4
+  <WorkBonus>k__BackingField: 0.25

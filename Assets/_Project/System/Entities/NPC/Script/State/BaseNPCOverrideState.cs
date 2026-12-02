@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+/// <summary>
+/// Base class for conditional quest/event override states that temporarily take priority over an NPC's normal daily schedule.
+/// Navigates to override target POIs, holds position on arrival, and optionally locks interaction or sets a game flag.
+/// </summary>
 [Serializable]
 public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOverrider
 {
@@ -14,94 +18,44 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 	[Header("Override Dialogue Data")]
 	[SerializeField] private DialogueGroup dialogueGroup;
 	[SerializeField] private string[] speechBubbleDialogue;
-	[SerializeField] private int priority = 10; // Higher priority means it will be evaluated first
+	[SerializeField] private int priority = 10; // Higher priority overrides are evaluated first
 	[SerializeField] private bool disableInteractionWhileMoving = false;
 
 	[Header("Arrival Event Logic")]
 	[SerializeField] private bool setFlagOnArrival = false;
 	[SerializeField] private FlagKeys.GameFlag arrivalFlag;
-	private bool isStateFinished = false; // Optional bool to permanently disable state after first override
+	private bool isStateFinished = false; // Optional flag to permanently disable this override after completion
 
 	public DialogueGroup GetDialogueGroup() => dialogueGroup;
 	public string[] GetSpeechBubbles() => speechBubbleDialogue;
 	public int Priority => priority;
 
+	protected override List<string> GetPOITargetIDs() => targetPOIList;
+
+	#region OVERRIDE_LOGIC
+
+	/// <summary>
+	/// Returns true when all configured requirements are met and this override has not been permanently finished.
+	/// </summary>
 	public virtual bool EvaluateRequirements()
 	{
-		// If there are no requirements assigned, keep the state dormant.
-		if (requirements == null || requirements.Count == 0) return false;
+		// 1. Keep the override dormant if no requirements are configured or it has finished permanently
+		if (isStateFinished || requirements == null || requirements.Count == 0)
+			return false;
 
-		// Loop through all requirements
+		// 2. Verify every configured requirement is satisfied
 		foreach (Requirement req in requirements)
 		{
-			// Safety check in case an empty slot exists in the Inspector list
 			if (req == null) continue;
-
-			// If even ONE requirement fails, the whole state fails to override
 			if (!req.IsMet()) return false;
 		}
 
-		// Check if the state has been permanently disabled
-		if (isStateFinished) return false;
-
-		// All requirements passed! Time to override.
 		return true;
 	}
 
-	protected override List<string> GetPOITargetIDs() => targetPOIList;
-
-	public override void Enter()
-	{
-		base.Enter();
-
-		// Optionally disable interaction while moving
-		if (disableInteractionWhileMoving)
-			controller.IsInteractable = false;
-	}
-
-	// Override the base method to prevent going into Idle upon reaching destination
-	protected override void OnReachedDestination()
-	{
-		// 1. Check if POI is a teleporter
-		if (!string.IsNullOrEmpty(_selectedPOI.TeleportPOI))
-		{
-			// 2. Ask the POI Registry for the associated GameObject of the string
-			PointOfInterest teleportTarget = POIRegistry.GetPOIByID(_selectedPOI.TeleportPOI);
-
-			// 3. Ensure the registry found the associated GameObject
-			if (teleportTarget != null)
-				controller.aiLerp.Teleport(teleportTarget.transform.position);
-			else
-				Debug.LogWarning($"[{controller.gameObject.name}] Teleport failed! Could not find POI with ID: '{_selectedPOI.TeleportPOI}' in the POIRegistry.");
-		}
-
-		// Stop Moving
-		controller.EntityMover.SetMoveDirection(Vector2.zero);
-
-		// Face Direction logic
-		controller.EntityAnimator.FaceDirection((_selectedPOI.lookDirection));
-
-		// Set the location
-		controller.currentLocation = _selectedPOI.Location;
-
-		// Reenable interaction if disabled
-		if (disableInteractionWhileMoving)
-			controller.IsInteractable = true;
-
-		// Set game flag on arrival
-		if (setFlagOnArrival)
-			GameFlagManager.Instance.SetGameFlag(arrivalFlag, true);
-	}
-
-	public override void Exit()
-	{
-		base.Exit();
-
-		// Guarantee interaction is restored is the state is interrupted
-		// before arriving at destination
-		controller.IsInteractable = true;
-	}
-
+	/// <summary>
+	/// Exits this override state and returns the NPC to their scheduled state.
+	/// </summary>
 	protected void FinishOverride(bool disablePermanently = false)
 	{
 		if (disablePermanently)
@@ -109,4 +63,65 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 
 		controller.ClearOverrideState();
 	}
+
+	#endregion
+
+	#region STATE_LIFECYCLE
+
+	public override void Enter()
+	{
+		base.Enter();
+
+		// Optionally disable player interaction while the NPC travels to the override spot
+		if (disableInteractionWhileMoving)
+			controller.IsInteractable = false;
+	}
+
+	/// <summary>
+	/// Continues across transit doorways until reaching the final override POI, then holds position instead of entering IdleState.
+	/// </summary>
+	protected override void OnReachedDestination()
+	{
+		if (_selectedPOI == null) return;
+
+		// 1. Run shared teleport or location/facing arrival logic
+		ProcessPOIArrival();
+
+		// 2. If we arrived at an intermediate transit door, continue walking toward the final destination
+		if (_IsMovingToTransit)
+		{
+			_IsMovingToTransit = false;
+			SetNewDestination();
+			return;
+		}
+
+		// 3. Stop pathfinding and clear destination so Update stops re-firing arrival every frame
+		_selectedPOI = null;
+		if (controller.aiLerp != null)
+		{
+			controller.aiLerp.canSearch = false;
+			controller.aiLerp.canMove = false;
+		}
+
+		controller.EntityMover?.SetMoveDirection(Vector2.zero);
+		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
+
+		// 4. Restore interaction if it was disabled while moving
+		if (disableInteractionWhileMoving)
+			controller.IsInteractable = true;
+
+		// 5. Trigger optional arrival game flag
+		if (setFlagOnArrival && GameFlagManager.Instance != null)
+			GameFlagManager.Instance.SetGameFlag(arrivalFlag, true);
+	}
+
+	public override void Exit()
+	{
+		base.Exit();
+
+		// Guarantee interaction is restored if the override is interrupted before arrival
+		controller.IsInteractable = true;
+	}
+
+	#endregion
 }

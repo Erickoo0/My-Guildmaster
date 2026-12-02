@@ -268,7 +268,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 37528c544f334944a9c5a60db6205526, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Npc
-  dialogueName: Base NPC
+  dialogueName: Worker NPC
   dialoguePortrait: {fileID: 4723107735738678597, guid: b6e95c8ab9bc1aa43b9015542050a92c, type: 3}
   npcDialogueData:
     GlobalDialogueNodes: []
@@ -286,13 +286,13 @@ MonoBehaviour:
     DefaultSpeechBubbles:
     - Hello, this is the default speech
     HomeSpeechBubbles:
-    - Hello, I am relaxing
+    - I'm... not working?
     SleepSpeechBubbles:
     - Zzzzz
     HobbySpeechBubbles:
-    - Hello, I am doing my hobby
+    - Wow... time off work?
     WorkSpeechBubbles:
-    - Hello, I am working
+    - My sole purpose in life is to work.
   shopList: []
 --- !u!114 &-6023604561836040514
 MonoBehaviour:
@@ -334,8 +334,7 @@ MonoBehaviour:
     - POI_Forest01
     - POI_Questboard_Front
     - POI_Haven_Hills_Front
-    WorkPOIList:
-    - POI_Questboard_Front
+    WorkPOIList: []
   evaluationTimer: 0
   references:
     version: 2
@@ -571,7 +570,7 @@ SpriteRenderer:
   m_SortingLayer: 3
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 4723107735738678597, guid: b6e95c8ab9bc1aa43b9015542050a92c, type: 3}
+  m_Sprite: {fileID: 4723107735738678597, guid: 5f9456521c1f53d4c9855c04ee7c108d, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -616,6 +615,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EntityAnimator
   animator: {fileID: 0}
+  IdleSpeedMultiplier: 1
+  RunSpeedMultiplier: 1
+  AttackSpeedMultiplier: 1
 --- !u!114 &7178337551593566575
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -629,7 +631,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Unity.2D.Animation.Runtime::UnityEngine.U2D.Animation.SpriteLibrary
   m_Library: []
-  m_SpriteLibraryAsset: {fileID: 7108339969198208228, guid: 7b5759c91b626a6429acd0723c88dc53, type: 3}
+  m_SpriteLibraryAsset: {fileID: 7108339969198208228, guid: 489ec48d816841b47af17a684265715a, type: 3}
 --- !u!114 &7838211324587663550
 MonoBehaviour:
   m_ObjectHideFlags: 0

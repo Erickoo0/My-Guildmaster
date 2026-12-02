@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 813544a5475a5a3458a4a0f405cf930a, type: 3}
+  m_Name: Worker_Generation_Profile
+  m_EditorClassIdentifier: Assembly-CSharp::WorkerGenerationProfile
+  <RecruitPoolSize>k__BackingField: 3
+  <WorkerFirstNamePool>k__BackingField:
+  - Tesly
+  - Erick
+  - John
+  - Larry
+  - Lora
+  <WorkerLastNamePool>k__BackingField:
+  - Nong
+  - Truong
+  - Potato
+  - Starch
+  <WorkerPortraitPool>k__BackingField:
+  - {fileID: 4723107735738678597, guid: b6e95c8ab9bc1aa43b9015542050a92c, type: 3}
+  - {fileID: 4723107735738678597, guid: d50509a0e6d09b9489a351dcc18a7159, type: 3}
+  - {fileID: 4723107735738678597, guid: 25b0e475bdbd8774d877d02d82d2ae6c, type: 3}
+  - {fileID: 4723107735738678597, guid: e99c368beeb70d3498aa1dc46f4af153, type: 3}
+  - {fileID: 4723107735738678597, guid: 5f9456521c1f53d4c9855c04ee7c108d, type: 3}
+  - {fileID: 4723107735738678597, guid: aba9f70dc2c46dc409c5ca91f37f3e37, type: 3}
+  - {fileID: 4723107735738678597, guid: fd55e1988702c7149b6f005dcd006143, type: 3}
+  <SkillLevelMin>k__BackingField: 1
+  <SkillLevelMax>k__BackingField: 5
+  <MaintenanceLevelMin>k__BackingField: 1
+  <MaintenanceLevelMax>k__BackingField: 5
+  <HireCostBase>k__BackingField: 25
+  <HireCostPerSkillLevel>k__BackingField: 15
+  <HireCostVariance>k__BackingField: 10
+  <HireCostMin>k__BackingField: 10
+  <HireCostMax>k__BackingField: 200
+  <SalaryBase>k__BackingField: 5
+  <SalaryPerSkillLevel>k__BackingField: 3
+  <SalaryVariance>k__BackingField: 3
+  <SalaryMin>k__BackingField: 5
+  <SalaryMax>k__BackingField: 20
+  <SustenanceBase>k__BackingField: 1
+  <SustenancePerSkillLevel>k__BackingField: 0.5
+  <SustenanceVariance>k__BackingField: 1
+  <SustenanceRequiredPerDayMin>k__BackingField: 1
+  <SustenanceRequiredPerDayMax>k__BackingField: 3
+  <SpecialtyPool>k__BackingField:
+  - {fileID: 11400000, guid: 09325210677436042a0804a19386ca87, type: 2}
+  - {fileID: 11400000, guid: f233de77a378c2f429680293e21956dd, type: 2}
+  <StartingMorale>k__BackingField: 100
+  <MaxMorale>k__BackingField: 100

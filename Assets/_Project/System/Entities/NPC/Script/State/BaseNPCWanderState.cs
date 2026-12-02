@@ -1,5 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
+/// <summary>
+/// Base movement state for NPCs navigating between Points of Interest (POIs).
+/// Handles POI selection, cross-location transit routing via LocationRouter, anti-stuck recovery, and POI arrival/teleporting.
+/// </summary>
 public abstract class BaseNPCWanderState : State<NPCController>
 {
 	protected readonly float _positionCheckInterval = 0.5f;
@@ -21,78 +25,112 @@ public abstract class BaseNPCWanderState : State<NPCController>
 	[Header("Pathing Logic")]
 	[SerializeField] protected bool walkInSequence = false;
 
-	// 1. Child classes must provide the correct POI IDs
+	/// <summary>
+	/// Returns the list of POI IDs this wander state should target. Overridden by concrete schedule/override states.
+	/// </summary>
 	protected virtual List<string> GetPOITargetIDs() => new List<string>();
+
+	#region STATE_LIFECYCLE
 
 	public override void Enter()
 	{
-		// 1.  Tell the AI to start calculating paths again
-		if (controller.aiLerp != null)
-		{
-			controller.aiLerp.canSearch = true;
-			controller.aiLerp.canMove = true;
-		}
-
-		// 2. Reset state flags
+		// 1. Reset state flags and cached destination
+		_selectedPOI = null;
+		_IsMovingToTransit = false;
 		_stuckTimer = 0f;
 		_positionCheckTimer = _positionCheckInterval;
 		_lastPosition = controller.transform.position;
 
-		// 3. Ask the POI Registry for the POI objects
+		// 2. Resolve target POI IDs through the global POIRegistry
 		_poiList = POIRegistry.GetPOIByIDs(GetPOITargetIDs());
 
-		// 4. Set Destination
+		// 3. Enable pathfinding and pick a destination if valid POIs exist; otherwise stay idle in place
 		if (_poiList.Count > 0)
+		{
+			if (controller.aiLerp != null)
+			{
+				controller.aiLerp.canSearch = true;
+				controller.aiLerp.canMove = true;
+			}
+
 			SetNewDestination();
+		} else
+		{
+			if (controller.aiLerp != null)
+			{
+				controller.aiLerp.canSearch = false;
+				controller.aiLerp.canMove = false;
+			}
+
+			controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
+		}
 	}
 
 	public override void Update()
 	{
-		// Safety Check
 		if (controller.aiLerp == null) return;
 
-		// 1. Pause state logic if knocked back
+		// 1. Pause wander updates while knocked back or without an active destination
 		if (controller.EntityMover != null && controller.EntityMover.IsKnockedBack) return;
+		if (_selectedPOI == null) return;
 
-		// 2. Destination Arrival logic
+		// 2. Trigger arrival handling once A* pathfinding finishes reaching the target
 		if (!controller.aiLerp.pathPending && controller.aiLerp.reachedEndOfPath)
 		{
 			OnReachedDestination();
 			return;
 		}
 
-		// 3. Apply Animation
-		if (controller.EntityAnimator != null)
-			controller.EntityAnimator.SetMoveAnimation(controller.aiLerp.velocity);
-
+		// 3. Drive movement animations and monitor for stuck movement
+		controller.EntityAnimator?.SetMoveAnimation(controller.aiLerp.velocity);
 		CheckForStuck();
 	}
 
+	public override void Exit()
+	{
+		// 1. Stop pathfinding and anchor destination to current position
+		if (controller.aiLerp != null)
+		{
+			controller.aiLerp.canSearch = false;
+			controller.aiLerp.destination = controller.transform.position;
+		}
+
+		// 2. Clear residual movement input and return animator to idle
+		controller.EntityMover?.SetMoveDirection(Vector2.zero);
+		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
+
+		// 3. Record this state as the previous state
+		stateMachine.SetPreviousState(this);
+	}
+
+	#endregion
+
+	#region PATHFINDING_AND_ARRIVAL
+
+	/// <summary>
+	/// Selects the next target POI, routes through a transit doorway if in a different GameLocation,
+	/// and dispatches the destination to A* pathfinding.
+	/// </summary>
 	protected virtual void SetNewDestination()
 	{
 		if (_poiList == null || _poiList.Count == 0) return;
 
+		// 1. Pick the ultimate destination sequentially or randomly
 		PointOfInterest ultimateDestination;
-
-		// 1. Pick a destination
 		if (walkInSequence)
 		{
-			// Safety Check
 			if (_currentPOIIndex >= _poiList.Count) _currentPOIIndex = 0;
-			// Set the destination to the current POI index
 			ultimateDestination = _poiList[_currentPOIIndex];
 			_currentPOIIndex++;
-		} else // If not walk in sequence, pick a random destination
+		} else
 		{
 			ultimateDestination = _poiList[Random.Range(0, _poiList.Count)];
 		}
 
-		// 2. Are we in the correct location?
+		// 2. Route through the next transit node if the destination is in another location
 		if (controller.currentLocation != ultimateDestination.Location)
 		{
-			// 3. We are in the wrong location. Ask the GPS for the correct door to take.
 			PointOfInterest transitNode = LocationRouter.GetNextTransitNode(controller.currentLocation, ultimateDestination.Location);
-
 			if (transitNode != null)
 			{
 				_IsMovingToTransit = true;
@@ -104,102 +142,97 @@ public abstract class BaseNPCWanderState : State<NPCController>
 			}
 		} else
 		{
-			// We are in the correct room. Walk straight to the destination.
+			// Already in the destination location; walk directly to the target POI
 			_IsMovingToTransit = false;
 			_selectedPOI = ultimateDestination;
 		}
 
-		// 4. Send the data to the A* Pathfinding
+		// 3. Send the resolved destination to A* pathfinding
 		controller.aiLerp.destination = _selectedPOI.transform.position;
 		controller.aiLerp.SearchPath();
 	}
 
-	private void CheckForStuck()
+	/// <summary>
+	/// Handles teleporting (for doorway POIs) or updating location and facing direction (for normal POIs).
+	/// Shared between standard wander states and override wander states.
+	/// </summary>
+	protected void ProcessPOIArrival()
 	{
-		// Tick down interval timer
-		_positionCheckTimer -= Time.deltaTime;
+		if (_selectedPOI == null) return;
 
-		if (_positionCheckTimer <= 0f)
+		// 1. If the arrived POI is a teleporter, warp to its linked destination POI
+		if (!string.IsNullOrEmpty(_selectedPOI.TeleportPOI))
 		{
-			// Check if the entity moved less than the threshold over the LAST 0.5 SECONDS
-			if (Vector2.Distance(_lastPosition, controller.transform.position) < _stuckThreshold)
+			PointOfInterest teleportTarget = POIRegistry.GetPOIByID(_selectedPOI.TeleportPOI);
+			if (teleportTarget != null)
 			{
-				_stuckTimer += _positionCheckInterval;
+				controller.aiLerp.Teleport(teleportTarget.transform.position);
+
+				// Clear lingering physics velocity after teleporting
+				if (controller._rigidbody2D != null)
+					controller._rigidbody2D.linearVelocity = Vector2.zero;
+
+				controller.currentLocation = teleportTarget.Location;
+				controller.EntityAnimator?.FaceDirection(teleportTarget.lookDirection);
 			} else
 			{
-				_stuckTimer = 0;
+				Debug.LogWarning($"[{controller.gameObject.name}] Teleport failed! Could not find POI with ID: '{_selectedPOI.TeleportPOI}' in the POIRegistry.");
 			}
-
-			if (_stuckTimer > _stuckTimerMax)
-			{
-				Debug.Log("SkillControllerEntity stuck! Resetting path.");
-				_stuckTimer = 0;
-				SetNewDestination();
-			}
-
-			// Reset the interval variables
-			_lastPosition = controller.transform.position;
-			_positionCheckTimer = _positionCheckInterval;
+		} else
+		{
+			// 2. For standard non-teleporter POIs, update location and face the configured direction
+			controller.currentLocation = _selectedPOI.Location;
+			controller.EntityAnimator?.FaceDirection(_selectedPOI.lookDirection);
 		}
 	}
 
+	/// <summary>
+	/// Processes arrival at the active POI, skips idle when crossing transit doors, and enters IdleState.
+	/// </summary>
 	protected virtual void OnReachedDestination()
 	{
-		// 1. Check if POI is a teleporter
-		if (!string.IsNullOrEmpty(_selectedPOI.TeleportPOI))
-		{
-			// 2. Ask the POI Registry for the associated GameObject of the string
-			PointOfInterest teleportTarget = POIRegistry.GetPOIByID(_selectedPOI.TeleportPOI);
+		if (_selectedPOI == null) return;
 
-			// 3. Ensure the registry found the associated GameObject
-			if (teleportTarget != null)
-			{
-				// Teleport the entity to the teleportTarget
-				controller.aiLerp.Teleport(teleportTarget.transform.position); // Teleport to the teleportTarget POI
+		// 1. Execute teleport or standard arrival facing/location update
+		ProcessPOIArrival();
 
-				// Clear lingering physics velocity to be safe
-				if (controller._rigidbody2D != null) controller._rigidbody2D.linearVelocity = Vector2.zero;
-
-				controller.currentLocation = teleportTarget.Location;
-				controller.EntityAnimator.FaceDirection(teleportTarget.lookDirection);
-			} else
-				Debug.LogWarning($"[{controller.gameObject.name}] Teleport failed! Could not find POI with ID: '{_selectedPOI.TeleportPOI}' in the POIRegistry.");
-		} else // If not a teleporter, normal arrival
-		{
-			controller.currentLocation = _selectedPOI.Location;
-			controller.EntityAnimator.FaceDirection(_selectedPOI.lookDirection);
-		}
-
-		// Check if we just arrived at a transit POI, if so, skip idle, and keep moving
+		// 2. Skip the idle wait if we only reached an intermediate transit doorway
 		if (_IsMovingToTransit)
 		{
 			_IsMovingToTransit = false;
 
-			// Cast the state and trigger the skip idle time
 			if (controller.IdleState is NPCIdleState idleState)
 				idleState.SkipNextIdle();
 		}
 
+		// 3. Transition to IdleState before selecting the next wander target
 		stateMachine.ChangeState(controller.IdleState);
 	}
 
-	public override void Exit()
+	private void CheckForStuck()
 	{
+		// 1. Wait until the next position-sampling interval
+		_positionCheckTimer -= Time.deltaTime;
+		if (_positionCheckTimer > 0f) return;
 
-		// 1. Shut down pathfinding completely
-		if (controller.aiLerp != null)
+		// 2. Accumulate stuck time when movement over the interval is below threshold
+		if (Vector2.Distance(_lastPosition, controller.transform.position) < _stuckThreshold)
+			_stuckTimer += _positionCheckInterval;
+		else
+			_stuckTimer = 0f;
+
+		// 3. Re-roll a destination if stuck longer than the allowed threshold
+		if (_stuckTimer > _stuckTimerMax)
 		{
-			controller.aiLerp.canSearch = false;
-			controller.aiLerp.destination = controller.transform.position; // Force anchor to current spot
+			Debug.Log($"[{controller.gameObject.name}] stuck! Resetting path.");
+			_stuckTimer = 0f;
+			SetNewDestination();
 		}
 
-		// 2. Kill velocity on EntityMover to be safe
-		controller.EntityMover?.SetMoveDirection(Vector2.zero);
-
-		// 3. Force animator to idle
-		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
-
-		// 4. Log the state history
-		stateMachine.SetPreviousState(this);
+		// 4. Reset sampling window for the next check
+		_lastPosition = controller.transform.position;
+		_positionCheckTimer = _positionCheckInterval;
 	}
+
+	#endregion
 }

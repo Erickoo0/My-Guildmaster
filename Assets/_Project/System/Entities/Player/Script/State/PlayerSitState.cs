@@ -1,8 +1,10 @@
+using System;
 using UnityEngine;
 /// <summary>
 /// A state representing the player sitting.
 /// Locks movement, snaps position, and assigns the player to a seat
 /// </summary>
+[Serializable]
 public class PlayerSitState : State<ControllerPlayer>
 {
 	private int _originalSortingOrder;

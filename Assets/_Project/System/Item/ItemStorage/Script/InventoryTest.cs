@@ -33,6 +33,7 @@ public class InventoryTest : MonoBehaviour
 		if (newItemObject.TryGetComponent(out ItemObject itemObject))
 			itemObject.SetItemObject(newItemInstance);
 
-
+		// 5. Add Gold
+		GoldManager.Instance.AddGold(500);
 	}
 }

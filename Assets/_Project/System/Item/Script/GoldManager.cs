@@ -1,14 +1,19 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 /// <summary>
-/// Handles currency
+/// Manages player gold currency, persistence, and HUD display.
 /// </summary>
 public class GoldManager : MonoBehaviour, ISaveable
 {
-	[SerializeField] private TextMeshProUGUI goldText;
+	[Header("References")]
+	[FormerlySerializedAs("goldText")]
+	[SerializeField] private TextMeshProUGUI _goldText;
 
-	private int playerGold = 0;
+	private int _playerGold;
+
 	public static GoldManager Instance { get; private set; }
+	public int CurrentGold => _playerGold;
 
 	private void Awake()
 	{
@@ -17,31 +22,79 @@ public class GoldManager : MonoBehaviour, ISaveable
 			Destroy(gameObject);
 			return;
 		}
-
 		Instance = this;
 
-		goldText.text = playerGold.ToString();
+		RefreshGoldUI();
 	}
 
-	public void PopulateSaveData(SaveData saveData)
-	{
-		saveData.GoldCurrent = playerGold;
-	}
+	#region SAVE_AND_LOAD
+
+	public void PopulateSaveData(SaveData saveData) => saveData.GoldCurrent = _playerGold;
 
 	public void LoadFromSaveData(SaveData saveData)
 	{
-		playerGold = saveData.GoldCurrent;
+		_playerGold = Mathf.Max(0, saveData.GoldCurrent);
+		RefreshGoldUI();
+		EventBus.NotifyGoldChanged(_playerGold);
 	}
 
+	#endregion
+
+	#region CURRENCY_OPERATIONS
+
+	/// <summary>
+	/// Returns true if the player has at least the requested gold amount.
+	/// </summary>
+	public bool CanAfford(int amount) => amount <= 0 || _playerGold >= amount;
+
+	/// <summary>
+	/// Adds gold to the player's balance and updates HUD/listeners.
+	/// </summary>
 	public void AddGold(int amount)
 	{
-		playerGold += amount;
-		goldText.text = playerGold.ToString();
+		if (amount <= 0)
+			return;
+
+		_playerGold += amount;
+		RefreshGoldUI();
+		EventBus.NotifyGoldChanged(_playerGold);
 	}
 
+	/// <summary>
+	/// Attempts to deduct the specified gold amount. Returns false without modifying gold if insufficient.
+	/// </summary>
+	public bool TrySpendGold(int amount)
+	{
+		if (amount <= 0)
+			return true;
+
+		if (!CanAfford(amount))
+			return false;
+
+		_playerGold -= amount;
+		RefreshGoldUI();
+		EventBus.NotifyGoldChanged(_playerGold);
+		return true;
+	}
+
+	/// <summary>
+	/// Removes gold from the player's balance, clamping at zero.
+	/// </summary>
 	public void RemoveGold(int amount)
 	{
-		playerGold -= amount;
-		goldText.text = playerGold.ToString();
+		if (amount <= 0)
+			return;
+
+		_playerGold = Mathf.Max(0, _playerGold - amount);
+		RefreshGoldUI();
+		EventBus.NotifyGoldChanged(_playerGold);
 	}
+
+	private void RefreshGoldUI()
+	{
+		if (_goldText != null)
+			_goldText.text = _playerGold.ToString();
+	}
+
+	#endregion
 }

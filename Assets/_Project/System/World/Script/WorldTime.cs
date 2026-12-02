@@ -16,6 +16,12 @@ public class WorldTime : MonoBehaviour
 	// This tracks "fractional" minutes so we don't lose time between frames
 	private float _minuteAccumulator;
 
+	/// <summary>
+	/// The latest world time broadcast by WorldTime. Used by runtime-spawned NPCs to evaluate schedules immediately.
+	/// </summary>
+	public static TimeSpan CurrentWorldTime { get; private set; }
+	public static bool HasInitializedTime { get; private set; }
+
 	private void Start()
 	{
 		SetupTime();
@@ -39,8 +45,14 @@ public class WorldTime : MonoBehaviour
 			_minuteAccumulator -= minutesToAdd; // Keep the remainder
 
 			_currentTime += TimeSpan.FromMinutes(minutesToAdd);
+			CurrentWorldTime = _currentTime;
 			EventBus.RequestUpdateWorldTime(this, _currentTime);
 		}
+	}
+
+	private void OnDestroy()
+	{
+		HasInitializedTime = false;
 	}
 	// OnValidate() is called when the inspector is changed
 	private void OnValidate()
@@ -68,6 +80,8 @@ public class WorldTime : MonoBehaviour
 			(startDay - 1);
 
 		_currentTime = TimeSpan.FromDays(totalDays) + TimeSpan.FromHours(startHour);
+		CurrentWorldTime = _currentTime;
+		HasInitializedTime = true;
 		EventBus.RequestUpdateWorldTime(this, _currentTime);
 	}
 }

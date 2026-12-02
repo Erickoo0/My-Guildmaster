@@ -2,24 +2,41 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 /// <summary>
-/// Handles brewing of Alchemy Recipes.
+/// Handles brewing of Alchemy Recipes on an individual alchemy station prop.
+/// Composes a WorkerStationProp component for local worker assignment and per-station speed scaling.
 /// </summary>
+[RequireComponent(typeof(WorkerStationProp))]
 public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 {
 	[Header("Interaction")]
 	[SerializeField] private bool _interactable = true;
 
+	[Header("Worker System")]
+	[SerializeField] private WorkerStationProp _workerStationProp;
+
 	[Header("Brewing")]
 	[SerializeField] private GameObject _brewingProgressBar;
 	[SerializeField] private Image _brewingProgressBarFill;
+
+	private readonly ItemInstance[] _itemSlot = new ItemInstance[1];
+
 	private float _brewDuration;
 	private float _brewTimer;
 	private ItemDataSo _brewingItem;
 
-	[Header("Item Storage")]
-	private ItemInstance[] _itemSlot = new ItemInstance[1];
+	public IWorkerStation WorkerStation => _workerStationProp;
 	public bool IsBrewing { get; private set; }
-	public float BrewProgress => IsBrewing ? _brewTimer/_brewDuration : 0f;
+	public float BrewProgress => IsBrewing && _brewDuration > 0f ? _brewTimer/_brewDuration : 0f;
+
+	private void Awake()
+	{
+		// Cache the composed WorkerStationProp component if not manually assigned in the Inspector
+		if (_workerStationProp == null)
+			_workerStationProp = GetComponent<WorkerStationProp>();
+
+		if (_workerStationProp == null)
+			Debug.LogWarning($"AlchemyStationManager ({name}): Missing WorkerStationProp component.");
+	}
 
 	private void Start()
 	{
@@ -27,29 +44,14 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 			_brewingProgressBar.SetActive(false);
 	}
 
-	private void Update()
-	{
-		if (!IsBrewing)
-			return;
+	private void Update() => BrewUpdate();
 
-		// 1. Tick the timer
-		_brewTimer += Time.deltaTime;
-
-		// 2. Update the progress bar
-		if (_brewingProgressBar != null && _brewingProgressBarFill != null)
-			_brewingProgressBarFill.fillAmount = BrewProgress;
-
-		// 3. Check if brewing has finished
-		if (_brewTimer >= _brewDuration)
-			FinishBrewing();
-
-	}
-	[Tooltip("The maximum number of items that can be stored in the station.")]
 	public int StorageCapacity => 1;
 	public bool CanDropToWorld => false;
+
 	public event Action<int> OnSlotUpdated;
 
-	#region Interaction Logic
+	#region INTERACTION_LOGIC
 
 	public bool CanInteract() => _interactable;
 
@@ -61,6 +63,10 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 		EventBus.RequestOpenAlchemyStation(this);
 	}
 
+	#endregion
+
+	#region ITEM_STORAGE
+
 	public ItemInstance GetItem(int index) => _itemSlot[0];
 
 	public void SetItem(int index, ItemInstance item)
@@ -69,24 +75,25 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 		RefreshSlot(0);
 	}
 
-	public void SwapItems(int indexA, int indexB) {} // Not used
+	public void SwapItems(int indexA, int indexB) {} // Single output slot; swapping not used
 
 	public void DropItems(int index, Vector3 spawnPosition)
 	{
-		// 1. Check if slot is empty
-		if (_itemSlot[0] == null) return;
+		// 1. Check if output slot is empty
+		if (_itemSlot[0] == null)
+			return;
 
-		// 2. Get the item prefab
+		// 2. Resolve world item prefab to spawn
 		GameObject prefabToSpawn = _itemSlot[0].DataSo.ItemObject != null
 			? _itemSlot[0].DataSo.ItemObject
 			: ItemStoragePlayer.Instance.DefaultItemObjectPrefab;
 
-		// 3. Instantiate the item
+		// 3. Instantiate world item and transfer ItemInstance data
 		GameObject droppedItem = Instantiate(prefabToSpawn, spawnPosition, Quaternion.identity);
 		if (droppedItem.TryGetComponent(out ItemObject itemObject))
 			itemObject.SetItemObject(_itemSlot[0]);
 
-		// 4. Remove the item from the slot
+		// 4. Clear the output slot and notify storage listeners
 		_itemSlot[0] = null;
 		RefreshSlot(0);
 	}
@@ -95,113 +102,135 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 
 	#endregion
 
-	#region Brewing Logic
+	#region BREWING_LOGIC
 
-	public void TryBrew(ItemDataSo itemToBrew)
+	private void BrewUpdate()
 	{
-		// 1. Check if the item has a Alchemy Recipe component
-		if (!itemToBrew.TryGetProperty(out ItemPropertyAlchemyRecipe recipe))
+		if (!IsBrewing)
 			return;
 
-		// 2. Check if output slot is already full
+		// 1. Tick brew timer scaled by workers assigned to this specific alchemy station
+		float brewWorkMultiplier = _workerStationProp != null ? _workerStationProp.GetWorkMultiplier() : 1f;
+		_brewTimer += Time.deltaTime*brewWorkMultiplier;
+
+		// 2. Update world-space progress bar
+		if (_brewingProgressBar != null && _brewingProgressBarFill != null)
+			_brewingProgressBarFill.fillAmount = BrewProgress;
+
+		// 3. Complete brewing once duration is reached
+		if (_brewTimer >= _brewDuration)
+			FinishBrewing();
+	}
+
+	/// <summary>
+	/// Validates output slot and ingredients, consumes resources, and starts brewing the recipe.
+	/// </summary>
+	public void TryBrew(ItemDataSo itemToBrew)
+	{
+		// 1. Verify the item has an Alchemy Recipe property
+		if (itemToBrew == null || !itemToBrew.TryGetProperty(out ItemPropertyAlchemyRecipe recipe))
+			return;
+
+		// 2. Prevent starting if the output slot already holds a brewed item
 		if (_itemSlot[0] != null)
 		{
-			Debug.Log($"AlchemyStationManager: Output slot is already full.");
+			Debug.Log("AlchemyStationManager: Output slot is already full.");
 			return;
 		}
 
-		// 3. Check if the item has enough resources to brew
+		// 3. Prevent starting if the player lacks required ingredients
 		if (!HasResources(recipe))
 		{
 			Debug.Log($"AlchemyStationManager: Not enough resources to brew {itemToBrew.ItemName}.");
 			return;
 		}
 
-		// 4. Consume resources
+		// 4. Consume ingredients from player inventory
 		ConsumeResources(recipe);
 
-		// 5. Start the brewing process
+		// 5. Initialize brewing state and show progress bar
 		_brewingItem = itemToBrew;
 		_brewDuration = recipe.BrewingTime;
 		_brewTimer = 0f;
 		IsBrewing = true;
+
 		if (_brewingProgressBar != null)
 			_brewingProgressBar.SetActive(true);
 
-		Debug.Log($"AlchemyStationManager: Started brewing {itemToBrew.ItemName}. Takes {_brewDuration} seconds");
+		Debug.Log($"AlchemyStationManager: Started brewing {itemToBrew.ItemName}. Takes {_brewDuration} seconds.");
 	}
 
 	private void FinishBrewing()
 	{
+		// 1. Place finished item in the output slot
 		IsBrewing = false;
 		SetItem(0, new ItemInstance(_brewingItem, 1));
+		Debug.Log($"AlchemyStationManager: Finished brewing {_brewingItem.ItemName}");
+
+		// 2. Reset active brewing references and hide world-space progress bar
 		_brewingItem = null;
 		if (_brewingProgressBar != null)
 			_brewingProgressBar.SetActive(false);
-
-		Debug.Log($"AlchemyStationManager: Finished brewing {_brewingItem.ItemName}");
 	}
 
+	/// <summary>
+	/// Checks whether the player's inventory contains enough ingredients for the given recipe.
+	/// </summary>
 	public bool HasResources(ItemPropertyAlchemyRecipe recipe)
 	{
-		// 1. Loop through all required resources in recipe
+		if (ItemStoragePlayer.Instance == null || recipe == null)
+			return false;
+
+		// 1. Loop through all required resources in the recipe
 		foreach (ItemPropertyAlchemyRecipe.ResourceRequirement requiredResource in recipe.RequiredResourcesList)
 		{
 			int totalFound = 0;
 
-			// 2. Loop through player inventory to search for matching ItemDataSo
+			// 2. Count matching items across all player inventory slots
 			for (int i = 0; i < ItemStoragePlayer.Instance.StorageCapacity; i++)
 			{
-				// 3. Get the item from i slot
 				ItemInstance item = ItemStoragePlayer.Instance.GetItem(i);
-
-				// 4. If item from i slot matches required resource, add to total
 				if (item != null && item.DataSo == requiredResource.ItemDataSo)
 					totalFound += item.stackSize;
 			}
 
-			// 5. Return false if total found is less than required amount
+			// 3. Fail early if any required ingredient is short
 			if (totalFound < requiredResource.Amount)
 				return false;
 		}
 
-		// 6. Return true if all required resources are found
 		return true;
 	}
 
 	private void ConsumeResources(ItemPropertyAlchemyRecipe recipe)
 	{
-		// 1. Loop through all required resources
+		if (ItemStoragePlayer.Instance == null || recipe == null)
+			return;
+
+		// 1. Loop through each required ingredient
 		foreach (ItemPropertyAlchemyRecipe.ResourceRequirement requiredResource in recipe.RequiredResourcesList)
 		{
 			int amountLeftToConsume = requiredResource.Amount;
 
-			// 2. Loop through player inventory to search for matching ItemDataSo
+			// 2. Drain matching stacks across player inventory slots until requirement is met
 			for (int i = 0; i < ItemStoragePlayer.Instance.StorageCapacity; i++)
 			{
-				// 3. Get the item from i slot
 				ItemInstance item = ItemStoragePlayer.Instance.GetItem(i);
+				if (item == null || item.DataSo != requiredResource.ItemDataSo)
+					continue;
 
-				// 4. If item from i slot matches is not the required resource, continue
-				if (item == null || item.DataSo != requiredResource.ItemDataSo) continue;
-
-				// 5. If slot has more than we need, subtract the required amount
 				if (item.stackSize > amountLeftToConsume)
 				{
 					item.stackSize -= amountLeftToConsume;
 					amountLeftToConsume = 0;
-
 					ItemStoragePlayer.Instance.SetItem(i, item);
 					break;
-				}
-				// 6. If slot has exactly what we need, or not enough, drain the slot completely
-				else
+				} else
 				{
 					amountLeftToConsume -= item.stackSize;
 					ItemStoragePlayer.Instance.SetItem(i, null);
 				}
 
-				// 7. If we have consumed enough, break out of the loop, otherwise continue to the next item
 				if (amountLeftToConsume <= 0)
 					break;
 			}
