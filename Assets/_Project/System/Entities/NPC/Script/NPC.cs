@@ -28,16 +28,18 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 	private DialogueGroup _dailyWorkGroup;
 	[Header("References")]
 	private NPCController _npcController;
+	private NPCScheduleController _scheduleController;
 	public string[] CurrentSpeechBubble => GetSpeechBubbleForCurrentState();
 
 	private void Awake()
 	{
 		_npcController = GetComponent<NPCController>();
+		_scheduleController = GetComponent<NPCScheduleController>();
 	}
 
 	private void Start()
 	{
-		// Evaluate the daily dialogue immediately for the first time
+		// Evaluate daily dialogue immediately on spawn
 		EvaluateDailyDialogue(this, TimeSpan.Zero);
 	}
 
@@ -49,6 +51,55 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 	private void OnDisable()
 	{
 		EventBus.OnDayChanged -= EvaluateDailyDialogue;
+	}
+
+	public ItemDataSo[] ShopList => shopList;
+	public string DialogueName => dialogueName;
+	public Sprite DialoguePortrait => dialoguePortrait;
+	public DialogueGroup CurrentDialogueGroup => GetDialogueForCurrentState();
+
+	#region SPEECH_BUBBLES
+
+	/// <summary>
+	/// Retrieves passive speech bubble strings appropriate for the NPC's active override state or current schedule state.
+	/// </summary>
+	private string[] GetSpeechBubbleForCurrentState()
+	{
+		// 1. Prioritize override state speech bubbles when an override is active and has lines configured
+		if (_npcController != null && _npcController.IsOverrideState && _npcController.OverrideState is IStateOverrider stateOverrider)
+		{
+			string[] overrideBubbles = stateOverrider.GetSpeechBubbles();
+			if (overrideBubbles != null && overrideBubbles.Length > 0)
+				return overrideBubbles;
+		}
+
+		if (speechBubbleData == null) return null;
+		if (_scheduleController == null || _npcController == null) return speechBubbleData.DefaultSpeechBubbles;
+
+		// 2. Route to speech bubbles matching the NPC's current scheduled state
+		State scheduledState = _scheduleController.CurrentScheduledState;
+		if (scheduledState == _npcController.WorkState) return speechBubbleData.WorkSpeechBubbles ?? speechBubbleData.DefaultSpeechBubbles;
+		if (scheduledState == _npcController.HomeState) return speechBubbleData.HomeSpeechBubbles ?? speechBubbleData.DefaultSpeechBubbles;
+		if (scheduledState == _npcController.HobbyState) return speechBubbleData.HobbySpeechBubbles ?? speechBubbleData.DefaultSpeechBubbles;
+		if (scheduledState == _npcController.SleepState) return speechBubbleData.SleepSpeechBubbles ?? speechBubbleData.DefaultSpeechBubbles;
+
+		return speechBubbleData.DefaultSpeechBubbles;
+	}
+
+	#endregion
+
+	#region INTERACTION_AND_IDENTITY
+
+	/// <summary>
+	/// Overrides this NPC's display name and portrait at runtime (used for spawned guild workers).
+	/// </summary>
+	public void InitializeIdentity(string workerName, Sprite portrait)
+	{
+		if (!string.IsNullOrEmpty(workerName))
+			dialogueName = workerName;
+
+		if (portrait != null)
+			dialoguePortrait = portrait;
 	}
 
 	public bool CanInteract()
@@ -67,71 +118,51 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 		DialogueManager.Instance.StartDialogue(this, controllerPlayer);
 	}
 
-	public ItemDataSo[] ShopList => shopList;
-	public string DialogueName => dialogueName;
-	public Sprite DialoguePortrait => dialoguePortrait;
+	#endregion
 
-	public DialogueGroup CurrentDialogueGroup => GetDialogueForCurrentState();
+	#region DIALOGUE
 
 	/// <summary>
-	/// Overrides this NPC's display name and portrait at runtime (used for spawned guild workers).
+	/// Selects and caches today's dialogue group for each schedule state when the day changes.
 	/// </summary>
-	public void InitializeIdentity(string workerName, Sprite portrait)
-	{
-		if (!string.IsNullOrEmpty(workerName))
-			dialogueName = workerName;
-
-		if (portrait != null)
-			dialoguePortrait = portrait;
-	}
-
 	private void EvaluateDailyDialogue(object sender, TimeSpan time)
 	{
 		if (npcDialogueData == null)
 			return;
 
-		// Pass the DialogueGroup Array to the SelectGroup method for each state
 		_dailyDefaultGroup = SelectGroup(npcDialogueData.DefaultDialogueNode);
 		_dailyHomeGroup = SelectGroup(npcDialogueData.HomeDialogueNode);
 		_dailySleepGroup = SelectGroup(npcDialogueData.SleepDialogueNode);
 		_dailyHobbyGroup = SelectGroup(npcDialogueData.HobbyDialogueNode);
 		_dailyWorkGroup = SelectGroup(npcDialogueData.WorkDialogueNode);
 	}
+
 	/// <summary>
 	/// Checks requirements and selects a single valid DialogueGroup from an array of options.
 	/// Prioritizes 'important' nodes, then selects among remaining valid options using weighted probabilities.
 	/// </summary>
 	private DialogueGroup SelectGroup(DialogueGroup[] nodeGroup)
 	{
-		// Safety Check
 		if (nodeGroup == null || nodeGroup.Length == 0) return null;
 
-		// 1. Create a list to hold valid DialogueGroups
+		// 1. Collect all dialogue groups whose starting node requirements are met
 		List<DialogueGroup> validGroups = new List<DialogueGroup>();
-
-		// 2. Iterate through each DialogueGroup in the array
 		foreach (DialogueGroup dialogueGroup in nodeGroup)
 		{
-			// Safety Check
 			if (dialogueGroup == null) continue;
 
-			// 3. Get the starting node of the DialogueGroup
 			DialogueNode startNode = dialogueGroup.GetStartingNode();
-
-			// 4. Check if all requirements are met and add to the valid groups list
 			if (startNode != null && startNode.requirements.All(r => r.IsMet()))
 				validGroups.Add(dialogueGroup);
 		}
 
-		// 5. If no valid node groups were found, return null
 		if (validGroups.Count == 0) return null;
 
-		// 6. Check for any important nodeGroup
+		// 2. Prioritize any dialogue group marked as important
 		DialogueGroup importantGroup = validGroups.FirstOrDefault(n => n.GetStartingNode().isImportant);
-		// If there is, return it
 		if (importantGroup != null) return importantGroup;
 
-		// 7. Otherwise, return a random node through weighted probabilities
+		// 3. Otherwise roll a random valid group using weighted probabilities
 		float totalWeight = validGroups.Sum(n => n.GetStartingNode().selectionWeight);
 		float randomValue = Random.Range(0, totalWeight);
 		float currentWeight = 0f;
@@ -141,63 +172,40 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 			if (randomValue <= currentWeight) return dialogueGroup;
 		}
 
-		// Fallback if random group was not selected for some reason
+		// 4. Fallback to the first valid group in case of floating-point edge cases
 		return validGroups[0];
 	}
 
 	/// <summary>
-	/// Determines the appropriate dialogue group to load right now based on the NPC's active state or schedule.
+	/// Determines the appropriate dialogue group to load right now based on global priority, override state, or schedule.
 	/// </summary>
 	private DialogueGroup GetDialogueForCurrentState()
 	{
 		if (npcDialogueData == null) return null;
 
-		// 1. Check for global override DialogueGroups (ex: quest turn in)
+		// 1. Check for global priority dialogue groups (e.g., quest turn-in)
 		DialogueGroup globalPriorityGroup = SelectGroup(npcDialogueData.GlobalDialogueNodes);
 		if (globalPriorityGroup != null) return globalPriorityGroup;
 
 		if (_npcController == null) return _dailyDefaultGroup;
 
-		// 2. Check if in Override State and use its DialogueNode
+		// 2. If in an active override state, use its override dialogue group
 		if (_npcController.IsOverrideState && _npcController.OverrideState is IStateOverrider stateOverrider)
 			return stateOverrider.GetDialogueGroup();
 
-		// 3. Get the Schedule ControllerEntity
-		var scheduleController = GetComponent<NPCScheduleController>();
-		if (scheduleController == null) return _dailyDefaultGroup;
+		// 3. Route to the cached daily dialogue matching the NPC's current scheduled state
+		if (_scheduleController == null) return _dailyDefaultGroup;
 
-		var scheduledState = scheduleController.CurrentScheduledState;
-
-		// 4. Switch based on the scheduled state reference
+		State scheduledState = _scheduleController.CurrentScheduledState;
 		if (scheduledState == _npcController.WorkState) return _dailyWorkGroup ?? _dailyDefaultGroup;
 		if (scheduledState == _npcController.HomeState) return _dailyHomeGroup ?? _dailyDefaultGroup;
 		if (scheduledState == _npcController.HobbyState) return _dailyHobbyGroup ?? _dailyDefaultGroup;
 		if (scheduledState == _npcController.SleepState) return _dailySleepGroup ?? _dailyDefaultGroup;
 
 		return _dailyDefaultGroup;
-
 	}
 
-	/// <summary>
-	/// Retrieves passive speech bubble strings appropriate for the NPC's current schedule state.
-	/// </summary>
-	private string[] GetSpeechBubbleForCurrentState()
-	{
-		if (speechBubbleData == null) return null;
-
-		// 1. Get the Schedule ControllerEntity
-		var scheduleController = GetComponent<NPCScheduleController>();
-		if (scheduleController == null || _npcController == null) return speechBubbleData.DefaultSpeechBubbles;
-
-		var scheduledState = scheduleController.CurrentScheduledState;
-
-		if (scheduledState == _npcController.WorkState) return speechBubbleData.WorkSpeechBubbles ?? speechBubbleData.DefaultSpeechBubbles;
-		if (scheduledState == _npcController.HomeState) return speechBubbleData.HomeSpeechBubbles ?? speechBubbleData.DefaultSpeechBubbles;
-		if (scheduledState == _npcController.HobbyState) return speechBubbleData.HobbySpeechBubbles ?? speechBubbleData.DefaultSpeechBubbles;
-		if (scheduledState == _npcController.SleepState) return speechBubbleData.SleepSpeechBubbles ?? speechBubbleData.DefaultSpeechBubbles;
-
-		return speechBubbleData.DefaultSpeechBubbles;
-	}
+	#endregion
 }
 
 /// <summary>

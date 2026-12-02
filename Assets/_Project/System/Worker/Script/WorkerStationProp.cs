@@ -57,6 +57,8 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 	public IReadOnlyList<WorkerHired> AssignedWorkersList => _assignedWorkersList;
 	public IReadOnlyList<string> WorkPOIIds => _workPOIIds;
 
+	#region WORK_POINTS
+
 	/// <summary>
 	/// Ensures every work POI on this station has a unique registered ID in POIRegistry.
 	/// Handles multiple runtime-placed stations instantiated from the same prefab.
@@ -94,6 +96,8 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 				_workPOIIds.Add(workPoi.ID);
 		}
 	}
+
+	#endregion
 
 	#region WORKER_STATION
 

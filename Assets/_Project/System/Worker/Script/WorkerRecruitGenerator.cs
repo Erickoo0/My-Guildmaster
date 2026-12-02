@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Random = UnityEngine.Random;
@@ -16,6 +16,8 @@ public class WorkerRecruitGenerator
 	{
 		_workerGenerationProfile = workerGenerationProfile;
 	}
+
+	#region RECRUIT_GENERATION
 
 	/// <summary>
 	/// Generates a pool of recruitable workers sized by the generation profile.
@@ -81,6 +83,8 @@ public class WorkerRecruitGenerator
 			_workerGenerationProfile.MaxMorale
 			);
 	}
+
+	#endregion
 
 	#region RANDOMIZATION_HELPERS
 

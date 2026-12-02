@@ -1,7 +1,17 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Translates the current world hour into the NPC's scheduled state (Sleep, Work, Hobby, or Home)
+/// and transitions the NPC's StateMachine whenever the schedule block changes.
+/// </summary>
 public class NPCScheduleController : MonoBehaviour
 {
+	private const int SleepStartHour = 23; // 11:00 PM
+	private const int SleepEndHour = 6;    // 6:00 AM
+	private const int WorkStartHour = 8;   // 8:00 AM
+	private const int WorkEndHour = 17;    // 5:00 PM
+	private const int HobbyEndHour = 21;   // 9:00 PM
+
 	private int _lastCheckedHour = -1;
 	private NPCController _npcController;
 	public State CurrentScheduledState { get; private set; }
@@ -22,6 +32,8 @@ public class NPCScheduleController : MonoBehaviour
 
 	private void OnDisable() => EventBus.OnWorldTimeChanged -= HandleTimeChanged;
 
+	#region SCHEDULE_EVALUATION
+
 	/// <summary>
 	/// Immediately evaluates this NPC's schedule using the current world time.
 	/// Prevents runtime-spawned NPCs from waiting until the next in-game minute tick.
@@ -38,7 +50,7 @@ public class NPCScheduleController : MonoBehaviour
 
 	private void HandleTimeChanged(object sender, TimeSpan time)
 	{
-		// Check if the hour has changed
+		// Only re-evaluate schedule transitions when the hour rolls over
 		if (time.Hours != _lastCheckedHour)
 		{
 			_lastCheckedHour = time.Hours;
@@ -48,33 +60,34 @@ public class NPCScheduleController : MonoBehaviour
 
 	private void EvaluateSchedule(int currentHour)
 	{
-		State nextState;
+		if (_npcController == null)
+			return;
 
-		if (currentHour >= 23 || currentHour < 6)
+		// 1. Resolve which state belongs to the current hour of the day
+		State nextState;
+		if (currentHour >= SleepStartHour || currentHour < SleepEndHour)
 		{
-			nextState = _npcController.SleepState; // 11 PM - 5:59 AM
-		} else if (currentHour >= 8 && currentHour < 17)
+			nextState = _npcController.SleepState; // 11:00 PM - 5:59 AM
+		} else if (currentHour >= WorkStartHour && currentHour < WorkEndHour)
 		{
-			nextState = _npcController.WorkState; // 8 AM - 4:59 PM
-		} else if (currentHour >= 17 && currentHour < 21)
+			nextState = _npcController.WorkState; // 8:00 AM - 4:59 PM
+		} else if (currentHour >= WorkEndHour && currentHour < HobbyEndHour)
 		{
-			nextState = _npcController.HobbyState; // 5 PM - 8:59 PM
+			nextState = _npcController.HobbyState; // 5:00 PM - 8:59 PM
 		} else
 		{
-			// This covers 6 AM - 8 AM AND 9 PM - 11 PM
-			nextState = _npcController.HomeState;
+			nextState = _npcController.HomeState; // 6:00 AM - 7:59 AM and 9:00 PM - 10:59 PM
 		}
 
+		// 2. Cache the scheduled state so IdleState and ClearOverrideState know where to return
 		CurrentScheduledState = nextState;
 
-		// State Change Logic 
-		// If the NPC is not in override state, change the state
-		if (!_npcController.IsOverrideState)
+		// 3. Transition immediately unless an override state currently has control
+		if (!_npcController.IsOverrideState && _npcController.StateMachine.CurrentState != nextState)
 		{
-			if (_npcController.StateMachine.CurrentState != nextState)
-			{
-				_npcController.StateMachine.ChangeState(nextState);
-			}
+			_npcController.StateMachine.ChangeState(nextState);
 		}
 	}
+
+	#endregion
 }

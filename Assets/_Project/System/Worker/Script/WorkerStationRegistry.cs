@@ -22,6 +22,8 @@ public class WorkerStationRegistry : MonoBehaviour
 		Instance = this;
 	}
 
+	#region STATION_REGISTRY
+
 	/// <summary>
 	/// Registers a world station when it becomes active and notifies listeners.
 	/// </summary>
@@ -65,4 +67,6 @@ public class WorkerStationRegistry : MonoBehaviour
 
 		return null;
 	}
+
+	#endregion
 }

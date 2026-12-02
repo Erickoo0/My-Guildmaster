@@ -263,46 +263,66 @@ public class WorkerUI : MonoBehaviour
 
 		// Populate either the recruit details panel or the hired worker details panel
 		if (_currentTab == WorkerUITab.Recruits)
-		{
-			_recruitPortrait.sprite = _selectedWorker.WorkerPortrait;
-			_recruitPortrait.enabled = _selectedWorker.WorkerPortrait != null;
-			_recruitName.text = _selectedWorker.WorkerName;
-			_recruitSkillLevel.text = $"<color=#F6D475><b>Skill Level:<b></color> <size=135%>{_selectedWorker.SkillLevel}</size>";
-			_recruitMaintenanceLevel.text = $"<color=#F6D475><b>Maintenance Level:<b></color> <size=135%>{_selectedWorker.MaintenanceLevel}</size>";
-			_recruitSalary.text = $"<color=#F6D475><b>Hire:<b></color> <size=135%>{_selectedWorker.HireCost}g</size> | <color=#F6D475><b>Daily:<b></color> <size=135%>{_selectedWorker.Salary}g</size>";
+			PopulateRecruitDetails(_selectedWorker);
+		else if (_currentTab == WorkerUITab.Workers)
+			PopulateHiredWorkerDetails(_selectedWorker);
+	}
 
-			string specialtyText = _selectedWorker.Specialty != null
-				? $"Specialty: {_selectedWorker.Specialty.DisplayName} \n(+{Mathf.RoundToInt(_selectedWorker.Specialty.WorkBonus*100f)}% at {_selectedWorker.Specialty.TargetStationType})\n{_selectedWorker.Specialty.Description}"
-				: "Specialty: None";
-			_recruitDescription.text = specialtyText;
+	private void PopulateRecruitDetails(WorkerHired recruit)
+	{
+		// 1. Populate recruit identity, stats, and hiring/upkeep costs
+		_recruitPortrait.sprite = recruit.WorkerPortrait;
+		_recruitPortrait.enabled = recruit.WorkerPortrait != null;
+		_recruitName.text = recruit.WorkerName;
+		_recruitSkillLevel.text = $"<color=#F6D475><b>Skill Level:</b></color> <size=135%>{recruit.SkillLevel}</size>";
+		_recruitMaintenanceLevel.text = $"<color=#F6D475><b>Maintenance Level:</b></color> <size=135%>{recruit.MaintenanceLevel}</size>";
+		_recruitSalary.text = $"<color=#F6D475><b>Hire:</b></color> <size=135%>{recruit.HireCost}g</size> | <color=#F6D475><b>Daily:</b></color> <size=135%>{recruit.Salary}g</size>";
+		_recruitDescription.text = FormatSpecialtyDescription(recruit);
 
-			UpdateHireButtonInteractable();
-		} else if (_currentTab == WorkerUITab.Workers)
-		{
-			_workerPortrait.sprite = _selectedWorker.WorkerPortrait;
-			_workerPortrait.enabled = _selectedWorker.WorkerPortrait != null;
-			_workerName.text = _selectedWorker.WorkerName;
-			_workerSkillLevel.text = $"<color=#F6D475><b>Skill Level:<b></color> <size=135%>{_selectedWorker.SkillLevel}</size>";
-			_workerMaintenanceLevel.text = $"<color=#F6D475><b>Maintenance Level:<b></color> <size=135%>{_selectedWorker.MaintenanceLevel}</size>";
-			_workerSalary.text = $"<color=#F6D475><b>Salary:<b></color> <size=135%>{_selectedWorker.Salary}g/day</size>";
-			_workerMorale.text = $"{_selectedWorker.GetMoraleString()}";
-			_workerSustenanceIcon.enabled = true;
-			_workerSustenance.text = $"{_selectedWorker.SustenanceRequiredPerDay}";
+		// 2. Refresh hire button affordability state
+		UpdateHireButtonInteractable();
+	}
 
-			string specialtyText = _selectedWorker.Specialty != null
-				? $"Specialty: {_selectedWorker.Specialty.DisplayName} \n(+{Mathf.RoundToInt(_selectedWorker.Specialty.WorkBonus*100f)}% at {_selectedWorker.Specialty.TargetStationType})\n{_selectedWorker.Specialty.Description}"
-				: "Specialty: None";
-			_workerDescription.text = specialtyText;
+	private void PopulateHiredWorkerDetails(WorkerHired worker)
+	{
+		// 1. Populate worker identity, stats, morale, and upkeep labels
+		_workerPortrait.sprite = worker.WorkerPortrait;
+		_workerPortrait.enabled = worker.WorkerPortrait != null;
+		_workerName.text = worker.WorkerName;
+		_workerSkillLevel.text = $"<color=#F6D475><b>Skill Level:</b></color> <size=135%>{worker.SkillLevel}</size>";
+		_workerMaintenanceLevel.text = $"<color=#F6D475><b>Maintenance Level:</b></color> <size=135%>{worker.MaintenanceLevel}</size>";
+		_workerSalary.text = $"<color=#F6D475><b>Salary:</b></color> <size=135%>{worker.Salary}g/day</size>";
+		_workerMorale.text = $"{worker.GetMoraleString()}";
+		_workerSustenanceIcon.enabled = true;
+		_workerSustenance.text = $"{worker.SustenanceRequiredPerDay}";
+		_workerDescription.text = FormatSpecialtyDescription(worker);
 
-			string stationName = _selectedWorker.CurrentStation != null ? _selectedWorker.CurrentStation.StationDisplayName : "None";
-			_workerAssignment.text = $"Assigned: {stationName}";
+		// 2. Populate current station assignment and update action buttons
+		string stationName = worker.CurrentStation != null ? worker.CurrentStation.StationDisplayName : "None";
+		_workerAssignment.text = $"Assigned: {stationName}";
 
-			_unassignButton.interactable = _selectedWorker.AssignmentType != WorkerAssignmentType.None;
-			_assignButton.interactable = true;
-			_releaseButton.interactable = true;
+		_unassignButton.interactable = worker.AssignmentType != WorkerAssignmentType.None;
+		_assignButton.interactable = true;
+		_releaseButton.interactable = true;
 
-			CloseStationDropdown();
-		}
+		// 3. Close any open assignment dropdown when switching selected workers
+		CloseStationDropdown();
+	}
+
+	/// <summary>
+	/// Formats a worker's specialty name, station bonus percentage, and flavor description for UI detail panels.
+	/// </summary>
+	private string FormatSpecialtyDescription(WorkerHired worker)
+	{
+		if (worker == null || worker.Specialty == null)
+			return "Specialty: None";
+
+		WorkerSpecialtySo specialty = worker.Specialty;
+		int bonusPercent = Mathf.RoundToInt(specialty.WorkBonus*100f);
+
+		return $"Specialty: {specialty.DisplayName}\n"
+			+ $"(+{bonusPercent}% at {specialty.TargetStationType})\n"
+			+ $"{specialty.Description}";
 	}
 
 	private void UpdateHireButtonInteractable()

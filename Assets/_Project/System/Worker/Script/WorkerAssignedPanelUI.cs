@@ -101,9 +101,10 @@ public class WorkerAssignedPanelUI : MonoBehaviour
 		ClearSlots();
 
 		// 2. Handle unbound station state
-		if (_boundStation == null && _stationCapacity != null)
+		if (_boundStation == null)
 		{
-			_stationCapacity.text = "(0/0)";
+			if (_stationCapacity != null)
+				_stationCapacity.text = "(0/0)";
 			return;
 		}
 

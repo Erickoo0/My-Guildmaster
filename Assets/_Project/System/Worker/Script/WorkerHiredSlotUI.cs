@@ -40,7 +40,7 @@ public class WorkerHiredSlotUI : MonoBehaviour
 
 		// 2. Populate current station assignment and upkeep-aware status
 		string stationName = workerHired.CurrentStation != null ? workerHired.CurrentStation.StationDisplayName : "None";
-		_assignment.text = $"<color=#B98D66><b>Assignment:<b></color> {stationName}";
+		_assignment.text = $"<color=#B98D66><b>Assignment:</b></color> {stationName}";
 		_status.text = $"{workerHired.GetStatusDisplayText()}";
 
 		// 3. Wire slot selection callback

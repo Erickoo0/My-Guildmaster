@@ -31,9 +31,9 @@ public class WorkerAssignedSlotUI : MonoBehaviour
 		// 1. Populate worker visuals and stat labels
 		_portrait.sprite = worker.WorkerPortrait;
 		_name.text = worker.WorkerName;
-		_skillLevel.text = $"<color=#A17461><b>Skill Level:<b></color> {worker.SkillLevel}";
-		_specialization.text = worker.Specialty.DisplayName;
-		_morale.text = $"<color=#A17461><b>Morale:<b></color> {worker.GetMoraleString()}";
+		_skillLevel.text = $"<color=#A17461><b>Skill Level:</b></color> {worker.SkillLevel}";
+		_specialization.text = worker.Specialty != null ? worker.Specialty.DisplayName : "None";
+		_morale.text = $"<color=#A17461><b>Morale:</b></color> {worker.GetMoraleString()}";
 
 		// 2. Wire unassign action through EventBus
 		_unassignButton.onClick.RemoveAllListeners();

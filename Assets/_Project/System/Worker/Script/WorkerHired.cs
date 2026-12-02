@@ -187,6 +187,9 @@ public class WorkerHired
 	/// </summary>
 	public float GetMoraleMultiplier() => 1f;
 
+	/// <summary>
+	/// Returns a readable mood tier label based on the worker's current morale percentage.
+	/// </summary>
 	public string GetMoraleString()
 	{
 		float moralePercent = (Morale/MaxMorale)*100f;
