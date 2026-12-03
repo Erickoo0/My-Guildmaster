@@ -1,7 +1,9 @@
+using System;
 using UnityEngine;
 /// <summary>
-/// Checks the HP of the User or Target against a flat value or percentage
+/// Checks the User's or Target's HP against a flat value or normalized percentage (0.0 to 1.0).
 /// </summary>
+[Serializable]
 public class EffectConditionHp : EffectCondition
 {
 	public enum HpContext { User, Target }
@@ -15,19 +17,26 @@ public class EffectConditionHp : EffectCondition
 
 	public override bool Evaluate(EffectPayload payload)
 	{
-		// 1. Set the subject to either the target or user based on the context
+		// 1. Resolve the subject GameObject based on context
 		GameObject subject = Context == HpContext.Target ? payload.Target : payload.User;
-		if (subject == null)
+		if (subject == null) return false;
+
+		// 2. Retrieve the subject's Health component
+		if (!subject.TryGetComponent(out IStatProvider statProvider) || statProvider.EntityHealth == null)
 			return false;
 
-		// 2. Get the stat components from the subject
-		if (!subject.TryGetComponent(out IStatProvider statProvider))
-			return false;
+		Health health = statProvider.EntityHealth;
 
-		// 3. Compare the values against the Operation
-		float currentValue = ValueMode == HpValueMode.Flat
-			? statProvider.EntityHealth.HpCurrent
-			: statProvider.EntityHealth.HpCurrent/statProvider.EntityHealth.HpMax;
+		// 3. Compute flat or normalized HP safely and compare against threshold
+		float currentValue;
+		if (ValueMode == HpValueMode.Flat)
+		{
+			currentValue = health.HpCurrent;
+		} else
+		{
+			if (health.HpMax <= 0f) return false;
+			currentValue = health.HpCurrent/health.HpMax;
+		}
 
 		return Compare(currentValue, Value, Operation);
 	}

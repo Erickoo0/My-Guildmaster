@@ -1,7 +1,9 @@
+using System;
 using UnityEngine;
 /// <summary>
-/// Checks the MP of the User or Target against a flat value or percentage
+/// Checks the User's or Target's MP against a flat value or normalized percentage (0.0 to 1.0).
 /// </summary>
+[Serializable]
 public class EffectConditionMp : EffectCondition
 {
 	public enum MpContext { User, Target }
@@ -15,19 +17,26 @@ public class EffectConditionMp : EffectCondition
 
 	public override bool Evaluate(EffectPayload payload)
 	{
-		// 1. Set the subject to either the target or user based on the context
+		// 1. Resolve the subject GameObject based on context
 		GameObject subject = Context == MpContext.Target ? payload.Target : payload.User;
-		if (subject == null)
+		if (subject == null) return false;
+
+		// 2. Retrieve the subject's Mana component
+		if (!subject.TryGetComponent(out IStatProvider statProvider) || statProvider.EntityMana == null)
 			return false;
 
-		// 2. Get the stat components from the subject
-		if (!subject.TryGetComponent(out IStatProvider statProvider))
-			return false;
+		Mana mana = statProvider.EntityMana;
 
-		// 3. Compare the values against the Operation
-		float currentValue = ValueMode == MpValueMode.Flat
-			? statProvider.EntityMana.MpCurrent
-			: statProvider.EntityMana.MpCurrent/statProvider.EntityMana.MpMax;
+		// 3. Compute flat or normalized MP safely and compare against threshold
+		float currentValue;
+		if (ValueMode == MpValueMode.Flat)
+		{
+			currentValue = mana.MpCurrent;
+		} else
+		{
+			if (mana.MpMax <= 0f) return false;
+			currentValue = mana.MpCurrent/mana.MpMax;
+		}
 
 		return Compare(currentValue, Value, Operation);
 	}

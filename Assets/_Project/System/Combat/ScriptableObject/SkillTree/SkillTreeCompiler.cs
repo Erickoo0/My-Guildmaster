@@ -1,23 +1,38 @@
+using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
-/// Resolves the player's skill ledger and compiles
-/// a SkillTree + SkillTreeLedger into a fresh SkillDataInstance.
+/// Resolves the player's SkillTreeLedger and compiles a SkillTree into a fresh SkillDataInstance
+/// using deterministic phase ordering: Behavior modifiers first, then Set -> Add -> Multiply.
 /// </summary>
 public static class SkillTreeCompiler
 {
+	private readonly struct ScheduledModifier
+	{
+		public readonly ModifierSkillBase Modifier;
+		public readonly int Priority;
+		public readonly int OrderIndex;
+
+		public ScheduledModifier(ModifierSkillBase modifier, int priority, int orderIndex)
+		{
+			Modifier = modifier;
+			Priority = priority;
+			OrderIndex = orderIndex;
+		}
+	}
+
+	#region PUBLIC_API
+
 	/// <summary>
-	/// Compile the given SkillTree using the SkillTreeLedger
+	/// Compiles the given SkillTree using the player's matching SkillTreeLedger.
 	/// </summary>
 	public static SkillDataInstance CompileSkillDataInstance(SkillTree skillTree)
 	{
-		// Safety Check
-		if (skillTree == null)
+		if (skillTree == null || skillTree.SkillData == null)
 		{
-			Debug.LogWarning("SkillTreeCompiler: Cannot compile because SkillTree is null");
+			Debug.LogWarning("[SkillTreeCompiler] Cannot compile because SkillTree or its bound SkillData is null.");
 			return null;
 		}
 
-		// 1. Find the SkillTreeLedger for the given SkillTree from the SkillTreeLedgerController
 		SkillTreeLedger skillTreeLedger = SkillTreeLedgerController.Instance?.GetSkillTreeLedger(skillTree.SkillData.ID);
 		return CompileSkillDataInstance(skillTree, skillTreeLedger);
 	}
@@ -29,66 +44,77 @@ public static class SkillTreeCompiler
 	{
 		if (skillTree == null || skillTree.SkillData == null)
 		{
-			Debug.LogWarning("SkillTreeCompiler: Cannot create SkillTreeLedger because SkillTree or skillData is null");
+			Debug.LogWarning("[SkillTreeCompiler] Cannot create SkillTreeLedger because SkillTree or its bound SkillData is null.");
 			return null;
 		}
 
 		return SkillTreeLedgerController.Instance?.GetOrCreateSkillTreeLedger(skillTree.SkillData.ID);
 	}
 
-	//----PRIVATE COMPILATION METHODS----
+	#endregion
+
+	#region COMPILATION_PIPELINE
 
 	private static SkillDataInstance CompileSkillDataInstance(SkillTree skillTree, SkillTreeLedger skillTreeLedger)
 	{
-		if (skillTree.SkillData == null)
+		// 1. Clone a fresh runtime SkillDataInstance from the base blueprint
+		SkillDataInstance compiledInstance = skillTree.SkillData.CreateSkillDataInstance();
+		if (compiledInstance == null)
 		{
-			Debug.LogWarning($"SkillTreeCompiler: {skillTree.name} has no bound SkillData.");
+			Debug.LogWarning($"[SkillTreeCompiler] '{skillTree.SkillData.name}' failed to create a SkillDataInstance.");
 			return null;
 		}
 
-		// 1. Create a SkillDataInstance from the SkillData
-		SkillDataInstance skillDataInstanceCompiled = skillTree.SkillData.CreateSkillDataInstance();
-		if (skillDataInstanceCompiled == null)
-		{
-			Debug.LogWarning($"SkillTreeCompiler: {skillTree.SkillData.name} failed to create a SkillDataInstance.");
-			return null;
-		}
-
-		// 2. Apply modifiers from allocated SkillNodes from the given SkillTree + SkilLTreeLedger to the SkillDataInstance
-		ApplyAllocatedSkillNodes(skillTree, skillTreeLedger, skillDataInstanceCompiled);
-		return skillDataInstanceCompiled;
+		// 2. Apply all allocated node modifiers in deterministic phase order
+		ApplyAllocatedSkillNodes(skillTree, skillTreeLedger, compiledInstance);
+		return compiledInstance;
 	}
 
-	private static void ApplyAllocatedSkillNodes(SkillTree skillTree, SkillTreeLedger skillTreeLedger, SkillDataInstance skillDataInstanceCompiled)
+	private static void ApplyAllocatedSkillNodes(SkillTree skillTree, SkillTreeLedger skillTreeLedger, SkillDataInstance compiledInstance)
 	{
-		// 1. If there are no allocations, return early
-		if (skillTreeLedger?.Allocations == null) return;
+		if (skillTreeLedger?.Allocations == null || skillTree.SkillNodes == null) return;
 
-		// 2. Loop through each allocation in the SkillTreeLedger
+		// 1. Warn about any stale allocation IDs that no longer exist in the SkillTree asset
 		foreach (SkillNodeAllocation allocation in skillTreeLedger.Allocations)
 		{
 			if (allocation == null || allocation.AllocatedSkillPoints <= 0) continue;
 
-			// 3. Get the SkillNode from the SkillTree using the allocation's SkillNodeID
-			SkillNode skillNode = skillTree.GetSkillNodeByID(allocation.SkillNodeID);
-			if (skillNode == null)
-			{
-				Debug.LogWarning($"SkillTreeCompiler: Ledger for '{skillTreeLedger.SkillDataID}' references missing node '{allocation.SkillNodeID}'.", skillTree);
-				continue;
-			}
-
-			// 4. Apply modifiers from the SkillNode to the SkillDataInstance
-			ApplySkillNodeModifiers(skillNode, allocation.AllocatedSkillPoints, skillDataInstanceCompiled);
+			if (!skillTree.ContainsNode(allocation.SkillNodeID))
+				Debug.LogWarning($"[SkillTreeCompiler] Ledger for '{skillTreeLedger.SkillDataID}' references missing node '{allocation.SkillNodeID}'.", skillTree);
 		}
+
+		// 2. Gather all active modifiers in deterministic SkillTree blueprint order (independent of click order)
+		List<ScheduledModifier> scheduledModifiers = new List<ScheduledModifier>();
+		int orderIndex = 0;
+
+		foreach (SkillNode skillNode in skillTree.SkillNodes)
+		{
+			if (skillNode == null || skillNode.Modifiers == null) continue;
+
+			int pointsAllocated = skillTreeLedger.GetAllocatedSkillPoints(skillNode.ID);
+			if (pointsAllocated <= 0) continue;
+
+			for (int point = 0; point < pointsAllocated; point++)
+			{
+				foreach (ModifierSkillBase modifier in skillNode.Modifiers)
+				{
+					if (modifier == null) continue;
+					scheduledModifiers.Add(new ScheduledModifier(modifier, modifier.CompilationPriority, orderIndex++));
+				}
+			}
+		}
+
+		// 3. Sort stably by compilation phase (Behaviors -> Set -> Add -> Multiply) then blueprint order
+		scheduledModifiers.Sort((a, b) =>
+		{
+			int priorityComparison = a.Priority.CompareTo(b.Priority);
+			return priorityComparison != 0 ? priorityComparison : a.OrderIndex.CompareTo(b.OrderIndex);
+		});
+
+		// 4. Execute each modifier in deterministic order
+		foreach (ScheduledModifier entry in scheduledModifiers)
+			entry.Modifier.ApplyModifier(compiledInstance);
 	}
 
-	private static void ApplySkillNodeModifiers(SkillNode skillNode, int pointsAllocated, SkillDataInstance skillDataInstanceCompiled)
-	{
-		if (skillNode.Modifiers == null) return;
-
-		for (int i = 0; i < pointsAllocated; i++)
-			foreach (ModifierSkillBase modifier in skillNode.Modifiers)
-				if (modifier != null)
-					modifier.ApplyModifier(skillDataInstanceCompiled);
-	}
+	#endregion
 }

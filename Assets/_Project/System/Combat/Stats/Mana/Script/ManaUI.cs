@@ -1,4 +1,7 @@
 using UnityEngine;
+/// <summary>
+/// Binds a Mana component to a ProgressBar UI display.
+/// </summary>
 public class ManaUI : MonoBehaviour
 {
 	[Header("UI")]
@@ -6,7 +9,6 @@ public class ManaUI : MonoBehaviour
 	[SerializeField] private Mana mpComponent;
 	[SerializeField] private ProgressBar progressBarRef;
 	[SerializeField] private bool showText;
-
 
 	private void Awake()
 	{
@@ -17,7 +19,7 @@ public class ManaUI : MonoBehaviour
 	{
 		if (mpComponent == null)
 		{
-			Debug.LogWarning("Health target is null");
+			Debug.LogWarning("[ManaUI] Mana target is null.", this);
 			return;
 		}
 
@@ -25,15 +27,17 @@ public class ManaUI : MonoBehaviour
 		UpdateMpUI();
 	}
 
-	private void OnDisable() => mpComponent.OnMpUpdated -= UpdateMpUI;
-
+	private void OnDisable()
+	{
+		if (mpComponent != null)
+			mpComponent.OnMpUpdated -= UpdateMpUI;
+	}
 
 	private void UpdateMpUI()
 	{
-		// Safety Check 
-		if (mpComponent is null || progressBarRef is null) return;
+		if (mpComponent == null || progressBarRef == null) return;
 
-		string label = showText ? $"MP: {mpComponent.MpCurrent}/{mpComponent.MpMax}" : "";
+		string label = showText ? $"MP: {mpComponent.MpCurrent:F0}/{mpComponent.MpMax:F0}" : string.Empty;
 		progressBarRef.SetValues(mpComponent.MpCurrent, mpComponent.MpMax, label);
 	}
 }

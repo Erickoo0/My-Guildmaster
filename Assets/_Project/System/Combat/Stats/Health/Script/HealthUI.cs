@@ -1,64 +1,76 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
-
+/// <summary>
+/// Binds a Health component to a screen-space or spawned world-space ProgressBar and optional text label.
+/// </summary>
 public class HealthUI : MonoBehaviour
 {
-    [Header("References")] 
-    [SerializeField] private GameObject healthBarPrefab;
-    [SerializeField] private Vector3 offset = new Vector3(0, 2f, 0);
-    private SpriteRenderer _spriteRenderer;
-    
-    [Header("UI")]
-    [Tooltip("If blank, default to parent object")]
-    [SerializeField] private Health hpComponent;
-    [SerializeField] private ProgressBar progressBarRef;
-    [SerializeField] private TextMeshProUGUI hpText;
-    [SerializeField] private bool showText;
+	[Header("References")]
+	[SerializeField] private GameObject healthBarPrefab;
+	[SerializeField] private Vector3 offset = new Vector3(0f, 2f, 0f);
 
+	[Header("UI")]
+	[Tooltip("If blank, default to parent object")]
+	[SerializeField] private Health hpComponent;
+	[SerializeField] private ProgressBar progressBarRef;
+	[SerializeField] private TextMeshProUGUI hpText;
+	[SerializeField] private bool showText;
+	private SpriteRenderer _spriteRenderer;
 
-    private void Awake()
-    {
-        // If no health target (assigned ui), assume it's the parent object.
-        _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
-        if (_spriteRenderer == null) _spriteRenderer = GetComponent<SpriteRenderer>();
-        if (hpComponent == null) hpComponent = GetComponentInParent<Health>();
-        if (hpComponent == null) hpComponent = GetComponent<Health>();
-        if (progressBarRef == null && healthBarPrefab != null) SpawnHealthBar();
-    }
+	private void Awake()
+	{
+		// 1. Resolve sprite renderer for world-space health bar anchoring
+		_spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+		if (_spriteRenderer == null) _spriteRenderer = GetComponent<SpriteRenderer>();
 
-    private void OnEnable()
-    {
-        if (hpComponent == null)
-        {
-            Debug.LogWarning("Health target is null");
-            return;
-        }
-        
-        hpComponent.OnHpUpdated += UpdateHpUI;
-        UpdateHpUI();
-    }
-    
-    private void OnDisable() => hpComponent.OnHpUpdated -= UpdateHpUI;
-    
-    private void SpawnHealthBar()
-    {
-        // Create the health bar as a child of this gameobject
-        GameObject healthbarInstance = Instantiate(healthBarPrefab, _spriteRenderer.transform);
-        healthbarInstance.transform.localPosition = offset;
-        
-        // Assign the components from the prefab
-        progressBarRef = healthbarInstance.GetComponent<ProgressBar>();
-        if (progressBarRef == null) Debug.LogWarning("Health bar instance is null");
-    }
-    
-    private void UpdateHpUI()
-    {
-        // Safety Check
-        if (hpComponent is null || progressBarRef is null) return;
-        
-        string label = showText ? $"HP: {hpComponent.HpCurrent}/{hpComponent.HpMax}" : "";
-        progressBarRef.SetValues(hpComponent.HpCurrent, hpComponent.HpMax, label);
-        if (hpText != null && showText) hpText.text = label;
-    }
+		// 2. Fallback to local or parent Health component if none was assigned
+		if (hpComponent == null) hpComponent = GetComponentInParent<Health>();
+		if (hpComponent == null) hpComponent = GetComponent<Health>();
+
+		// 3. Instantiate world-space health bar prefab if no UI bar reference is assigned
+		if (progressBarRef == null && healthBarPrefab != null)
+			SpawnHealthBar();
+	}
+
+	private void OnEnable()
+	{
+		if (hpComponent == null)
+		{
+			Debug.LogWarning("[HealthUI] Health target is null.", this);
+			return;
+		}
+
+		hpComponent.OnHpUpdated += UpdateHpUI;
+		UpdateHpUI();
+	}
+
+	private void OnDisable()
+	{
+		if (hpComponent != null)
+			hpComponent.OnHpUpdated -= UpdateHpUI;
+	}
+
+	private void SpawnHealthBar()
+	{
+		Transform parentTransform = _spriteRenderer != null ? _spriteRenderer.transform : transform;
+		GameObject healthBarInstance = Instantiate(healthBarPrefab, parentTransform);
+		healthBarInstance.transform.localPosition = offset;
+
+		progressBarRef = healthBarInstance.GetComponent<ProgressBar>();
+		if (progressBarRef == null)
+			Debug.LogWarning($"[HealthUI] Health bar prefab '{healthBarPrefab.name}' is missing a ProgressBar component.", this);
+	}
+
+	private void UpdateHpUI()
+	{
+		if (hpComponent == null) return;
+
+		string label = showText ? $"HP: {hpComponent.HpCurrent:F0}/{hpComponent.HpMax:F0}" : string.Empty;
+
+		if (progressBarRef != null)
+			progressBarRef.SetValues(hpComponent.HpCurrent, hpComponent.HpMax, label);
+
+		if (hpText != null)
+			hpText.text = label;
+	}
 }

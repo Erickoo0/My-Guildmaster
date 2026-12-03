@@ -1,4 +1,7 @@
 using UnityEngine;
+/// <summary>
+/// Spawned combat terrain object (e.g., ice wall or barrier) with optional health, lifetime, and directional orientation.
+/// </summary>
 public class Terrain : MonoBehaviour
 {
 	private SpriteRenderer _spriteRenderer;
@@ -8,36 +11,34 @@ public class Terrain : MonoBehaviour
 		_spriteRenderer = GetComponent<SpriteRenderer>();
 	}
 
+	/// <summary>
+	/// Configures terrain orientation, health pool, and automatic despawn lifetime.
+	/// </summary>
 	public void Setup(Vector2 lookDirection, float hpMax, float terrainLifetime)
 	{
-		if (TryGetComponent(out IStatProvider statProvider))
+		// 1. Initialize health pool if this terrain is destructible
+		if (TryGetComponent(out IStatProvider statProvider) && statProvider.EntityHealth != null)
+		{
 			statProvider.EntityHealth.HpMax = hpMax;
+			statProvider.EntityHealth.HpCurrent = hpMax;
+		}
 
-		Destroy(gameObject, terrainLifetime);
+		// 2. Schedule despawn when a positive lifetime is provided
+		if (terrainLifetime > 0f)
+			Destroy(gameObject, terrainLifetime);
 
+		// 3. Orient the terrain sprite along the cast direction
 		HandleRotationAndFlipping(lookDirection);
 	}
 
 	private void HandleRotationAndFlipping(Vector2 direction)
 	{
-		// 1. Calculate the raw 360 angle around the Z axis
+		// 1. Rotate the transform to face the cast direction
 		float angle = Mathf.Atan2(direction.y, direction.x)*Mathf.Rad2Deg;
-
-		// 2. Apply the rotation to the transform
 		transform.rotation = Quaternion.AngleAxis(angle, Vector3.forward);
 
-		// 3. Handle the smart flip to prevent the sprite from turning upside down
+		// 2. Flip vertically when facing left so the sprite stays upright
 		if (_spriteRenderer != null)
-		{
-			// If the mouse is to the left of the spawn point 
-			if (direction.x < 0)
-			{
-				// Flip the sprite on the Y axis to counteract the upside-down rotation
-				_spriteRenderer.flipY = true;
-			} else
-			{
-				_spriteRenderer.flipY = false;
-			}
-		}
+			_spriteRenderer.flipY = direction.x < 0f;
 	}
 }

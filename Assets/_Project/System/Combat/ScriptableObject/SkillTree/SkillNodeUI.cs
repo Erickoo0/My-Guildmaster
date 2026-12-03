@@ -3,8 +3,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 /// <summary>
-/// View + ControllerEntity for a single SkillNode button in the SKillTreeUI
-/// Displays SkillNode state and routes click events to the SkillTree blueprint.
+/// View and input controller for a single SkillNode button inside SkillTreeUI.
+/// Displays node rank/state visuals and routes allocation/refund actions to the SkillTree.
 /// </summary>
 public class SkillNodeUI : MonoBehaviour
 {
@@ -24,26 +24,35 @@ public class SkillNodeUI : MonoBehaviour
 	[SerializeField] private Color _colorMaxed = new Color(0.45f, 0.65f, 0.85f, 0.85f);
 
 	private Action _onSkillNodeChanged;
-
 	private SkillNode _skillNode;
 	private SkillTree _skillTree;
 	private SkillTreeLedger _skillTreeLedger;
 
 	public bool HasTooltipData => _skillNode != null;
 	public string TooltipTitle => _skillNode != null ? _skillNode.DisplayName : "Unknown SkillNode";
+
 	public string TooltipDescription
 	{
 		get
 		{
-			if (_skillNode == null)
-				return "";
+			if (_skillNode == null) return string.Empty;
 
-			string baseDescription = _skillNode.Description;
-			int allocatedPoints = _skillTreeLedger.GetAllocatedSkillPoints(_skillNode.ID);
-			return $"{baseDescription}\n\n<color=#a0a0a0>Rank: {allocatedPoints} / {_skillNode.SkillPointsMax}</color>";
+			int allocatedPoints = _skillTreeLedger != null ? _skillTreeLedger.GetAllocatedSkillPoints(_skillNode.ID) : 0;
+			return $"{_skillNode.Description}\n\n<color=#a0a0a0>Rank: {allocatedPoints} / {_skillNode.SkillPointsMax}</color>";
 		}
 	}
 
+	#region SETUP_AND_DISPLAY
+
+	private void OnDestroy()
+	{
+		if (_button != null)
+			_button.onClick.RemoveListener(OnAllocateRequested);
+	}
+
+	/// <summary>
+	/// Binds this UI element to a SkillNode, SkillTree, and player ledger, then refreshes visuals.
+	/// </summary>
 	public void Setup(SkillNode skillNode, SkillTree skillTree, SkillTreeLedger skillTreeLedger, Action onSkillNodeChanged)
 	{
 		_skillNode = skillNode;
@@ -51,37 +60,51 @@ public class SkillNodeUI : MonoBehaviour
 		_skillTreeLedger = skillTreeLedger;
 		_onSkillNodeChanged = onSkillNodeChanged;
 
-		// Wire up the button click
-		_button.onClick.RemoveAllListeners();
-		_button.onClick.AddListener(OnAllocateRequested);
+		if (_button != null)
+		{
+			_button.onClick.RemoveAllListeners();
+			_button.onClick.AddListener(OnAllocateRequested);
+		}
 
-		// Update display
-		_icon.sprite = skillNode.Icon;
-		_icon.enabled = skillNode.Icon != null;
+		if (_icon != null && _skillNode != null)
+		{
+			_icon.sprite = _skillNode.Icon;
+			_icon.enabled = _skillNode.Icon != null;
+		}
 
-		name = $"skillNodeUI_{skillNode.ID}";
+		if (_skillNode != null)
+			name = $"skillNodeUI_{_skillNode.ID}";
 
 		RefreshUI();
 	}
 
+	/// <summary>
+	/// Updates node state colors, rank indicator, and title label from the current ledger state.
+	/// </summary>
 	public void RefreshUI()
 	{
-		if (_skillNode == null || _skillTreeLedger == null)
-			return;
+		if (_skillNode == null || _skillTreeLedger == null) return;
 
-		// 1. Apply state visuals
+		// 1. Update background and icon colors for the current state
 		NodeState nodeState = GetCurrentState();
 		ApplyStateVisuals(nodeState);
 
+		// 2. Update rank and name labels
 		int allocated = _skillTreeLedger.GetAllocatedSkillPoints(_skillNode.ID);
-		_rankText.text = _skillNode.SkillPointsMax > 1
-			? $"{allocated}/{_skillNode.SkillPointsMax}"
-			: (allocated > 0 ? "✓" : "");
+		if (_rankText != null)
+		{
+			_rankText.text = _skillNode.SkillPointsMax > 1
+				? $"{allocated}/{_skillNode.SkillPointsMax}"
+				: (allocated > 0 ? "✓" : string.Empty);
+		}
 
-		_nameText.text = _skillNode.DisplayName;
+		if (_nameText != null)
+			_nameText.text = _skillNode.DisplayName;
 	}
 
-	//----HELPER METHODS----
+	#endregion
+
+	#region STATE_HELPERS
 
 	private NodeState GetCurrentState()
 	{
@@ -89,58 +112,64 @@ public class SkillNodeUI : MonoBehaviour
 
 		if (allocated >= _skillNode.SkillPointsMax)
 			return NodeState.Maxed;
-		else if (allocated > 0)
+
+		if (allocated > 0)
 			return NodeState.Allocated;
-		else if (_skillTree.CanAllocateSkillPoint(_skillNode.ID, _skillTreeLedger))
+
+		if (_skillTree != null && _skillTree.CanAllocateSkillPoint(_skillNode.ID, _skillTreeLedger))
 			return NodeState.Available;
-		else
-			return NodeState.Locked;
+
+		return NodeState.Locked;
 	}
 
 	private void ApplyStateVisuals(NodeState nodeState)
 	{
+		Color backgroundColor = _colorLocked;
+		Color iconColor = Color.white;
+
 		switch (nodeState)
 		{
 		case NodeState.Maxed:
-			_background.color = _colorMaxed;
-			_icon.color = Color.white;
+			backgroundColor = _colorMaxed;
 			break;
 		case NodeState.Allocated:
-			_background.color = _colorAllocated;
-			_icon.color = Color.white;
+			backgroundColor = _colorAllocated;
 			break;
 		case NodeState.Available:
-			_background.color = _colorAvailable;
-			_icon.color = Color.white;
+			backgroundColor = _colorAvailable;
 			break;
 		case NodeState.Locked:
-			_background.color = _colorLocked;
-			// Soften the icon slightly for locked nodes as well
-			_icon.color = new Color(1f, 1f, 1f, 0.4f);
+			backgroundColor = _colorLocked;
+			iconColor = new Color(1f, 1f, 1f, 0.4f);
 			break;
 		}
+
+		if (_background != null) _background.color = backgroundColor;
+		if (_icon != null) _icon.color = iconColor;
 	}
 
-	//----INPUT METHODS----
+	#endregion
+
+	#region INPUT_HANDLERS
 
 	private void OnAllocateRequested()
 	{
-		// Safety Check
-		if (_skillTree == null || _skillTreeLedger == null) return;
+		if (_skillNode == null || _skillTree == null || _skillTreeLedger == null) return;
 
-		bool changed = _skillTree.TryAllocateSkillPoint(_skillNode.ID, _skillTreeLedger);
-		if (changed)
+		if (_skillTree.TryAllocateSkillPoint(_skillNode.ID, _skillTreeLedger))
 			_onSkillNodeChanged?.Invoke();
 	}
 
+	/// <summary>
+	/// Attempts to refund one point from this node (typically triggered by right-click UI handler).
+	/// </summary>
 	public void OnRefundRequested()
 	{
-		// Safety Check
-		if (_skillTree == null || _skillTreeLedger == null) return;
+		if (_skillNode == null || _skillTree == null || _skillTreeLedger == null) return;
 
-		bool changed = _skillTree.TryRefundSkillPoint(_skillNode.ID, _skillTreeLedger);
-
-		if (changed)
+		if (_skillTree.TryRefundSkillPoint(_skillNode.ID, _skillTreeLedger))
 			_onSkillNodeChanged?.Invoke();
 	}
+
+	#endregion
 }

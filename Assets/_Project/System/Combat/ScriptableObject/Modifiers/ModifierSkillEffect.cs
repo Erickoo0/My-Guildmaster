@@ -1,19 +1,17 @@
 using System;
-using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 /// <summary>
-/// Modifies the already compiled EffectsList on a SkilLDataInstance,
-/// finds the first effect matching the given type.
+/// Modifies a field on the first matching Effect within a SkillDataInstance (including nested effect lists).
 /// </summary>
 [Serializable]
 public class ModifierSkillEffect : ModifierSkillBase
 {
 	[Header("Effect Modification")]
-	[Tooltip("The ID/Name of the effect class (e.g., 'BurnEffect').")]
+	[Tooltip("The ID/Name of the effect class (e.g., 'EffectSpawnProjectile').")]
 	[SerializeField, EffectTypeSelector] private string _effectTypeID;
 
-	[Tooltip("The variable name inside that effect to modify (e.g., '_damageAmount').")]
+	[Tooltip("The field name inside that effect to modify.")]
 	[SerializeField, EffectFieldSelector("_effectTypeID")]
 	private string _effectParameter;
 
@@ -24,43 +22,43 @@ public class ModifierSkillEffect : ModifierSkillBase
 	[Header("Complex Object Modifications")]
 	[Tooltip("Only used if the target field is an AnimationCurve.")]
 	[SerializeField] private AnimationCurve _curveValue;
-	private FieldInfo _cachedTargetField = null;
+	[NonSerialized] private string _cachedParameterName;
+	[NonSerialized] private FieldInfo _cachedTargetField;
 
-	// --- CACHE VARIABLES ---
-	private Type _cachedTargetType = null;
-	private bool _hasAttemptedCache = false;
+	// Reflection cache
+	[NonSerialized] private Type _cachedTargetType;
+	[NonSerialized] private string _cachedTypeID;
+	[NonSerialized] private bool _hasAttemptedCache;
+
+	public override int CompilationPriority => GetOperationPriority(_operation);
+
+	#region MODIFIER_APPLICATION
 
 	public override void ApplyModifier(SkillDataInstance skillDataInstance)
 	{
-		// Safety Check
 		if (skillDataInstance?.EffectsList == null) return;
 		if (string.IsNullOrWhiteSpace(_effectTypeID) || string.IsNullOrWhiteSpace(_effectParameter)) return;
 
-		// 1. Try to cache the Reflection data if we haven't already
-		if (!_hasAttemptedCache || _cachedTargetType == null || _cachedTargetField == null)
+		// 1. Resolve and cache reflection metadata once (or re-resolve if inspector values changed)
+		if (!_hasAttemptedCache || _cachedTypeID != _effectTypeID || _cachedParameterName != _effectParameter)
 			InitializeReflectionCache();
 
-		// If the cache failed to find the type or field, return
 		if (_cachedTargetType == null || _cachedTargetField == null)
-		{
-			Debug.LogWarning($"ModifierSkillEffect: Failed to cache Reflection data for '{_effectTypeID}'.");
 			return;
-		}
 
-		// 2. Find the actual EffectsList across SkillDataInstance and its nested effects
-		// Searches the SkillDataInstance level, then the nested effects.
-		Effect targetEffect = FindEffectRecurive(skillDataInstance.EffectsList, _cachedTargetType);
+		// 2. Locate the target effect across the skill's root and nested effect lists
+		Effect targetEffect = FindEffectRecursive(skillDataInstance.EffectsList, _cachedTargetType);
 		if (targetEffect == null)
 		{
-			Debug.LogWarning($"ModifierSkillEffect: Skill does not have an effect of type '{_effectTypeID}'.");
+			Debug.LogWarning($"[ModifierSkillEffect] Skill '{skillDataInstance.ID}' does not have an effect of type '{_effectTypeID}'.");
 			return;
 		}
 
-		// 3. Get the current value and inject the modified one based on field type
+		// 3. Read current value and apply the modification for the field's type
 		object currentValue = _cachedTargetField.GetValue(targetEffect);
+		Type fieldType = _cachedTargetField.FieldType;
 
-		// 4. Modify the value based on the operation and field type
-		if (_cachedTargetField.FieldType == typeof(float))
+		if (fieldType == typeof(float))
 		{
 			float current = (float)currentValue;
 			float newValue = _operation switch
@@ -71,7 +69,7 @@ public class ModifierSkillEffect : ModifierSkillBase
 				_ => current
 			};
 			_cachedTargetField.SetValue(targetEffect, newValue);
-		} else if (_cachedTargetField.FieldType == typeof(int))
+		} else if (fieldType == typeof(int))
 		{
 			int current = (int)currentValue;
 			int newValue = _operation switch
@@ -82,113 +80,67 @@ public class ModifierSkillEffect : ModifierSkillBase
 				_ => current
 			};
 			_cachedTargetField.SetValue(targetEffect, newValue);
-		} else if (_cachedTargetField.FieldType == typeof(bool))
+		} else if (fieldType == typeof(bool))
 		{
-			// Only Set is meaningful for bools
-			bool newValue = _operation == StatModificationOperation.Set
-				? _value >= 1f
-				: (bool)currentValue;
-			_cachedTargetField.SetValue(targetEffect, newValue);
-		} else if (_cachedTargetField.FieldType.IsEnum)
+			if (_operation == StatModificationOperation.Set)
+				_cachedTargetField.SetValue(targetEffect, _value >= 1f);
+		} else if (fieldType.IsEnum)
 		{
-			// Cast the float value to the Enum's underlying integer value
-			int intValue = Mathf.RoundToInt(_value);
-			_cachedTargetField.SetValue(targetEffect, Enum.ToObject(_cachedTargetField.FieldType, intValue));
-		} else if (_cachedTargetField.FieldType == typeof(AnimationCurve))
+			if (_operation == StatModificationOperation.Set)
+			{
+				int intValue = Mathf.RoundToInt(_value);
+				_cachedTargetField.SetValue(targetEffect, Enum.ToObject(fieldType, intValue));
+			}
+		} else if (fieldType == typeof(AnimationCurve))
 		{
 			if (_operation == StatModificationOperation.Set && _curveValue != null)
-			{
-				// Assign a new instance of the curve so we don't accidentally link reference data
 				_cachedTargetField.SetValue(targetEffect, new AnimationCurve(_curveValue.keys));
-			}
 		}
 	}
 
+	#endregion
+
+	#region REFLECTION_CACHE
+
 	/// <summary>
-	/// Performs the heavy Reflection work once and saves the results.
+	/// Resolves and caches the target Effect type and FieldInfo once per unique configuration.
 	/// </summary>
 	private void InitializeReflectionCache()
 	{
 		_hasAttemptedCache = true;
+		_cachedTypeID = _effectTypeID;
+		_cachedParameterName = _effectParameter;
+		_cachedTargetType = null;
+		_cachedTargetField = null;
 
-		// Resolve the Type (Class blueprint)
-		_cachedTargetType = ResolveType(_effectTypeID);
+		// 1. Resolve the Effect subclass type
+		_cachedTargetType = ResolveEffectType(_effectTypeID);
 		if (_cachedTargetType == null)
 		{
-			Debug.LogError($"ModifierSkillEffect: Cannot find class named '{_effectTypeID}'. Make sure spelling is exact.");
+			Debug.LogError($"[ModifierSkillEffect] Cannot find class named '{_effectTypeID}'. Make sure spelling is exact.");
 			return;
 		}
 
-		// Resolve the Field (Variable blueprint)
-		_cachedTargetField = FindField(_cachedTargetType, _effectParameter);
+		// 2. Resolve the target field on the type or its base classes
+		_cachedTargetField = FindFieldRecursive(_cachedTargetType, _effectParameter);
 		if (_cachedTargetField == null)
 		{
-			Debug.LogError($"ModifierSkillEffect: Class '{_effectTypeID}' does not have a variable named '{_effectParameter}'.");
+			Debug.LogError($"[ModifierSkillEffect] Class '{_effectTypeID}' does not have a field named '{_effectParameter}'.");
 			return;
 		}
 
-// Ensure the variable is one of the supported types
-		if (_cachedTargetField.FieldType != typeof(float) &&
-			_cachedTargetField.FieldType != typeof(int) &&
-			_cachedTargetField.FieldType != typeof(bool) &&
-			!_cachedTargetField.FieldType.IsEnum &&
-			_cachedTargetField.FieldType != typeof(AnimationCurve))
+		// 3. Validate that the field type is supported
+		Type fieldType = _cachedTargetField.FieldType;
+		if (fieldType != typeof(float) &&
+			fieldType != typeof(int) &&
+			fieldType != typeof(bool) &&
+			!fieldType.IsEnum &&
+			fieldType != typeof(AnimationCurve))
 		{
-			Debug.LogError($"ModifierSkillEffect: Variable '{_effectParameter}' is not a supported type (float, int, bool, Enum, AnimationCurve).");
+			Debug.LogError($"[ModifierSkillEffect] Field '{_effectParameter}' on '{_effectTypeID}' is not a supported type (float, int, bool, Enum, AnimationCurve).");
 			_cachedTargetField = null;
 		}
 	}
 
-	//---- Helper Methods ----
-
-	private static Effect FindEffectRecurive(List<Effect> effectsList, Type targetType)
-	{
-		if (effectsList == null)
-			return null;
-
-		foreach (Effect effect in effectsList)
-		{
-			if (effect == null) continue;
-
-			// 1. If match is found at the SkillDataInstance level, return it
-			if (effect.GetType() == targetType)
-				return effect;
-
-			// 2. If match is found at the nested effects level, return it
-			Effect nestedEffect = FindEffectRecurive(effect.GetNestedEffects(), targetType);
-			if (nestedEffect != null)
-				return nestedEffect;
-
-		}
-
-		return null;
-	}
-
-	private static Type ResolveType(string typeName)
-	{
-		// Look in the current executing assembly first (where your game code lives)
-		Type t = Assembly.GetExecutingAssembly().GetType(typeName);
-		if (t != null) return t;
-
-		// Fallback only if absolutely necessary
-		return Type.GetType(typeName);
-	}
-
-	private static FieldInfo FindField(Type type, string fieldName)
-	{
-		// BindingFlags are the "search filters" for Reflection.
-		// We tell it to look for both public and private variables that belong to an instance.
-		const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-
-		// This loop checks the class, and if it doesn't find the variable, 
-		// it checks the class it inherited from (BaseType), all the way up.
-		while (type != null && type != typeof(object))
-		{
-			FieldInfo field = type.GetField(fieldName, flags);
-			if (field != null) return field;
-
-			type = type.BaseType;
-		}
-		return null;
-	}
+	#endregion
 }

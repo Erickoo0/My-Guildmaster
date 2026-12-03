@@ -1,29 +1,29 @@
 using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
-/// A runtime instance of a SkillData. Holds mutable stats.
-/// CombatSystem will modify stats and apply skill tree effects to this instance.
+/// Runtime instance of a SkillData blueprint holding mutable stats and cloned effects.
+/// Skill-tree modifiers mutate this instance without affecting the shared ScriptableObject asset.
 /// </summary>
 public class SkillDataInstance
 {
-	[Header("SkillData Stats")]
-	// Dictionary of all stats that can be modified at runtime.
-	private readonly Dictionary<SkillStat, float> _skillStateDictionary;
+	private readonly SkillData _skillDataSource;
+	private readonly Dictionary<SkillStat, float> _skillStatDictionary;
+	private AnimationBool _animation;
+	private int _animationTag;
 
-	// Constructor
 	public SkillDataInstance(SkillData skillDataSource, Dictionary<SkillStat, float> skillStatDictionary, List<Effect> clonedEffectsList)
 	{
-		SkillDataSource = skillDataSource;
-		_skillStateDictionary = skillStatDictionary;
-		EffectsList = clonedEffectsList;
-		Animation = SkillDataSource.Animation;
+		_skillDataSource = skillDataSource;
+		_skillStatDictionary = skillStatDictionary ?? new Dictionary<SkillStat, float>();
+		EffectsList = clonedEffectsList ?? new List<Effect>();
+		Animation = _skillDataSource != null ? _skillDataSource.Animation : default;
 	}
 
-	[Header("References")]
-	private SkillData SkillDataSource { get; set; }
+	#region PROPERTIES
+
 	public List<Effect> EffectsList { get; private set; }
 
-	[Header("Accessors")]
+	// Mutable runtime stats
 	public float DamageBase => GetStat(SkillStat.DamageBase);
 	public float DamageScalingRatio => GetStat(SkillStat.DamageScalingRatio);
 	public float Cooldown => GetStat(SkillStat.Cooldown);
@@ -32,63 +32,84 @@ public class SkillDataInstance
 	public bool DisplayCastBar => GetStat(SkillStat.DisplayCastBar) > 0.5f;
 	public float HitImpact => GetStat(SkillStat.HitImpact);
 
-	//Pass through to immutable Source data
-	public string ID => SkillDataSource.ID;
-	public string Name => SkillDataSource.Name;
-	public Sprite Icon => SkillDataSource.Icon;
-	public DamageScalingStat DamageScalingStat => SkillDataSource.DamageScalingStat;
-	public GameObject Prefab => SkillDataSource.Prefab;
-	public int AnimationTag => Animator.StringToHash(Animation.ToString());
-	public AnimationBool Animation { get; set; }
-	public List<Requirement> RequirementsList => SkillDataSource.RequirementsList;
-	public float SelectionWeight => SkillDataSource.SelectionWeight;
+	// Immutable blueprint pass-throughs
+	public string ID => _skillDataSource != null ? _skillDataSource.ID : string.Empty;
+	public string Name => _skillDataSource != null ? _skillDataSource.Name : string.Empty;
+	public Sprite Icon => _skillDataSource != null ? _skillDataSource.Icon : null;
+	public DamageScalingStat DamageScalingStat => _skillDataSource != null ? _skillDataSource.DamageScalingStat : default;
+	public GameObject Prefab => _skillDataSource != null ? _skillDataSource.Prefab : null;
+	public List<Requirement> RequirementsList => _skillDataSource != null ? _skillDataSource.RequirementsList : null;
+	public float SelectionWeight => _skillDataSource != null ? _skillDataSource.SelectionWeight : 0f;
 
-	public bool AreRequirementsMet(GameObject context) => SkillDataSource.AreRequirementsMet(context);
+	public int AnimationTag => _animationTag;
 
-	//----STAT ACCESSORS----
+	public AnimationBool Animation
+	{
+		get => _animation;
+		set
+		{
+			_animation = value;
+			_animationTag = Animator.StringToHash(_animation.ToString());
+		}
+	}
 
-	///<summary> Gets the value of a stat, returning the provided fault if not present</summary>
-	public float GetStat(SkillStat stat, float defaultValue = 0f) => _skillStateDictionary.GetValueOrDefault(stat, defaultValue);
+	public bool AreRequirementsMet(GameObject context) => _skillDataSource != null && _skillDataSource.AreRequirementsMet(context);
 
-	///<summary> Sets a stat value directly </summary>
-	public void SetStat(SkillStat stat, float value) => _skillStateDictionary[stat] = value;
+	#endregion
 
-	///<summary> Adds value to an existing stat </summary>
+	#region STAT_ACCESSORS
+
+	/// <summary>
+	/// Gets the value of a stat, returning the provided default if not present.
+	/// </summary>
+	public float GetStat(SkillStat stat, float defaultValue = 0f) => _skillStatDictionary.GetValueOrDefault(stat, defaultValue);
+
+	/// <summary>
+	/// Sets a stat value directly.
+	/// </summary>
+	public void SetStat(SkillStat stat, float value) => _skillStatDictionary[stat] = value;
+
+	/// <summary>
+	/// Adds value to an existing stat, or initializes it if not yet present.
+	/// </summary>
 	public void AddToStat(SkillStat stat, float value)
 	{
-		if (_skillStateDictionary.ContainsKey(stat))
-			_skillStateDictionary[stat] += value;
+		if (_skillStatDictionary.ContainsKey(stat))
+			_skillStatDictionary[stat] += value;
 		else
-			_skillStateDictionary[stat] = value;
+			_skillStatDictionary[stat] = value;
 	}
 
-	///<summary> Multiplies an existing stat value </summary>
+	/// <summary>
+	/// Multiplies an existing stat value by the given multiplier.
+	/// </summary>
 	public void MultiplyStat(SkillStat stat, float multiplier)
 	{
-		if (_skillStateDictionary.ContainsKey(stat))
-			_skillStateDictionary[stat] *= multiplier;
+		if (_skillStatDictionary.ContainsKey(stat))
+			_skillStatDictionary[stat] *= multiplier;
 	}
-}
 
+	#endregion
+}
 
 /// <summary>
 /// Enumeration of all skill stats that can be modified at runtime.
 /// </summary>
 public enum SkillStat
 {
-	[Header("Core Stats")]
+	// Core stats
 	DamageBase,
 	DamageScalingRatio,
 	Cooldown,
 	MpCost,
 	CastTime,
 
-	[Header("Hit Behavior")]
+	// Hit behavior
 	MaxEnemiesHit,
 	HitOncePerTarget,
 	DestroyOnMaxHits,
 	DisplayCastBar, // Treated as bool: > 0.5f = true
 
-	[Header("Game Feel")]
-	HitImpact //Unused
+	// Game feel
+	HitImpact
 }

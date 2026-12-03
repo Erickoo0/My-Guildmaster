@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
+
+/// <summary>
+/// Spawns one or more projectiles in a spread and/or multi-volley barrage from the caster's FirePoint.
+/// </summary>
 [Serializable]
 public class EffectSpawnProjectile : Effect
 {
@@ -31,47 +35,43 @@ public class EffectSpawnProjectile : Effect
 	[field: SerializeField] public int MaxEnemiesHit { get; private set; } = 1;
 	[field: SerializeField] public bool HitOncePerTarget { get; private set; } = true;
 	[field: SerializeField] public bool DestroyOnMaxHits { get; private set; } = true;
+	[Tooltip("If true, multiple projectiles in the same volley can all hit the same enemy. If false, at most 1 projectile per volley can hit each enemy.")]
+	[field: SerializeField] public bool AllowMultiProjectileHit { get; private set; } = false;
 
-	[Header("Impact EffectList List")]
+	[Header("Impact Effects")]
 	[SerializeReference, SubclassSelector] public List<Effect> EffectsList = new List<Effect>();
-	private ControllerBase _controller;
-
-	private FirePoint _firepoint;
 
 	public override List<Effect> GetNestedEffects() => EffectsList;
 
 	public override bool Execute(EffectPayload effectPayload)
 	{
-		if (Prefab == null) return false;
+		if (Prefab == null || effectPayload.User == null) return false;
 
-		// 1. Set up default straight line curve if null (once, before spawning)
+		// 1. Ensure a valid default flight curve exists
 		if (ProjectileCurve == null || ProjectileCurve.length == 0)
 			ProjectileCurve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
 
-		// 2. Cache the components
-		_controller = effectPayload.User.GetComponent<ControllerBase>();
-		_firepoint = effectPayload.User.GetComponentInChildren<FirePoint>();
+		// 2. Resolve caster references locally so concurrent casts never overwrite shared state
+		ControllerBase controller = effectPayload.User.GetComponent<ControllerBase>();
+		FirePoint firePoint = effectPayload.User.GetComponentInChildren<FirePoint>();
 
-		// 2. If its a barrage, call a repeating sequence, passing in the Action to repeat
-		if (BarrageCount > 1)
+		// 3. Run a coroutine sequence for multi-volley barrages when a controller is available
+		if (BarrageCount > 1 && controller != null)
 		{
-			_controller.StartCoroutine(RunEffectSequence(BarrageCount, BarrageDelay, (index) => SpawnVolley(effectPayload, index > 0)));
+			controller.StartCoroutine(RunEffectSequence(
+				BarrageCount,
+				BarrageDelay,
+				index => SpawnVolley(effectPayload, firePoint, index > 0)
+				));
 			return true;
 		}
 
-		// 3. If its not a barrage, simply execute projectile spawn once.
-		return SpawnVolley(effectPayload, false);
+		// 4. Otherwise spawn a single volley immediately
+		return SpawnVolley(effectPayload, firePoint, false);
 	}
 
 	public override Effect Clone()
 	{
-		// Clone the nested On Hit EffectsList list
-		List<Effect> clonedOnHitEffects = new List<Effect>();
-		if (EffectsList != null)
-			foreach (Effect effect in EffectsList)
-				if (effect != null)
-					clonedOnHitEffects.Add(effect.Clone());
-
 		return new EffectSpawnProjectile
 		{
 			Prefab = Prefab,
@@ -79,42 +79,50 @@ public class EffectSpawnProjectile : Effect
 			Speed = Speed,
 			Duration = Duration,
 			ProjectileHeight = ProjectileHeight,
-			ProjectileCurve = ProjectileCurve != null ? new AnimationCurve(this.ProjectileCurve.keys) : null,
+			ProjectileCurve = ProjectileCurve != null ? new AnimationCurve(ProjectileCurve.keys) : null,
+			ProjectileCount = ProjectileCount,
+			SpreadAngle = SpreadAngle,
+			BarrageCount = BarrageCount,
+			BarrageDelay = BarrageDelay,
 			MaxEnemiesHit = MaxEnemiesHit,
 			HitOncePerTarget = HitOncePerTarget,
 			DestroyOnMaxHits = DestroyOnMaxHits,
-			ProjectileCount = ProjectileCount,
-			SpreadAngle = SpreadAngle,
-			EffectsList = clonedOnHitEffects
+			AllowMultiProjectileHit = AllowMultiProjectileHit,
+			EffectsList = CloneList(EffectsList)
 		};
 	}
 
 	/// <summary>
-	/// Handles the actual math and spawning of a single volley/spread.
-	/// Recalculates position every time so moving entities update their fire points mid-barrage.
+	/// Spawns a single volley/spread of projectiles.
+	/// Recalculates fire-point position each volley so moving entities fire from their current location mid-barrage.
 	/// </summary>
-	private bool SpawnVolley(EffectPayload effectPayload, bool isBonusHit)
+	private bool SpawnVolley(EffectPayload effectPayload, FirePoint firePoint, bool isBonusHit)
 	{
-		// 1. Set the spawn position
-		Vector3 spawnPosition = _firepoint != null ? _firepoint.transform.position : effectPayload.User.transform.position;
+		// Guard against caster destruction mid-barrage
+		if (effectPayload.User == null) return false;
 
-		// 2. Calculate aim direction 
+		// 1. Resolve spawn origin from the caster's FirePoint or transform
+		Vector3 spawnPosition = firePoint != null ? firePoint.transform.position : effectPayload.User.transform.position;
+
+		// 2. Compute base aim angle and target travel distance
 		Vector3 baseDirection = (effectPayload.TargetPosition - spawnPosition).normalized;
 		if (baseDirection == Vector3.zero) baseDirection = Vector3.right;
 		float baseAngle = Mathf.Atan2(baseDirection.y, baseDirection.x)*Mathf.Rad2Deg;
 
-		// 3. Calculate travel distance
 		float distance = Vector3.Distance(spawnPosition, effectPayload.TargetPosition);
 		if (distance < 1f) distance = 100f;
 
-		// 4. Spawn projectile logic
+		// 3. Share one hit-target list across the volley when multi-projectile hits are disabled
+		//    so both the initial volley and subsequent barrages hit each enemy at most once per volley
+		HashSet<IDamagable> sharedVolleyHitTargets = AllowMultiProjectileHit ? null : new HashSet<IDamagable>();
+
+		// 4. Spawn each projectile distributed across the spread arc
 		bool anySpawned = false;
 		int projectileCount = Mathf.Max(1, Mathf.RoundToInt(ProjectileCount));
+		int primaryProjectileIndex = projectileCount/2;
 
-		// 5. Loop through projectile count
 		for (int i = 0; i < projectileCount; i++)
 		{
-			// 6. Adjust the angle for each looped projectile
 			float offsetAngle = projectileCount == 1
 				? 0f
 				: ((float)i/(projectileCount - 1) - 0.5f)*SpreadAngle;
@@ -127,43 +135,51 @@ public class EffectSpawnProjectile : Effect
 				).normalized;
 			Vector3 rotatedTargetPosition = spawnPosition + projectileDirection*distance;
 
-			// 7. Spawn the projectile and apply scale
 			GameObject projectileInstance = Object.Instantiate(Prefab, spawnPosition, Quaternion.identity);
 			projectileInstance.transform.localScale *= Scale;
 
-			// 8. Bundle the data and pass it to the projectile
-			if (projectileInstance.TryGetComponent(out Projectile projectileComponent))
+			if (!projectileInstance.TryGetComponent(out Projectile projectileComponent))
 			{
-				CombatContext combatContext = new CombatContext
-				{
-					User = effectPayload.User,
-					EffectsList = EffectsList,
-					SkillDataInstance = effectPayload.SkillDataInstance,
-					SkillDamageBase = effectPayload.SkillDamageBase,
-					IsBonusHit = isBonusHit
-				};
-
-				HitBoxSettings hitBoxSettings = new HitBoxSettings
-				{
-					MaxEnemiesHit = MaxEnemiesHit,
-					HitOncePerTarget = HitOncePerTarget,
-					DestroyOnMaxHits = DestroyOnMaxHits,
-					HitImpact = effectPayload.HitImpact
-				};
-
-				ProjectileFlightData projectileFlightData = new ProjectileFlightData
-				{
-					TargetPosition = rotatedTargetPosition,
-					Speed = Speed,
-					Duration = Duration,
-					MaxHeight = ProjectileHeight,
-					Curve = ProjectileCurve,
-					Scale = Scale
-				};
-
-				projectileComponent.Setup(combatContext, hitBoxSettings, projectileFlightData);
-				anySpawned = true;
+				Debug.LogError($"[EffectSpawnProjectile] Prefab '{Prefab.name}' does not have a Projectile component.");
+				Object.Destroy(projectileInstance);
+				continue;
 			}
+
+			// When multi-projectile hits are enabled, non-center projectiles in the first volley
+			// bypass invulnerability frames so all projectiles in the spread can hit the same enemy,
+			// while the center projectile still triggers normal hit flash/squash/i-frame feedback
+			bool projectileIsBonusHit = isBonusHit || effectPayload.IsBonusHit || (AllowMultiProjectileHit && i != primaryProjectileIndex);
+
+			CombatContext combatContext = new CombatContext
+			{
+				User = effectPayload.User,
+				EffectsList = EffectsList,
+				SkillDataInstance = effectPayload.SkillDataInstance,
+				SkillDamageBase = effectPayload.SkillDamageBase,
+				IsBonusHit = projectileIsBonusHit
+			};
+
+			HitBoxSettings hitBoxSettings = new HitBoxSettings
+			{
+				MaxEnemiesHit = MaxEnemiesHit,
+				HitOncePerTarget = HitOncePerTarget,
+				DestroyOnMaxHits = DestroyOnMaxHits,
+				HitImpact = effectPayload.HitImpact,
+				InheritedTargetsList = sharedVolleyHitTargets
+			};
+
+			ProjectileFlightData projectileFlightData = new ProjectileFlightData
+			{
+				TargetPosition = rotatedTargetPosition,
+				Speed = Speed,
+				Duration = Duration,
+				MaxHeight = ProjectileHeight,
+				Curve = ProjectileCurve,
+				Scale = Scale
+			};
+
+			projectileComponent.Setup(combatContext, hitBoxSettings, projectileFlightData);
+			anySpawned = true;
 		}
 
 		return anySpawned;

@@ -1,11 +1,10 @@
 using System;
 using UnityEngine;
 /// <summary>
-/// Entity stats and combat multipliers.
+/// Holds an entity's combat multipliers, base stats, and per-level stat growth values.
 /// </summary>
 public class EntityStats : MonoBehaviour
 {
-
 	[Header("Movement")]
 	[SerializeField] private float moveSpeedMultiplier = 1f;
 
@@ -35,17 +34,18 @@ public class EntityStats : MonoBehaviour
 	[SerializeField] private float darkBase;
 	[SerializeField] private float darkPerLvl;
 
-	// Runtime Calculated Properties (Read-Only to external scripts)
 	public float MoveSpeedMultiplier
 	{
 		get => moveSpeedMultiplier;
 		set => moveSpeedMultiplier = value;
 	}
+
 	public float DamageMultiplier
 	{
 		get => damageMultiplier;
 		set => damageMultiplier = value;
 	}
+
 	public float DamageTakenMultiplier
 	{
 		get => damageTakenMultiplier;
@@ -61,10 +61,11 @@ public class EntityStats : MonoBehaviour
 	public float AttackPowerAir { get; private set; }
 	public float AttackPowerHoly { get; private set; }
 	public float AttackPowerDark { get; private set; }
+
 	public event Action OnStatsRecalculated;
 
 	/// <summary>
-	/// Recalculates combat stats from level and base growth values.
+	/// Recalculates defense, attack power, and elemental stats from the entity's current level.
 	/// </summary>
 	public void RecalculateStats(int level)
 	{

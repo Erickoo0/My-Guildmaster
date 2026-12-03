@@ -1,6 +1,7 @@
-using UnityEngine;
-
+/// <summary>
+/// Implemented by components capable of receiving combat damage.
+/// </summary>
 public interface IDamagable
 {
-    void TakeDamage(DamageData damageData);
+	void TakeDamage(DamageData damageData);
 }

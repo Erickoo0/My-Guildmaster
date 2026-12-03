@@ -1,5 +1,8 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Grants experience points to the target's Level component.
+/// </summary>
 [Serializable]
 public class EffectGiveXp : Effect
 {
@@ -7,15 +10,12 @@ public class EffectGiveXp : Effect
 
 	public override bool Execute(EffectPayload payload)
 	{
-		GameObject target = payload.Target != null ? payload.Target : payload.User;
+		GameObject target = payload.ResolveTarget();
+		if (target == null) return false;
 
-		if (target.TryGetComponent(out IStatProvider statProvider))
+		if (target.TryGetComponent(out IStatProvider statProvider) && statProvider.EntityLevel != null)
 		{
-			Level level = statProvider.EntityLevel;
-			if (level == null)
-				return false;
-
-			level.AddExperience(Amount);
+			statProvider.EntityLevel.AddExperience(Amount);
 			return true;
 		}
 

@@ -12,8 +12,8 @@ public enum BehaviorOperation
 }
 
 /// <summary>
-/// Modifies the top-level EffectsList of a SkillDataInstance, or targets a nested list.
-/// Used to append, prepend, insert, replace, or clear effects.
+/// Modifies the top-level EffectsList of a SkillDataInstance, or targets a nested effect list
+/// (such as projectile impact or explosion effects) to append, prepend, insert, replace, clear, or stack effects.
 /// </summary>
 [Serializable]
 public class ModifierSkillBehavior : ModifierSkillBase
@@ -35,182 +35,139 @@ public class ModifierSkillBehavior : ModifierSkillBase
 	[SerializeField, EffectTypeSelector] private string _targetEffectTypeID;
 
 	// Reflection cache
-	[NonSerialized] private FieldInfo _cachedStackField = null;
-	[NonSerialized] private bool _hasAttemptedStackCache = false;
+	[NonSerialized] private FieldInfo _cachedStackField;
+	[NonSerialized] private string _cachedStackParameter;
+	[NonSerialized] private Type _cachedStackType;
+	[NonSerialized] private bool _hasAttemptedStackCache;
+
+	public override int CompilationPriority => 0;
+
+	#region MODIFIER_APPLICATION
 
 	public override void ApplyModifier(SkillDataInstance skillDataInstance)
 	{
-		// Safety Checks
 		if (skillDataInstance?.EffectsList == null)
 		{
-			Debug.LogWarning("ModifierSkillBehavior: Cannot apply modifier. SkillDataInstance or its EffectsList is null.");
+			Debug.LogWarning("[ModifierSkillBehavior] Cannot apply modifier: SkillDataInstance or its EffectsList is null.");
 			return;
 		}
 
-		// Default target is the root EffectsList
+		// 1. Resolve target effect list (root skill list by default, or nested effect list when configured)
 		List<Effect> targetList = skillDataInstance.EffectsList;
-
-		// 1. If targeting a nested effect, find it and swap our target list pointer
 		if (_targetNestedEffect && !string.IsNullOrWhiteSpace(_targetEffectTypeID))
 		{
-			Type parentType = ResolveType(_targetEffectTypeID);
-			if (parentType != null)
+			Type parentType = ResolveEffectType(_targetEffectTypeID);
+			if (parentType == null)
 			{
-				Effect parentEffect = FindEffectRecursive(skillDataInstance.EffectsList, parentType);
-				if (parentEffect != null && parentEffect.GetNestedEffects() != null)
-				{
-					targetList = parentEffect.GetNestedEffects();
-				} else
-				{
-					Debug.LogWarning($"ModifierSkillBehavior: Could not find nested list for {_targetEffectTypeID}");
-					return; // Abort if we couldn't find the target node
-				}
+				Debug.LogWarning($"[ModifierSkillBehavior] Could not resolve nested target effect type '{_targetEffectTypeID}'.");
+				return;
 			}
+
+			Effect parentEffect = FindEffectRecursive(skillDataInstance.EffectsList, parentType);
+			List<Effect> nestedList = parentEffect?.GetNestedEffects();
+			if (nestedList == null)
+			{
+				Debug.LogWarning($"[ModifierSkillBehavior] Could not find nested effects list for '{_targetEffectTypeID}'.");
+				return;
+			}
+
+			targetList = nestedList;
 		}
 
-		// 2. Check if the target effect already exists in the *targeted* list
-		bool effectAlreadyExists = false;
-		Type targetType = null;
-
-		if (_stackOnExisting && _effectsList != null && _effectsList.Count > 0)
+		// 2. If stack-on-existing is enabled, check whether the primary effect type already exists in the target list
+		Effect existingEffect = null;
+		if (_stackOnExisting && _effectsList != null && _effectsList.Count > 0 && _effectsList[0] != null)
 		{
-			targetType = _effectsList[0].GetType();
+			Type targetType = _effectsList[0].GetType();
 			foreach (Effect effect in targetList)
 			{
 				if (effect != null && effect.GetType() == targetType)
 				{
-					effectAlreadyExists = true;
+					existingEffect = effect;
 					break;
 				}
 			}
 		}
 
-		// 3. Route to the correct logic
-		if (effectAlreadyExists)
-			StackExistingEffect(targetList);
+		// 3. Either stack onto the existing effect or apply the list operation
+		if (existingEffect != null)
+			StackExistingEffect(existingEffect);
 		else
 			ApplyOperation(targetList);
 	}
+
+	#endregion
+
+	#region EFFECT_OPERATIONS
 
 	private void ApplyOperation(List<Effect> targetList)
 	{
 		switch (_operation)
 		{
 		case BehaviorOperation.Append:
-			targetList.AddRange(ClonedEffects());
+			targetList.AddRange(Effect.CloneList(_effectsList));
 			break;
 		case BehaviorOperation.Prepend:
-			targetList.InsertRange(0, ClonedEffects());
+			targetList.InsertRange(0, Effect.CloneList(_effectsList));
 			break;
 		case BehaviorOperation.InsertAtIndex:
 			int index = Mathf.Clamp(_insertIndex, 0, targetList.Count);
-			targetList.InsertRange(index, ClonedEffects());
+			targetList.InsertRange(index, Effect.CloneList(_effectsList));
 			break;
 		case BehaviorOperation.ReplaceAll:
 			targetList.Clear();
-			targetList.AddRange(ClonedEffects());
+			targetList.AddRange(Effect.CloneList(_effectsList));
 			break;
 		case BehaviorOperation.Clear:
 			targetList.Clear();
 			break;
 		default:
-			Debug.LogWarning($"ModifierSkillBehavior: Unhandled Operation: {_operation}");
+			Debug.LogWarning($"[ModifierSkillBehavior] Unhandled BehaviorOperation: {_operation}");
 			break;
 		}
 	}
 
-	private void StackExistingEffect(List<Effect> targetList)
+	private void StackExistingEffect(Effect existingEffect)
 	{
-		// Safety Check
-		if (string.IsNullOrWhiteSpace(_stackParameter) || _effectsList == null || _effectsList.Count == 0) return;
+		if (existingEffect == null || string.IsNullOrWhiteSpace(_stackParameter)) return;
 
-		Type targetType = _effectsList[0].GetType();
-		if (targetType == null) return;
+		Type targetType = existingEffect.GetType();
 
-		Effect existingEffect = null;
-		foreach (Effect effect in targetList)
-		{
-			if (effect != null && effect.GetType() == targetType)
-			{
-				existingEffect = effect;
-				break;
-			}
-		}
-
-		if (existingEffect == null)
-		{
-			Debug.LogWarning($"ModifierSkillBehavior: Stack mode could not find existing '{targetType.Name}'.");
-			return;
-		}
-
-		if (!_hasAttemptedStackCache)
+		// 1. Resolve and cache the stackable field, invalidating if inspector fields changed
+		if (!_hasAttemptedStackCache || _cachedStackType != targetType || _cachedStackParameter != _stackParameter)
 		{
 			_hasAttemptedStackCache = true;
-			_cachedStackField = FindField(targetType, _stackParameter);
+			_cachedStackType = targetType;
+			_cachedStackParameter = _stackParameter;
+			_cachedStackField = FindFieldRecursive(targetType, _stackParameter);
 
 			if (_cachedStackField == null)
 			{
-				Debug.LogWarning($"ModifierSkillBehavior: Stack mode could not find field '{_stackParameter}'.");
+				Debug.LogWarning($"[ModifierSkillBehavior] Stack mode could not find field '{_stackParameter}' on '{targetType.Name}'.");
 				return;
-			} else if (_cachedStackField.FieldType != typeof(float))
+			}
+
+			if (_cachedStackField.FieldType != typeof(float) && _cachedStackField.FieldType != typeof(int))
 			{
-				Debug.LogWarning($"ModifierSkillBehavior: Stack field is not of type float.");
+				Debug.LogWarning($"[ModifierSkillBehavior] Stack field '{_stackParameter}' on '{targetType.Name}' must be float or int.");
 				_cachedStackField = null;
+				return;
 			}
 		}
 
 		if (_cachedStackField == null) return;
 
-		float currentValue = (float)_cachedStackField.GetValue(existingEffect);
-		_cachedStackField.SetValue(existingEffect, currentValue + _stackValue);
-	}
-
-	private List<Effect> ClonedEffects()
-	{
-		List<Effect> effectsListCloned = new List<Effect>();
-		if (_effectsList == null) return effectsListCloned;
-
-		foreach (Effect effect in _effectsList)
+		// 2. Add stack value to the existing effect field
+		if (_cachedStackField.FieldType == typeof(float))
 		{
-			if (effect != null)
-				effectsListCloned.Add(effect.Clone());
-		}
-		return effectsListCloned;
-	}
-
-	private static FieldInfo FindField(Type targetType, string parameterName)
-	{
-		const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-		while (targetType != null && targetType != typeof(object))
+			float currentValue = (float)_cachedStackField.GetValue(existingEffect);
+			_cachedStackField.SetValue(existingEffect, currentValue + _stackValue);
+		} else if (_cachedStackField.FieldType == typeof(int))
 		{
-			FieldInfo f = targetType.GetField(parameterName, flags);
-			if (f != null) return f;
-			targetType = targetType.BaseType;
+			int currentValue = (int)_cachedStackField.GetValue(existingEffect);
+			_cachedStackField.SetValue(existingEffect, currentValue + Mathf.RoundToInt(_stackValue));
 		}
-		return null;
 	}
 
-	// ---- NEW HELPER METHODS ----
-	private static Type ResolveType(string typeName)
-	{
-		Type t = Assembly.GetExecutingAssembly().GetType(typeName);
-		if (t != null) return t;
-		return Type.GetType(typeName);
-	}
-
-	private static Effect FindEffectRecursive(List<Effect> effectsList, Type targetType)
-	{
-		if (effectsList == null) return null;
-
-		foreach (Effect effect in effectsList)
-		{
-			if (effect == null) continue;
-
-			if (effect.GetType() == targetType) return effect;
-
-			Effect nestedEffect = FindEffectRecursive(effect.GetNestedEffects(), targetType);
-			if (nestedEffect != null) return nestedEffect;
-		}
-		return null;
-	}
+	#endregion
 }

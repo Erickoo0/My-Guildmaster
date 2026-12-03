@@ -1,4 +1,7 @@
 using UnityEngine;
+/// <summary>
+/// Exposes local stat components on a non-player entity and keeps them synchronized with its Level component.
+/// </summary>
 public class EntityStatProvider : MonoBehaviour, IStatProvider
 {
 	private EntityStats _entityStats;
@@ -18,12 +21,14 @@ public class EntityStatProvider : MonoBehaviour, IStatProvider
 
 	private void OnEnable()
 	{
-		if (_level != null) _level.OnLevelUpdated += SyncStatsToLevel;
+		if (_level != null)
+			_level.OnLevelUpdated += SyncStatsToLevel;
 	}
 
 	private void OnDisable()
 	{
-		if (_level != null) _level.OnLevelUpdated -= SyncStatsToLevel;
+		if (_level != null)
+			_level.OnLevelUpdated -= SyncStatsToLevel;
 	}
 
 	public Health EntityHealth => _health;
@@ -33,8 +38,7 @@ public class EntityStatProvider : MonoBehaviour, IStatProvider
 
 	private void SyncStatsToLevel()
 	{
-		if (_level == null)
-			return;
+		if (_level == null) return;
 
 		if (_health != null)
 			_health.RecalculateMaxHp(_level.LvlCurrent);

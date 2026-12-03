@@ -1,48 +1,47 @@
+using System;
 using UnityEngine;
-
-[System.Serializable]
+/// <summary>
+/// Instantly heals (or damages when negative) the target's Health component.
+/// </summary>
+[Serializable]
 public class EffectHpHeal : Effect
 {
-    [field: SerializeField] public float HpHealBase { get; private set; }
+	[field: SerializeField] public float HpHealBase { get; private set; }
 
-    public override bool Execute(EffectPayload payload)
-    {
-        GameObject healTarget = payload.Target != null ? payload.Target : payload.User;
+	public override bool Execute(EffectPayload payload)
+	{
+		// 1. Resolve the heal target and its Health component
+		GameObject healTarget = payload.ResolveTarget();
+		if (healTarget == null || !healTarget.TryGetComponent(out IStatProvider statProvider))
+			return false;
 
-        if (healTarget.TryGetComponent(out IStatProvider statProvider))
-        {
-            // Safety Check
-            Health health = statProvider.EntityHealth != null ? statProvider.EntityHealth : null;
-            if (health == null) return false;
-            
-            // Calculate final value
-            float totalHeal = HpHealBase;
-            
-            // Healing Logic
-            if (totalHeal > 0)
-            {
-                if (health.HpCurrent >= health.HpMax) return false;
-                health.HpHealInstant(totalHeal);
-                return true;
-            }
+		Health health = statProvider.EntityHealth;
+		if (health == null) return false;
 
-            // Damage Logic
-            if (totalHeal < 0)
-            {
-                if (health.HpCurrent <= 0) return false;
-                health.HpHealInstant(totalHeal);
-                return true;
-            }
-        }
-        
-        return false;
-    }
+		// 2. Apply healing when positive (skip if already at max HP)
+		if (HpHealBase > 0f)
+		{
+			if (health.HpCurrent >= health.HpMax) return false;
+			health.HpHealInstant(HpHealBase);
+			return true;
+		}
 
-    public override Effect Clone()
-    {
-        return new EffectHpHeal
-        {
-            HpHealBase = HpHealBase
-        };
-    }
+		// 3. Apply self-damage / HP drain when negative (skip if already at 0 HP)
+		if (HpHealBase < 0f)
+		{
+			if (health.HpCurrent <= 0f) return false;
+			health.HpHealInstant(HpHealBase);
+			return true;
+		}
+
+		return false;
+	}
+
+	public override Effect Clone()
+	{
+		return new EffectHpHeal
+		{
+			HpHealBase = HpHealBase
+		};
+	}
 }

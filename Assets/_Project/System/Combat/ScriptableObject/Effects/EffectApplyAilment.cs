@@ -1,11 +1,15 @@
 using System;
 using UnityEngine;
 using Object = UnityEngine.Object;
+
 public enum AilmentType
 {
 	Burn, Freeze, Chill, Shock, Slow
 }
 
+/// <summary>
+/// Applies a status ailment prefab to the target, or refreshes/stacks an existing ailment of the same type.
+/// </summary>
 [Serializable]
 public class EffectApplyAilment : Effect
 {
@@ -19,13 +23,13 @@ public class EffectApplyAilment : Effect
 
 	public override bool Execute(EffectPayload effectPayload)
 	{
-		Debug.Log("Applying Ailment");
-		// 1. Get ailment target
-		GameObject target = effectPayload.Target != null ? effectPayload.Target : effectPayload.User;
+		// 1. Resolve the ailment target
+		GameObject target = effectPayload.ResolveTarget();
+		if (target == null) return false;
 
-		// 2. Check for existing ailments of the same type
-		Ailment[] activeAilmentsList = target.GetComponentsInChildren<Ailment>();
-		foreach (Ailment ailment in activeAilmentsList)
+		// 2. Refresh or stack if an ailment of the same type is already active on the target
+		Ailment[] activeAilments = target.GetComponentsInChildren<Ailment>();
+		foreach (Ailment ailment in activeAilments)
 		{
 			if (ailment.Type == Type)
 			{
@@ -38,7 +42,9 @@ public class EffectApplyAilment : Effect
 			}
 		}
 
-		// 3. Create new ailment prefab and set it up
+		// 3. Instantiate a new ailment prefab and initialize it
+		if (Prefab == null) return false;
+
 		GameObject ailmentInstance = Object.Instantiate(Prefab, target.transform);
 		if (ailmentInstance.TryGetComponent(out Ailment ailmentComponent))
 		{
@@ -46,8 +52,9 @@ public class EffectApplyAilment : Effect
 			return true;
 		}
 
-		// 4. Return false if ailment prefab does not have Ailment component
-		Debug.LogError($"EffectApplyAilment: Ailment prefab does not have Ailment component");
+		// 4. Clean up the orphaned instance if the prefab lacks an Ailment component
+		Debug.LogError($"[EffectApplyAilment] Prefab '{Prefab.name}' does not have an Ailment component.");
+		Object.Destroy(ailmentInstance);
 		return false;
 	}
 

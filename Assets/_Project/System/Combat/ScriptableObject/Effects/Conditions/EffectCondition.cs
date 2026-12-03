@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 /// <summary>
-/// The Operation to perform when comparing a current value to a threshold
+/// Comparison operator used when evaluating numeric EffectConditions against a threshold.
 /// </summary>
 public enum ComparisonOperation
 {
@@ -14,7 +14,7 @@ public enum ComparisonOperation
 }
 
 /// <summary>
-/// Which GameObject in the EffectPayload provides the context for the requirement condition
+/// Selects which GameObject in an EffectPayload is inspected by a condition.
 /// </summary>
 public enum EffectConditionContext
 {
@@ -22,18 +22,21 @@ public enum EffectConditionContext
 	Target
 }
 
+/// <summary>
+/// Base class for conditional gates evaluated by EffectConditional before running nested effects.
+/// </summary>
 [Serializable]
 public abstract class EffectCondition
 {
 	public abstract bool Evaluate(EffectPayload payload);
 
 	/// <summary>
-	/// Clone the condition so nested condition data is not mutated at runtime
+	/// Clones this condition so runtime skill instances do not share mutable condition data.
 	/// </summary>
 	public abstract EffectCondition Clone();
 
 	/// <summary>
-	/// Compare a current value to a threshold using the specified Operation
+	/// Compares a current value against a threshold using the configured ComparisonOperation.
 	/// </summary>
 	protected bool Compare(float current, float threshold, ComparisonOperation operation)
 	{
@@ -42,6 +45,7 @@ public abstract class EffectCondition
 			ComparisonOperation.LessThan => current < threshold,
 			ComparisonOperation.LessThanOrEqual => current <= threshold,
 			ComparisonOperation.Equal => Mathf.Approximately(current, threshold),
+			ComparisonOperation.NotEqual => !Mathf.Approximately(current, threshold),
 			ComparisonOperation.GreaterThanOrEqual => current >= threshold,
 			ComparisonOperation.GreaterThan => current > threshold,
 			_ => false
@@ -50,18 +54,14 @@ public abstract class EffectCondition
 }
 
 /// <summary>
-/// Optional bridge: reuses existing Requirement subclasses as effect conditions.
-/// Limitation: Requirements only see one GameObject, so they cannot compare User vs Target.
+/// Bridge condition that reuses existing Requirement subclasses inside EffectConditional.
 /// </summary>
+[Serializable]
 public class EffectConditionRequirement : EffectCondition
 {
-
 	[SerializeReference, SubclassSelector] public Requirement Requirement;
 	[field: SerializeField] public EffectConditionContext Context { get; private set; } = EffectConditionContext.User;
 
-	/// <summary>
-	/// Evaluate the requirement condition using the specified context from the payload
-	/// </summary>
 	public override bool Evaluate(EffectPayload payload)
 	{
 		GameObject context = Context == EffectConditionContext.User ? payload.User : payload.Target;

@@ -1,5 +1,8 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Deals combat damage and knockback to the payload target's IDamagable receiver.
+/// </summary>
 [Serializable]
 public class EffectDealDamage : Effect
 {
@@ -10,7 +13,7 @@ public class EffectDealDamage : Effect
 	[field: SerializeField] public bool BonusHit { get; private set; } = false;
 	[Tooltip("If true, uses the skill's pre-computed BaseSkillDamage instead of Amount.")]
 	[field: SerializeField] public bool UseSkillBaseDamage { get; private set; } = true;
-	[Tooltip("Multiplier on BaseSkillDamage. Useful for explosions for example")]
+	[Tooltip("Multiplier on BaseSkillDamage. Useful for explosions for example.")]
 	[field: SerializeField] public float SkillDamageMultiplier { get; private set; } = 1f;
 
 	[Header("Knockback Settings")]
@@ -20,34 +23,31 @@ public class EffectDealDamage : Effect
 
 	public override bool Execute(EffectPayload effectPayload)
 	{
-		// Safety Check
 		if (effectPayload.Target == null) return false;
 
-		if (effectPayload.Target.TryGetComponent(out IDamagable target))
+		IDamagable target = effectPayload.Target.GetComponentInParent<IDamagable>();
+		if (target == null) return false;
+
+		float rawDamage = UseSkillBaseDamage
+			? effectPayload.SkillDamageBase*SkillDamageMultiplier
+			: Amount;
+
+		DamageData data = new DamageData
 		{
-			float rawDamage = UseSkillBaseDamage
-				? effectPayload.SkillDamageBase*SkillDamageMultiplier
-				: Amount;
+			Amount = rawDamage,
+			Direction = effectPayload.HitDirection,
+			ImpactPoint = effectPayload.HitImpactPoint,
+			KnockbackForce = KnockbackForce,
+			KnockbackDuration = KnockbackDuration,
+			KnockbackHeight = KnockbackHeight,
+			Type = Type,
+			Source = effectPayload.User,
+			IsBonusHit = BonusHit || effectPayload.IsBonusHit,
+			InvulnerableTimer = InvulnerableTimer
+		};
 
-			DamageData data = new DamageData
-			{
-				Amount = rawDamage,
-				Direction = effectPayload.HitDirection,
-				ImpactPoint = effectPayload.HitImpactPoint,
-				KnockbackForce = KnockbackForce,
-				KnockbackDuration = KnockbackDuration,
-				KnockbackHeight = KnockbackHeight,
-				Type = Type,
-				Source = effectPayload.User,
-				IsBonusHit = BonusHit || effectPayload.IsBonusHit,
-				InvulnerableTimer = InvulnerableTimer
-			};
-
-			target.TakeDamage(data);
-			return true;
-		}
-
-		return false;
+		target.TakeDamage(data);
+		return true;
 	}
 
 	public override Effect Clone()
@@ -56,13 +56,13 @@ public class EffectDealDamage : Effect
 		{
 			Amount = Amount,
 			Type = Type,
+			InvulnerableTimer = InvulnerableTimer,
 			BonusHit = BonusHit,
 			UseSkillBaseDamage = UseSkillBaseDamage,
 			SkillDamageMultiplier = SkillDamageMultiplier,
-
 			KnockbackForce = KnockbackForce,
 			KnockbackDuration = KnockbackDuration,
-			KnockbackHeight = KnockbackHeight,
+			KnockbackHeight = KnockbackHeight
 		};
 	}
 }

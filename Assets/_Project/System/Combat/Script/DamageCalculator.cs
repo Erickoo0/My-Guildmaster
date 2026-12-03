@@ -18,14 +18,14 @@ public enum DamageScalingStat
 public static class DamageCalculator
 {
 	/// <summary>
-	/// Returns the value of the requested scaling stat from the user
+	/// Returns the value of the requested scaling stat from the given stat provider.
 	/// </summary>
 	public static float GetScalingStat(DamageScalingStat scalingStat, IStatProvider statProvider)
 	{
-		// 1. If EntityStats is null, return 0
+		// 1. Guard against missing stat provider or stats component
 		if (statProvider?.EntityStats == null)
 		{
-			Debug.Log("DamageCalculator: EntityStats is null");
+			Debug.LogWarning("[DamageCalculator] EntityStats is null; returning 0 scaling stat.");
 			return 0f;
 		}
 
@@ -37,6 +37,7 @@ public static class DamageCalculator
 			DamageScalingStat.AttackPowerWater => statProvider.EntityStats.AttackPowerWater,
 			DamageScalingStat.AttackPowerEarth => statProvider.EntityStats.AttackPowerEarth,
 			DamageScalingStat.AttackPowerLightning => statProvider.EntityStats.AttackPowerLightning,
+			DamageScalingStat.AttackPowerAir => statProvider.EntityStats.AttackPowerAir,
 			DamageScalingStat.AttackPowerHoly => statProvider.EntityStats.AttackPowerHoly,
 			DamageScalingStat.AttackPowerDark => statProvider.EntityStats.AttackPowerDark,
 			_ => 0f
@@ -44,16 +45,13 @@ public static class DamageCalculator
 	}
 
 	/// <summary>
-	/// Computes the skill's scaled damage for this CAST. (Multi Hit skills will only need to call this method once at the start)
-	/// Base skill damage + (scaling stat * scaling ratio)
-	/// Called from SkillCastState
+	/// Computes a skill's scaled base damage for a cast: DamageBase + (ScalingStat * ScalingRatio).
+	/// Multi-hit skills only need to call this once when starting the cast.
 	/// </summary>
 	public static float ComputeBaseSkillDamage(SkillDataInstance skillDataInstance, IStatProvider statProvider)
 	{
-		// Safety Check
 		if (skillDataInstance == null) return 0f;
 
-		// Compute the Base Damage
 		float damageBase = skillDataInstance.DamageBase;
 		float damageScalingStat = GetScalingStat(skillDataInstance.DamageScalingStat, statProvider);
 		float damageScalingRatio = skillDataInstance.DamageScalingRatio;
@@ -62,7 +60,7 @@ public static class DamageCalculator
 	}
 
 	/// <summary>
-	/// Applies the user's damage multiplier stat to the scaled damage.
+	/// Applies the attacker's outgoing damage multiplier to the given damage.
 	/// </summary>
 	public static float ApplyDamageMultiplier(float damage, IStatProvider userStatProvider)
 	{
@@ -72,29 +70,45 @@ public static class DamageCalculator
 	}
 
 	/// <summary>
-	/// Applies the target's defense to the damage.
+	/// Applies the target's incoming damage multiplier (e.g., from Shock or vulnerability effects).
 	/// </summary>
-	public static float ApplyDefense(float damage, IStatProvider targetStatProvider)
+	public static float ApplyDamageTakenMultiplier(float damage, IStatProvider targetStatProvider)
 	{
 		if (targetStatProvider?.EntityStats == null) return damage;
 
-		// Defense is a simple flat reduction for now.
+		return damage*targetStatProvider.EntityStats.DamageTakenMultiplier;
+	}
+
+	/// <summary>
+	/// Applies the target's flat defense reduction while keeping positive hits at a minimum of 1 damage.
+	/// </summary>
+	public static float ApplyDefense(float damage, IStatProvider targetStatProvider)
+	{
+		if (damage <= 0f) return 0f;
+		if (targetStatProvider?.EntityStats == null) return damage;
+
 		return Mathf.Max(1f, damage - targetStatProvider.EntityStats.Defense);
 	}
 
 	/// <summary>
 	/// Single entry point for final damage resolution.
-	/// Applies multipliers, defense, and future resistances.
+	/// Applies attacker damage multiplier, target damage-taken multiplier, and target defense.
 	/// </summary>
 	public static float CalculateFinalDamage(float rawDamage, DamageType damageType, GameObject user, GameObject target)
 	{
-		// 1. Apply the user's damage multiplier
+		// 1. Preserve non-damaging hits as 0 damage
+		if (rawDamage <= 0f) return 0f;
+
+		// 2. Apply the attacker's outgoing damage multiplier
 		if (user != null && user.TryGetComponent(out IStatProvider userStatProvider))
 			rawDamage = ApplyDamageMultiplier(rawDamage, userStatProvider);
 
-		// 2. Apply the targets defense
+		// 3. Apply the target's incoming damage multiplier and defense
 		if (target != null && target.TryGetComponent(out IStatProvider targetStatProvider))
+		{
+			rawDamage = ApplyDamageTakenMultiplier(rawDamage, targetStatProvider);
 			rawDamage = ApplyDefense(rawDamage, targetStatProvider);
+		}
 
 		return rawDamage;
 	}

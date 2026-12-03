@@ -2,9 +2,12 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+/// <summary>
+/// Central singleton owning the player's Health, Mana, Level, and EntityStats components,
+/// synchronizing them on level-up, granting combat EXP, and updating the player stats menu UI.
+/// </summary>
 public class PlayerStatsManager : MonoBehaviour
 {
-
 	[Header("References")]
 	[SerializeField] private SpriteRenderer _playerSpriteRenderer;
 	[SerializeField] private GameObject playerStatsPanel;
@@ -22,6 +25,7 @@ public class PlayerStatsManager : MonoBehaviour
 	[SerializeField] private TextMeshProUGUI playerElementalStatsText;
 
 	private GameObject _player;
+
 	public static PlayerStatsManager Instance { get; private set; }
 
 	public Health HealthComponent { get; private set; }
@@ -29,32 +33,41 @@ public class PlayerStatsManager : MonoBehaviour
 	public Level LevelComponent { get; private set; }
 	public EntityStats EntityStatsComponent { get; private set; }
 
+	#region LIFECYCLE
+
 	private void Awake()
 	{
+		// 1. Enforce singleton uniqueness
 		if (Instance != null && Instance != this)
 		{
+			Debug.LogWarning("[PlayerStatsManager] Multiple PlayerStatsManagers detected. Destroying duplicate.");
 			Destroy(gameObject);
-			Debug.unityLogger.Log("Multiple PlayerStatsManagers detected. Disabling script.");
 			return;
 		}
 
 		Instance = this;
 
-		// Get the components
-		_player = GameObject.FindGameObjectWithTag("Player");
-		var visualComponent = _player.transform.Find("Visual");
-		_playerSpriteRenderer = visualComponent.GetComponent<SpriteRenderer>();
+		// 2. Cache local stat components
 		HealthComponent = GetComponent<Health>();
 		ManaComponent = GetComponent<Mana>();
 		LevelComponent = GetComponent<Level>();
 		EntityStatsComponent = GetComponent<EntityStats>();
+
+		// 3. Locate player reference and portrait sprite renderer if not assigned in Inspector
+		_player = GameObject.FindGameObjectWithTag("Player");
+		if (_playerSpriteRenderer == null && _player != null)
+		{
+			Transform visualComponent = _player.transform.Find("Visual");
+			if (visualComponent != null)
+				_playerSpriteRenderer = visualComponent.GetComponent<SpriteRenderer>();
+		}
 
 		UpdateStatsMenu();
 	}
 
 	private void Start()
 	{
-		SyncStatsToLevel();
+		SyncStatsToLevel(refillToMax: true);
 		UpdateStatsMenu();
 	}
 
@@ -66,58 +79,116 @@ public class PlayerStatsManager : MonoBehaviour
 
 	private void OnEnable()
 	{
-		HealthComponent.OnHpUpdated += UpdateStatsMenu;
-		ManaComponent.OnMpUpdated += UpdateStatsMenu;
-		LevelComponent.OnLevelUpdated += UpdateStatsMenu;
-		LevelComponent.OnLevelUpdated += SyncStatsToLevel;
-		LevelComponent.OnExperienceGained += UpdateStatsMenu;
+		if (Instance != this) return;
+
+		if (HealthComponent != null)
+			HealthComponent.OnHpUpdated += UpdateStatsMenu;
+
+		if (ManaComponent != null)
+			ManaComponent.OnMpUpdated += UpdateStatsMenu;
+
+		if (LevelComponent != null)
+		{
+			LevelComponent.OnLevelUpdated += HandleLevelUp;
+			LevelComponent.OnLevelUpdated += UpdateStatsMenu;
+			LevelComponent.OnExperienceGained += UpdateStatsMenu;
+		}
+
+		if (EntityStatsComponent != null)
+			EntityStatsComponent.OnStatsRecalculated += UpdateStatsMenu;
+
 		EventBus.OnEntityDeathRequested += HandleEntityDeath;
 	}
 
 	private void OnDisable()
 	{
-		HealthComponent.OnHpUpdated -= UpdateStatsMenu;
-		ManaComponent.OnMpUpdated -= UpdateStatsMenu;
-		LevelComponent.OnLevelUpdated -= UpdateStatsMenu;
-		LevelComponent.OnLevelUpdated -= SyncStatsToLevel;
-		LevelComponent.OnExperienceGained -= UpdateStatsMenu;
+		if (HealthComponent != null)
+			HealthComponent.OnHpUpdated -= UpdateStatsMenu;
+
+		if (ManaComponent != null)
+			ManaComponent.OnMpUpdated -= UpdateStatsMenu;
+
+		if (LevelComponent != null)
+		{
+			LevelComponent.OnLevelUpdated -= HandleLevelUp;
+			LevelComponent.OnLevelUpdated -= UpdateStatsMenu;
+			LevelComponent.OnExperienceGained -= UpdateStatsMenu;
+		}
+
+		if (EntityStatsComponent != null)
+			EntityStatsComponent.OnStatsRecalculated -= UpdateStatsMenu;
+
 		EventBus.OnEntityDeathRequested -= HandleEntityDeath;
 	}
 
-	private void SyncStatsToLevel()
+	private void OnDestroy()
 	{
+		if (Instance == this)
+			Instance = null;
+	}
+
+	#endregion
+
+	#region STAT_SYNC_AND_EVENTS
+
+	/// <summary>
+	/// Recalculates player max HP, max MP, and combat stats for the current level.
+	/// </summary>
+	public void SyncStatsToLevel(bool refillToMax = true)
+	{
+		if (LevelComponent == null) return;
+
 		int currentLvl = LevelComponent.LvlCurrent;
 
-		HealthComponent.RecalculateMaxHp(currentLvl);
-		ManaComponent.RecalculateMaxMp(currentLvl);
-		EntityStatsComponent.RecalculateStats(currentLvl);
+		if (HealthComponent != null)
+			HealthComponent.RecalculateMaxHp(currentLvl, refillToMax);
+
+		if (ManaComponent != null)
+			ManaComponent.RecalculateMaxMp(currentLvl, refillToMax);
+
+		if (EntityStatsComponent != null)
+			EntityStatsComponent.RecalculateStats(currentLvl);
 	}
+
+	private void HandleLevelUp() => SyncStatsToLevel(refillToMax: true);
 
 	private void HandleEntityDeath(GameObject entity)
 	{
-		// Get the level component of the dead entity and add its xp experience to the player level component
+		if (entity == null || entity == _player || entity == gameObject || LevelComponent == null) return;
+
+		// Award the defeated entity's EXP yield to the player
 		if (entity.TryGetComponent(out Level entityLevelComponent))
 			LevelComponent.AddExperience(entityLevelComponent.ExpYield);
-
 	}
 
+	#endregion
+
+	#region UI
+
+	/// <summary>
+	/// Opens or closes the player stats menu panel in response to input.
+	/// </summary>
 	public void ToggleMenu(InputAction.CallbackContext context)
 	{
-		if (!context.performed) return;
-		if (!playerStatsPanel.activeSelf) EventBus.RequestOpenMenu(playerStatsPanel);
-		else if (playerStatsPanel.activeSelf) EventBus.RequestCloseMenu(playerStatsPanel);
+		if (!context.performed || playerStatsPanel == null) return;
 
-		playerPortrait.sprite = _playerSpriteRenderer.sprite;
+		if (!playerStatsPanel.activeSelf)
+			EventBus.RequestOpenMenu(playerStatsPanel);
+		else
+			EventBus.RequestCloseMenu(playerStatsPanel);
 
+		if (playerPortrait != null && _playerSpriteRenderer != null)
+			playerPortrait.sprite = _playerSpriteRenderer.sprite;
 	}
 
 	private void UpdateStatsMenu()
 	{
+		// 1. Update core resource and progression labels
 		if (playerHpText != null && HealthComponent != null)
-			playerHpText.text = $"HP: {HealthComponent.HpCurrent}/{HealthComponent.HpMax}";
+			playerHpText.text = $"HP: {HealthComponent.HpCurrent:F0}/{HealthComponent.HpMax:F0}";
 
 		if (playerMpText != null && ManaComponent != null)
-			playerMpText.text = $"MP: {ManaComponent.MpCurrent}/{ManaComponent.MpMax}";
+			playerMpText.text = $"MP: {ManaComponent.MpCurrent:F0}/{ManaComponent.MpMax:F0}";
 
 		if (playerLvlText != null && LevelComponent != null)
 			playerLvlText.text = $"Lvl: {LevelComponent.LvlCurrent}";
@@ -125,26 +196,27 @@ public class PlayerStatsManager : MonoBehaviour
 		if (playerExpText != null && LevelComponent != null)
 			playerExpText.text = $"Xp: {LevelComponent.ExpCurrent}/{LevelComponent.ExpToNextLvl}";
 
-		// Combat Stats Update
-		if (EntityStatsComponent != null)
+		// 2. Update combat defense, attack, and elemental stats
+		if (EntityStatsComponent == null) return;
+
+		if (playerArmorText != null)
+			playerArmorText.text = $"Defense: {EntityStatsComponent.Defense:F0}";
+
+		if (playerAttackText != null)
+			playerAttackText.text = $"Atk Power: {EntityStatsComponent.AttackPower:F0}";
+
+		if (playerElementalStatsText != null)
 		{
-			if (playerArmorText != null)
-				playerArmorText.text = $"Defense: {EntityStatsComponent.Defense:F0}";
-
-			if (playerAttackText != null)
-				playerAttackText.text = $"Atk Power: {EntityStatsComponent.AttackPower:F0}";
-
-			if (playerElementalStatsText != null)
-			{
-				playerElementalStatsText.text =
-					$"Fire Power: {EntityStatsComponent.AttackPowerFire:F0}\n" +
-					$"Water Power: {EntityStatsComponent.AttackPowerWater:F0}\n" +
-					$"Earth Power: {EntityStatsComponent.AttackPowerEarth:F0}\n" +
-					$"Air Power: {EntityStatsComponent.AttackPowerAir:F0}\n" +
-					$"Lightning Power: {EntityStatsComponent.AttackPowerLightning:F0}\n" +
-					$"Holy Power: {EntityStatsComponent.AttackPowerHoly:F0}\n" +
-					$"Dark Power: {EntityStatsComponent.AttackPowerDark:F0}";
-			}
+			playerElementalStatsText.text =
+				$"Fire Power: {EntityStatsComponent.AttackPowerFire:F0}\n" +
+				$"Water Power: {EntityStatsComponent.AttackPowerWater:F0}\n" +
+				$"Earth Power: {EntityStatsComponent.AttackPowerEarth:F0}\n" +
+				$"Air Power: {EntityStatsComponent.AttackPowerAir:F0}\n" +
+				$"Lightning Power: {EntityStatsComponent.AttackPowerLightning:F0}\n" +
+				$"Holy Power: {EntityStatsComponent.AttackPowerHoly:F0}\n" +
+				$"Dark Power: {EntityStatsComponent.AttackPowerDark:F0}";
 		}
 	}
+
+	#endregion
 }

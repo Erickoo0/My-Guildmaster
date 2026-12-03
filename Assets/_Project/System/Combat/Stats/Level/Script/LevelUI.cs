@@ -1,66 +1,72 @@
-using System;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Rendering;
-using UnityEngine.UI;
-
+/// <summary>
+/// Binds a Level component to an experience ProgressBar and optional level/EXP text labels.
+/// </summary>
 public class LevelUI : MonoBehaviour
 {
-    [Header("Setup")] 
-    [SerializeField] private GameObject levelBarPrefab;
-    [SerializeField] private Vector3 offset = new Vector3(-1, 1f, 0);
-    
-    [Header("References")]
-    [Tooltip("If blank, default to parent object")]
-    [SerializeField] private Level lvlTarget;
-    [SerializeField] private ProgressBar progressBarRef;
-    [SerializeField] private TextMeshProUGUI lvlText;
-    [SerializeField] private bool showLvlText;
-    [SerializeField] private TextMeshProUGUI expText;
-    [SerializeField] private bool showExpText;
+	[Header("Setup")]
+	[SerializeField] private GameObject levelBarPrefab;
+	[SerializeField] private Vector3 offset = new Vector3(-1f, 1f, 0f);
 
-    private void Awake()
-    {
-        if (lvlTarget == null) lvlTarget = GetComponentInParent<Level>();
-    }
+	[Header("References")]
+	[Tooltip("If blank, default to parent object")]
+	[SerializeField] private Level lvlTarget;
+	[SerializeField] private ProgressBar progressBarRef;
+	[SerializeField] private TextMeshProUGUI lvlText;
+	[SerializeField] private bool showLvlText;
+	[SerializeField] private TextMeshProUGUI expText;
+	[SerializeField] private bool showExpText;
 
-    private void OnEnable()
-    {
-        if (lvlTarget == null)
-        {
-            Debug.LogWarning("Level target is null");
-            return;
-        }
-        
-        lvlTarget.OnLevelUpdated += UpdateLvlUI;
-        lvlTarget.OnExperienceGained += UpdateLvlUI;
-        UpdateLvlUI();
-    }
+	private void Awake()
+	{
+		if (lvlTarget == null) lvlTarget = GetComponentInParent<Level>();
+	}
 
-    private void OnDestroy()
-    {
-        if (lvlTarget == null) return;
-        lvlTarget.OnLevelUpdated -= UpdateLvlUI;
-        lvlTarget.OnExperienceGained -= UpdateLvlUI;
-    }
-    
-    
-    private void UpdateLvlUI()
-    {
-        // Update the Lvl text
-        if (lvlText != null && showLvlText) 
-            lvlText.text = $"Level: {lvlTarget.LvlCurrent}";
-        
-        if (progressBarRef != null)
-        {        
-            float expPercent = (float)lvlTarget.ExpCurrent / lvlTarget.ExpToNextLvl;
-            progressBarRef.BarFill.fillAmount = expPercent;
-            
-            if (expText != null && showExpText)
-                progressBarRef.BarText.text = $"Exp: {lvlTarget.ExpCurrent}/{lvlTarget.ExpToNextLvl}";
+	private void OnEnable()
+	{
+		if (lvlTarget == null)
+		{
+			Debug.LogWarning("[LevelUI] Level target is null.", this);
+			return;
+		}
 
-            string label = showExpText ? $"Exp: {lvlTarget.ExpCurrent}/{lvlTarget.ExpToNextLvl}" : "";
-            progressBarRef.SetValues(lvlTarget.ExpCurrent, lvlTarget.ExpToNextLvl, label);
-        }
-    }
+		lvlTarget.OnLevelUpdated += UpdateLvlUI;
+		lvlTarget.OnExperienceGained += UpdateLvlUI;
+		UpdateLvlUI();
+	}
+
+	private void OnDisable()
+	{
+		if (lvlTarget == null) return;
+
+		lvlTarget.OnLevelUpdated -= UpdateLvlUI;
+		lvlTarget.OnExperienceGained -= UpdateLvlUI;
+	}
+
+	private void UpdateLvlUI()
+	{
+		if (lvlTarget == null) return;
+
+		// 1. Update level text
+		if (lvlText != null)
+			lvlText.text = showLvlText ? $"Level: {lvlTarget.LvlCurrent}" : string.Empty;
+
+		// 2. Build EXP label and bar values (display a full bar at max level instead of dividing by 0)
+		bool isMaxLevel = lvlTarget.LvlCurrent >= lvlTarget.LvlMax;
+		string expLabel = showExpText
+			? (isMaxLevel ? "Exp: MAX" : $"Exp: {lvlTarget.ExpCurrent}/{lvlTarget.ExpToNextLvl}")
+			: string.Empty;
+
+		if (progressBarRef != null)
+		{
+			if (isMaxLevel)
+				progressBarRef.SetValues(1f, 1f, expLabel);
+			else
+				progressBarRef.SetValues(lvlTarget.ExpCurrent, lvlTarget.ExpToNextLvl, expLabel);
+		}
+
+		if (expText != null)
+			expText.text = expLabel;
+	}
 }
