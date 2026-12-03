@@ -30,12 +30,46 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 
 	private readonly float _moveThreshold = 0.25f;
 	private int _currentActionBoolHash;
+	private bool _isAnimatorPaused;
+	private float _prePauseAnimatorSpeed = 1f;
 	private bool isEventRequested = false;
 
 	private void Awake()
 	{
 		animator = GetComponent<Animator>();
 		ApplySpeedMultipliers();
+	}
+
+	private void OnEnable()
+	{
+		PauseManager.OnPauseStateChanged += HandlePauseStateChanged;
+
+		if (PauseManager.IsGamePaused)
+			HandlePauseStateChanged(true);
+	}
+
+	private void OnDisable()
+	{
+		PauseManager.OnPauseStateChanged -= HandlePauseStateChanged;
+
+		if (_isAnimatorPaused)
+			HandlePauseStateChanged(false);
+	}
+
+	private void HandlePauseStateChanged(bool isPaused)
+	{
+		if (animator == null) return;
+
+		if (isPaused && !_isAnimatorPaused)
+		{
+			_prePauseAnimatorSpeed = animator.speed;
+			animator.speed = 0f;
+			_isAnimatorPaused = true;
+		} else if (!isPaused && _isAnimatorPaused)
+		{
+			animator.speed = _prePauseAnimatorSpeed;
+			_isAnimatorPaused = false;
+		}
 	}
 
 	public event Action OnAnimationEventRequested;

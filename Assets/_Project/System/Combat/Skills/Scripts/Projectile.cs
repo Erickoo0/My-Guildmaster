@@ -31,7 +31,7 @@ public class Projectile : MonoBehaviour
 
 	private void Update()
 	{
-		if (!_isInitialized || _hasExpired) return;
+		if (PauseManager.IsGamePaused || !_isInitialized || _hasExpired) return;
 
 		if (_movementType == MovementType.Linear)
 			UpdateLinearMovement();

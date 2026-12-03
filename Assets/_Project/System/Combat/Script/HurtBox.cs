@@ -27,7 +27,7 @@ public class HurtBox : MonoBehaviour, IDamagable
 
 	private void Update()
 	{
-		if (_invulnerabilityTimer <= 0f) return;
+		if (PauseManager.IsGamePaused || _invulnerabilityTimer <= 0f) return;
 
 		_invulnerabilityTimer -= Time.deltaTime;
 

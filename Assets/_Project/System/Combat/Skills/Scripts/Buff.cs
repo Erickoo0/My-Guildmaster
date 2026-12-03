@@ -25,6 +25,8 @@ public class Buff : MonoBehaviour
 
 	private void Update()
 	{
+		if (PauseManager.IsGamePaused) return;
+
 		_durationTimer -= Time.deltaTime;
 
 		// Process periodic ticks before expiry so the final tick is not skipped

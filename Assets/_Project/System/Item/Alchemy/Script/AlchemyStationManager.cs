@@ -44,7 +44,11 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 			_brewingProgressBar.SetActive(false);
 	}
 
-	private void Update() => BrewUpdate();
+	private void Update()
+	{
+		if (PauseManager.IsGamePaused) return;
+		BrewUpdate();
+	}
 
 	public int StorageCapacity => 1;
 	public bool CanDropToWorld => false;

@@ -1,7 +1,10 @@
 using System;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
-[ExecuteAlways] // Allows code to run during editor
+/// <summary>
+/// Drives a global 2D Light color across the day-night cycle using a configured Gradient and WorldTime updates.
+/// </summary>
+[ExecuteAlways]
 [RequireComponent(typeof(Light2D))]
 public class WorldLight : MonoBehaviour
 {
@@ -13,14 +16,25 @@ public class WorldLight : MonoBehaviour
 	private void Awake()
 	{
 		_light2D = GetComponent<Light2D>();
-
-		// Only subscribe to events if the application is playing
-		if (Application.isPlaying)
-			EventBus.OnWorldTimeChanged += UpdateWorldLight;
-
 	}
 
-	private void OnDestroy()
+	private void OnEnable()
+	{
+		if (_light2D == null) _light2D = GetComponent<Light2D>();
+
+		if (Application.isPlaying)
+		{
+			EventBus.OnWorldTimeChanged += UpdateWorldLight;
+
+			if (WorldTime.HasInitializedTime)
+				UpdateWorldLight(this, WorldTime.CurrentWorldTime);
+		} else
+		{
+			RefreshLights();
+		}
+	}
+
+	private void OnDisable()
 	{
 		if (Application.isPlaying)
 			EventBus.OnWorldTimeChanged -= UpdateWorldLight;
@@ -31,13 +45,14 @@ public class WorldLight : MonoBehaviour
 		RefreshLights();
 	}
 
+	/// <summary>
+	/// Updates the light color in Edit Mode using WorldTime's starting hour preview.
+	/// </summary>
 	public void RefreshLights()
 	{
 		if (_light2D == null) _light2D = GetComponent<Light2D>();
-		if (worldTime == null) return;
+		if (_light2D == null || worldTime == null || gradient == null) return;
 
-		// Use the preview percentage if we aren't playing, 
-		// otherwise it will be handled by the EventBus
 		if (!Application.isPlaying)
 		{
 			float previewTime = worldTime.GetPreviewPercent();
@@ -47,14 +62,17 @@ public class WorldLight : MonoBehaviour
 
 	private void UpdateWorldLight(object sender, TimeSpan time)
 	{
+		if (_light2D == null || gradient == null) return;
+
 		_light2D.color = gradient.Evaluate(PercentOfDay(time));
 	}
 
 	/// <summary>
-	/// Gets the time in THIS day taking into account total time (days / months passed)
+	/// Converts a cumulative world timestamp into a normalized [0, 1) fraction of the current day.
 	/// </summary>
 	private float PercentOfDay(TimeSpan time)
 	{
-		return (float)time.TotalMinutes%WorldTimeConstants.MinutesInDay/WorldTimeConstants.MinutesInDay;
+		float minutesInCurrentDay = Mathf.Repeat((float)time.TotalMinutes, WorldTimeConstants.MinutesInDay);
+		return minutesInCurrentDay/WorldTimeConstants.MinutesInDay;
 	}
 }

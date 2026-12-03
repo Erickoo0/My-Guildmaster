@@ -1,4 +1,4 @@
-﻿using Unity.Cinemachine;
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
 /// <summary>
@@ -60,6 +60,8 @@ public class ControllerPlayer : ControllerBase
 
 	protected override void Update()
 	{
+		if (PauseManager.IsGamePaused) return;
+
 		base.Update();
 
 		if (_mainCam != null)

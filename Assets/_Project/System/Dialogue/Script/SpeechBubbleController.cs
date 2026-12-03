@@ -26,6 +26,8 @@ public class SpeechBubbleController : MonoBehaviour
 
 	private void Update()
 	{
+		if (PauseManager.IsGamePaused) return;
+
 		_timer -= Time.deltaTime;
 		if (_timer > 0f) return;
 

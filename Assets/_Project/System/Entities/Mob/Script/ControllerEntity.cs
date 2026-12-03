@@ -1,4 +1,4 @@
-﻿using Pathfinding;
+using Pathfinding;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -78,6 +78,8 @@ public class ControllerEntity : ControllerBase
 
 	protected override void Update()
 	{
+		if (PauseManager.IsGamePaused) return;
+
 		base.Update();
 
 		if (ChaseState == null) return;

@@ -86,6 +86,8 @@ public class NPCController : ControllerBase
 
 	protected override void Update()
 	{
+		if (PauseManager.IsGamePaused) return;
+
 		base.Update();
 
 		// Skip override polling while an override state is already active

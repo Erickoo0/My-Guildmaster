@@ -34,7 +34,7 @@ public class CastBar : MonoBehaviour
 
 	private void Update()
 	{
-		if (!_isCasting || progressBarRef == null) return;
+		if (PauseManager.IsGamePaused || !_isCasting || progressBarRef == null) return;
 
 		_currentCastTime += Time.deltaTime;
 

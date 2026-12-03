@@ -20,6 +20,8 @@ public class Ailment : MonoBehaviour
 
 	private void Update()
 	{
+		if (PauseManager.IsGamePaused) return;
+
 		_duration -= Time.deltaTime;
 
 		// Process burn ticks before expiry so the final tick is not skipped

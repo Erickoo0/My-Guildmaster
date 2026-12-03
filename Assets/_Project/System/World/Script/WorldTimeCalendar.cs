@@ -1,5 +1,9 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Translates raw WorldTime timestamps into calendar dates (season/month, day, year, formatted time)
+/// and broadcasts day-rollover notifications via EventBus.
+/// </summary>
 public class WorldTimeCalendar : MonoBehaviour
 {
 	[Header("Month Names")]
@@ -7,57 +11,81 @@ public class WorldTimeCalendar : MonoBehaviour
 	{
 		"Spring", "Summer", "Fall", "Winter"
 	};
-	private int _previousDay = -1;
+
+	private int _previousTotalDays = -1;
 
 	public int CurrentDay { get; private set; }
 	public int CurrentMonth { get; private set; }
 	public int CurrentYear { get; private set; }
-	public string CurrentTime { get; private set; }
+	public string CurrentTime { get; private set; } = string.Empty;
 
 	private string CurrentMonthName
 	{
 		get
 		{
-			// 1. Safety Check
 			if (monthNames == null || monthNames.Length == 0) return "Unknown Month";
 
-			// 2. SlotIndex logic
-			int index = (CurrentMonth - 1)%monthNames.Length;
-			index = Mathf.Abs(index);
+			int index = Mathf.Abs((CurrentMonth - 1)%monthNames.Length);
 			return monthNames[index];
 		}
 	}
 
-	private void Awake() => EventBus.OnWorldTimeChanged += UpdateCalendar;
-	private void OnDestroy() => EventBus.OnWorldTimeChanged -= UpdateCalendar;
+	private void OnEnable()
+	{
+		EventBus.OnWorldTimeChanged += UpdateCalendar;
+
+		if (WorldTime.HasInitializedTime)
+			UpdateCalendar(this, WorldTime.CurrentWorldTime);
+	}
+
+	private void OnDisable()
+	{
+		EventBus.OnWorldTimeChanged -= UpdateCalendar;
+	}
+
+	/// <summary>
+	/// Fired after the calendar fields finish updating for a WorldTime tick.
+	/// </summary>
+	public event Action OnCalendarUpdated;
 
 	private void UpdateCalendar(object sender, TimeSpan time)
 	{
-		int totalDaysPassed = time.Days;
+		// 1. Derive 1-based day, month, year, and 24-hour clock string from total elapsed days
+		int totalDaysPassed = Mathf.Max(0, time.Days);
 
-		// Calculate current date (Adding +1 so we start on Day 1, Month 1, Year 1)
 		CurrentDay = (totalDaysPassed%WorldTimeConstants.DaysInMonth) + 1;
 		CurrentMonth = ((totalDaysPassed/WorldTimeConstants.DaysInMonth)%WorldTimeConstants.MonthsInYear) + 1;
 		CurrentYear = (totalDaysPassed/(WorldTimeConstants.DaysInMonth*WorldTimeConstants.MonthsInYear)) + 1;
 		CurrentTime = time.ToString(@"hh\:mm");
 
-		if (CurrentDay != _previousDay)
+		// 2. Notify UI listeners before broadcasting day-change side effects
+		OnCalendarUpdated?.Invoke();
+
+		// 3. Record the starting day on first sync without triggering a false day rollover
+		if (_previousTotalDays < 0)
 		{
-			_previousDay = CurrentDay;
+			_previousTotalDays = totalDaysPassed;
+			return;
+		}
+
+		// 4. Broadcast day rollover whenever the total elapsed day count changes
+		if (totalDaysPassed != _previousTotalDays)
+		{
+			_previousTotalDays = totalDaysPassed;
 			OnNewDayStarted(sender, time);
 		}
 	}
 
 	private void OnNewDayStarted(object sender, TimeSpan time)
 	{
-		// New Day Started logic later
 		EventBus.NotifyDayChanged(sender, time);
 	}
 
-	// Helper method to pass the date to other scripts
+	/// <summary>
+	/// Returns a formatted multi-line date and time string for UI display.
+	/// </summary>
 	public string GetDate()
 	{
-		return $"{CurrentMonthName}, {CurrentDay}, {CurrentYear}\n" +
-			$"{CurrentTime}";
+		return $"{CurrentMonthName}, {CurrentDay}, {CurrentYear}\n{CurrentTime}";
 	}
 }

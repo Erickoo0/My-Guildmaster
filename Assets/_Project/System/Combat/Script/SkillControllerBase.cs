@@ -32,18 +32,18 @@ public abstract class SkillControllerBase : MonoBehaviour
 		if (string.IsNullOrEmpty(skillID) || cooldownDuration <= 0f) return false;
 
 		if (_skillCooldowns.TryGetValue(skillID, out float lastCastTime))
-			return Time.time < lastCastTime + cooldownDuration;
+			return PauseManager.GameplayTime < lastCastTime + cooldownDuration;
 
 		return false;
 	}
 
 	/// <summary>
-	/// Records the current time as the last cast timestamp for the given skill ID.
+	/// Records the current gameplay time as the last cast timestamp for the given skill ID.
 	/// </summary>
 	public void TriggerSkillCooldown(string skillID)
 	{
 		if (string.IsNullOrEmpty(skillID)) return;
-		_skillCooldowns[skillID] = Time.time;
+		_skillCooldowns[skillID] = PauseManager.GameplayTime;
 	}
 
 	/// <summary>
@@ -67,7 +67,7 @@ public abstract class SkillControllerBase : MonoBehaviour
 		if (!_skillCooldowns.TryGetValue(skillID, out float lastCastTime))
 			return 0f;
 
-		float timePassed = Time.time - lastCastTime;
+		float timePassed = PauseManager.GameplayTime - lastCastTime;
 		return Mathf.Max(0f, cooldownDuration - timePassed);
 	}
 }

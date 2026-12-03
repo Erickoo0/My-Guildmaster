@@ -12,7 +12,7 @@ public class HitBoxAOE : HitBox
 
 	private void Update()
 	{
-		if (!_hasDisableTimer) return;
+		if (PauseManager.IsGamePaused || !_hasDisableTimer) return;
 
 		_disableTimer -= Time.deltaTime;
 		if (_disableTimer <= 0f)

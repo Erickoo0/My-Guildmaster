@@ -14,6 +14,7 @@ public class EntityMover : MonoBehaviour
 	public float moveSpeed = 5f;
 
 	private AILerp _aiLerp;
+	private bool _aiLerpWasCanMove;
 	private float _baseSpeed;
 	private Collider2D _collider;
 	private Vector2 _initialOverrideVelocity;
@@ -21,6 +22,7 @@ public class EntityMover : MonoBehaviour
 
 	[Header("Override State Settings")]
 	private float _overrideTimer;
+	private bool _pausedAiLerp;
 	private Rigidbody2D _rigidbody;
 	private SpriteRenderer _spriteRenderer;
 	private IStatProvider _statProvider;
@@ -41,10 +43,16 @@ public class EntityMover : MonoBehaviour
 
 	private void FixedUpdate()
 	{
-		// 1. Freeze physics velocity while the game is paused
+		// 1. Freeze physics velocity and A* pathing while the game is paused
 		if (PauseManager.IsGamePaused)
 		{
 			_rigidbody.linearVelocity = Vector2.zero;
+			if (_aiLerp != null && _aiLerp.canMove)
+			{
+				_aiLerpWasCanMove = true;
+				_aiLerp.canMove = false;
+				_pausedAiLerp = true;
+			}
 			return;
 		}
 
@@ -70,6 +78,45 @@ public class EntityMover : MonoBehaviour
 			if (_aiLerp == null) HandleNormalMovement();
 			else _aiLerp.speed = GetEffectiveMoveSpeed();
 			break;
+		}
+	}
+
+	private void OnEnable()
+	{
+		PauseManager.OnPauseStateChanged += HandlePauseStateChanged;
+
+		if (PauseManager.IsGamePaused)
+			HandlePauseStateChanged(true);
+	}
+
+	private void OnDisable()
+	{
+		PauseManager.OnPauseStateChanged -= HandlePauseStateChanged;
+
+		// Restore AILerp state if disabled while paused so it isn't stuck disabled on re-enable
+		if (_pausedAiLerp)
+			HandlePauseStateChanged(false);
+	}
+
+	private void HandlePauseStateChanged(bool isPaused)
+	{
+		if (isPaused)
+		{
+			if (_rigidbody != null)
+				_rigidbody.linearVelocity = Vector2.zero;
+
+			if (_aiLerp != null && !_pausedAiLerp)
+			{
+				_aiLerpWasCanMove = _aiLerp.canMove;
+				_aiLerp.canMove = false;
+				_pausedAiLerp = true;
+			}
+		} else if (_pausedAiLerp)
+		{
+			_pausedAiLerp = false;
+
+			if (_aiLerp != null && currentOverrideState == OverrideMovementState.None)
+				_aiLerp.canMove = _aiLerpWasCanMove;
 		}
 	}
 

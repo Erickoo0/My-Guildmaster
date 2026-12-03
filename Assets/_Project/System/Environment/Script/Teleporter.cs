@@ -17,6 +17,8 @@ public class Teleporter : MonoBehaviour
 
 	private void Update()
 	{
+		if (PauseManager.IsGamePaused) return;
+
 		if (_teleportCooldownTimer > 0f)
 			_teleportCooldownTimer -= Time.deltaTime;
 	}

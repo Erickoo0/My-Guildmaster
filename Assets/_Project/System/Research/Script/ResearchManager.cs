@@ -36,6 +36,8 @@ public class ResearchManager : MonoBehaviour
 
 	private void Update()
 	{
+		if (PauseManager.IsGamePaused) return;
+
 		// 1. Check if we are actively researching a node
 		if (_researchLedger == null || !_researchLedger.IsResearching || ActiveResearchNode == null)
 			return;

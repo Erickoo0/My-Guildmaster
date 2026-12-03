@@ -65,10 +65,12 @@ public enum GameLocation
 }
 
 /// <summary>
-/// Handles the current location of the player
+/// Tracks the player's current GameLocation and notifies listeners when transitioning between zones.
 /// </summary>
 public class LocationManager : MonoBehaviour
 {
+	[SerializeField] private GameLocation startingLocation = GameLocation.SpellHarbor;
+
 	public static LocationManager Instance { get; private set; }
 
 	public GameLocation CurrentLocation { get; private set; }
@@ -82,17 +84,26 @@ public class LocationManager : MonoBehaviour
 		}
 
 		Instance = this;
+		CurrentLocation = startingLocation;
+	}
+
+	private void OnDestroy()
+	{
+		if (Instance == this)
+			Instance = null;
 	}
 
 	public event Action<GameLocation> OnLocationChanged;
 
-	// Called by teleporters when the player changes location
+	/// <summary>
+	/// Updates the active player location and notifies listeners if it changed.
+	/// </summary>
 	public void UpdateLocation(GameLocation newLocation)
 	{
 		if (CurrentLocation == newLocation) return;
 
 		CurrentLocation = newLocation;
 		OnLocationChanged?.Invoke(CurrentLocation);
-		Debug.Log($"Location changed to {CurrentLocation}");
+		Debug.Log($"[LocationManager] Location changed to {CurrentLocation}.");
 	}
 }

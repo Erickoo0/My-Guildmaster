@@ -1,22 +1,45 @@
-using System;
 using TMPro;
 using UnityEngine;
+/// <summary>
+/// Displays the formatted date and time from WorldTimeCalendar in the HUD.
+/// </summary>
 public class WorldTimeUI : MonoBehaviour
 {
 	[Header("References")]
 	[SerializeField] private TextMeshProUGUI worldTimeText;
+
 	private WorldTimeCalendar _worldTimeCalendar;
 
 	private void Awake()
 	{
-		EventBus.OnWorldTimeChanged += UpdateWorldTimeUI;
 		_worldTimeCalendar = GetComponent<WorldTimeCalendar>();
 	}
 
-	private void OnDestroy() => EventBus.OnWorldTimeChanged -= UpdateWorldTimeUI;
-
-	private void UpdateWorldTimeUI(object sender, TimeSpan time)
+	private void OnEnable()
 	{
+		if (_worldTimeCalendar == null)
+		{
+			Debug.LogWarning("[WorldTimeUI] Missing WorldTimeCalendar component on this GameObject.", this);
+			return;
+		}
+
+		// Subscribe to calendar completion so UI never reads stale date/time before WorldTimeCalendar updates
+		_worldTimeCalendar.OnCalendarUpdated += UpdateWorldTimeUI;
+
+		if (WorldTime.HasInitializedTime)
+			UpdateWorldTimeUI();
+	}
+
+	private void OnDisable()
+	{
+		if (_worldTimeCalendar != null)
+			_worldTimeCalendar.OnCalendarUpdated -= UpdateWorldTimeUI;
+	}
+
+	private void UpdateWorldTimeUI()
+	{
+		if (worldTimeText == null || _worldTimeCalendar == null) return;
+
 		worldTimeText.text = _worldTimeCalendar.GetDate();
 	}
 }

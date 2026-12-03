@@ -1,3 +1,6 @@
+/// <summary>
+/// Shared calendar and day-length constants used by the world time, calendar, and lighting systems.
+/// </summary>
 public static class WorldTimeConstants
 {
 	public const int MinutesInDay = 1440;

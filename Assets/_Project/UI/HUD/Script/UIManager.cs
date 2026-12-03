@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -21,20 +21,24 @@ public class UIManager : MonoBehaviour
 	private void HandleMenuOpenRequest(GameObject menu)
 	{
 		// Safety Check
-		if (_panelStack.Contains(menu)) return;
+		if (menu == null || _panelStack.Contains(menu)) return;
 
-		// 1. If first menu is opening, lock player and switch to UI Input Map
+		GameObject pauseMenuPanel = PauseManager.Instance != null ? PauseManager.Instance.PauseMenuPanel : null;
+		bool isPauseMenu = pauseMenuPanel != null && menu == pauseMenuPanel;
+
+		// 1. Do not allow other menus to open while the Pause Menu is active
+		if (pauseMenuPanel != null && pauseMenuPanel.activeSelf && !isPauseMenu) return;
+
+		// 2. If first menu is opening, lock player movement and switch to UI Input Map
 		if (_panelStack.Count == 0)
 		{
-			PauseManager.SetPause(true);
 			EventBus.RequestPlayerMovementToggle(false);
-
 			PlayerInputManager.Instance.PlayerInput.SwitchCurrentActionMap("UI");
-
 		}
 
-		// 2. Set Menu and add to stack (if pause menu is not active)
-		if (PauseManager.Instance.PauseMenuPanel.activeSelf && menu != PauseManager.Instance.PauseMenuPanel) return;
+		// 3. Only pause world simulation when the Pause Menu itself is opened
+		if (isPauseMenu)
+			PauseManager.SetPause(true);
 
 		menu.SetActive(true);
 		menu.transform.SetAsLastSibling(); // Set the menu to be the last sibling for draw order
@@ -59,7 +63,6 @@ public class UIManager : MonoBehaviour
 		if (menu == null)
 		{
 			closedMenu = _panelStack.Pop();
-			//closedMenu.SetActive(false);
 			StartCoroutine(CloseMenu(closedMenu));
 		} else // 2. Remove specific menu
 		{
@@ -76,24 +79,26 @@ public class UIManager : MonoBehaviour
 				tempStack.Reverse();
 				_panelStack = new Stack<GameObject>(tempStack);
 			}
-			//menu.SetActive(false);
 			StartCoroutine(CloseMenu(menu));
-
 		}
 
-		// 3. Broadcast that a specific menu was closed
+		// 3. Unpause immediately if the Pause Menu was closed
+		GameObject pauseMenuPanel = PauseManager.Instance != null ? PauseManager.Instance.PauseMenuPanel : null;
+		if (closedMenu != null && closedMenu == pauseMenuPanel)
+			PauseManager.SetPause(false);
+
+		// 4. Broadcast that a specific menu was closed
 		if (closedMenu != null)
 			EventBus.NotifyMenuClosed(closedMenu);
 
-		// 4. If no menus left, return to gameplay
+		// 5. If no menus left, return to gameplay
 		if (_panelStack.Count <= 0)
 		{
-			// CRITICAL FIX: Unlock the player and unpause BEFORE switching maps
+			// CRITICAL FIX: Unlock the player and ensure unpaused BEFORE switching maps
 			EventBus.RequestPlayerMovementToggle(true);
 			PauseManager.SetPause(false);
 
 			// THIS MUST BE THE ABSOLUTE LAST LINE TO PREVENT UNITY THREAD ABORTS
-			//PlayerInputManager.Instance.PlayerInput.SwitchCurrentActionMap("Player");
 			StartCoroutine(SwitchActionMap("Player"));
 		}
 	}
