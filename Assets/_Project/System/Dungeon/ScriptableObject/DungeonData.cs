@@ -1,66 +1,73 @@
-using UnityEngine;
+using System;
 using System.Collections.Generic;
+using UnityEngine;
+using Random = UnityEngine.Random;
 
 /// <summary>
-/// Information about an enemy that can spawn in a dungeon.
+/// Weighted spawn entry for an enemy eligible to appear in a dungeon starting at a minimum round.
 /// </summary>
-[System.Serializable]
+[Serializable]
 public struct EnemySpawnWeight
 {
-    public GameObject enemyPrefab;
-    [Range(0, 100)] public int spawnWeight;
-    public int minRoundRequirement;
+	public GameObject enemyPrefab;
+	[Range(0, 100)] public int spawnWeight;
+	[Min(1)] public int minRoundRequirement;
 }
 
 /// <summary>
-/// Contains all the metadata for a dungeon.
-/// Enemy spawn pool, Round scaling, Wave settings, Game Location Tag.
+/// Configuration asset defining a dungeon's location tag, round/wave scaling, and weighted enemy spawn pool.
 /// </summary>
 [CreateAssetMenu(fileName = "DungeonData", menuName = "Dungeon/Dungeon Data")]
 public class DungeonData : ScriptableObject
 {
-    [Header("Dungeon Metadata")] 
-    public GameLocation dungeonLocation;
+	[Header("Dungeon Metadata")]
+	public GameLocation dungeonLocation;
 
-    [Header("Round Scaling")] 
-    public int baseEnemyCount = 5;
-    public int enemiesPerRoundScaling = 2;
-    public float delayBetweenRounds = 5f;
-    
-    [Header("Wave Settings")]
-    public int enemiesPerWave = 3;
-    public float delayBetweenWaves = 2f;
+	[Header("Round Scaling")]
+	[Min(1)] public int baseEnemyCount = 5;
+	[Min(0)] public int enemiesPerRoundScaling = 2;
+	[Min(0f)] public float delayBetweenRounds = 5f;
 
-    [Header("Enemy Pool")] 
-    public List<EnemySpawnWeight> enemySpawnPool;
-    
-    /// <summary>
-    /// Finds all eligible enemies for the current round and returns a random one
-    /// </summary>
-    public GameObject SelectRandomEligibleEnemy(int currentRound)
-    {
-        int totalWeight = 0;
+	[Header("Wave Settings")]
+	[Min(1)] public int enemiesPerWave = 3;
+	[Min(0f)] public float delayBetweenWaves = 2f;
 
-        // Check every eligible enemy and add their spawn weights
-        foreach (EnemySpawnWeight enemy in enemySpawnPool)
-            if (currentRound >= enemy.minRoundRequirement) totalWeight += enemy.spawnWeight;
-        
-        if (totalWeight <= 0) return null;
-        
-        int randomValue = Random.Range(0, totalWeight);
-        int cursor = 0;
+	[Header("Enemy Pool")]
+	public List<EnemySpawnWeight> enemySpawnPool = new List<EnemySpawnWeight>();
 
-        // Selec
-        foreach (EnemySpawnWeight enemy in enemySpawnPool)
-        {
-            // Skip non-eligible enemies
-            if (currentRound < enemy.minRoundRequirement) continue;
-            
-            // 
-            cursor += enemy.spawnWeight;
-            if (cursor > randomValue) return enemy.enemyPrefab;
-        }
+	/// <summary>
+	/// Selects a weighted random eligible enemy prefab for <paramref name="currentRound"/>, or null if none qualify.
+	/// </summary>
+	public GameObject SelectRandomEligibleEnemy(int currentRound)
+	{
+		if (enemySpawnPool == null || enemySpawnPool.Count == 0)
+			return null;
 
-        return null;
-    }
+		// 1. Sum spawn weights for all valid enemies unlocked by the current round
+		int totalWeight = 0;
+		foreach (EnemySpawnWeight enemy in enemySpawnPool)
+		{
+			if (enemy.enemyPrefab != null && enemy.spawnWeight > 0 && currentRound >= enemy.minRoundRequirement)
+				totalWeight += enemy.spawnWeight;
+		}
+
+		if (totalWeight <= 0)
+			return null;
+
+		// 2. Roll a weighted index and pick the matching eligible enemy prefab
+		int randomValue = Random.Range(0, totalWeight);
+		int cursor = 0;
+
+		foreach (EnemySpawnWeight enemy in enemySpawnPool)
+		{
+			if (enemy.enemyPrefab == null || enemy.spawnWeight <= 0 || currentRound < enemy.minRoundRequirement)
+				continue;
+
+			cursor += enemy.spawnWeight;
+			if (cursor > randomValue)
+				return enemy.enemyPrefab;
+		}
+
+		return null;
+	}
 }

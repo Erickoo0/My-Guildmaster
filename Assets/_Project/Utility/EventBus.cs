@@ -46,6 +46,12 @@ public static class EventBus
 	public static event Action<IItemStorage> OnStorageOpenRequested;
 	public static void RequestOpenStorage(IItemStorage storage) => OnStorageOpenRequested?.Invoke(storage);
 
+	public static event Action<string> OnAnnouncementRequested;
+	public static void RequestAnnouncement(string message) => OnAnnouncementRequested?.Invoke(message);
+
+	public static event Action OnAnnouncementClearRequested;
+	public static void RequestClearAnnouncement() => OnAnnouncementClearRequested?.Invoke();
+
 	//--------------------------QuestUI Events-------------------------
 	public static event Action<string, int> OnUpdateQuestObjectiveRequested;
 	public static void RequestUpdateQuestObjective(string targetID, int number) => OnUpdateQuestObjectiveRequested?.Invoke(targetID, number);

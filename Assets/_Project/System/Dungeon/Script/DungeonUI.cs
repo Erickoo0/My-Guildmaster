@@ -1,120 +1,86 @@
-using UnityEngine;
 using TMPro;
-using System.Collections;
-
+using UnityEngine;
+/// <summary>
+/// Displays dungeon-specific HUD elements (round number and total enemies remaining)
+/// and forwards round announcements to the generic announcement banner via EventBus.
+/// </summary>
 public class DungeonUI : MonoBehaviour
 {
-    [Header("References")]
-    private DungeonController _dungeonController;
-    private DungeonEnemyTracker _dungeonEnemyTracker;
-    
-    [Header("HUD")]
-    [SerializeField] private TextMeshProUGUI roundText;
-    [SerializeField] private TextMeshProUGUI enemiesRemainingText;
-    
-    [Header("Announcement")]
-    [SerializeField] private TextMeshProUGUI announcementText;
-    [SerializeField] private CanvasGroup announcementCanvasGroup;
-    [SerializeField] private float fadeDuration = 2f;
+	[Header("HUD")]
+	[SerializeField] private TextMeshProUGUI roundText;
+	[SerializeField] private TextMeshProUGUI enemiesRemainingText;
 
-    private void Awake()
-    {
-        _dungeonController = GetComponent<DungeonController>();
-        _dungeonEnemyTracker = GetComponent<DungeonEnemyTracker>();
-        
-        // Hide UI by default
-        if (roundText != null) roundText.gameObject.SetActive(false);
-        if (enemiesRemainingText != null) enemiesRemainingText.gameObject.SetActive(false);
-        if (announcementText != null) announcementText.gameObject.SetActive(false);
-    }
+	private DungeonController _dungeonController;
 
-    private void OnEnable()
-    {
-        // We subscribe to the controller and tracker to know when to update
-        if (_dungeonController != null)
-        {
-            _dungeonController.OnDungeonStarted += HandleDungeonStarted;
-            _dungeonController.OnDungeonEnded += HandleDungeonEnded;
-            _dungeonController.OnRoundStarted += HandleRoundStarted;
-        }
+	#region LIFECYCLE
 
-        if (_dungeonEnemyTracker != null)
-        {
-            _dungeonEnemyTracker.OnEnemyCountChanged += UpdateEnemyCount;
-        }
-    }
+	private void Awake()
+	{
+		_dungeonController = GetComponent<DungeonController>();
 
-    private void OnDisable()
-    {
-        if (_dungeonController != null)
-        {
-            _dungeonController.OnDungeonStarted -= HandleDungeonStarted;
-            _dungeonController.OnDungeonEnded -= HandleDungeonEnded;
-            _dungeonController.OnRoundStarted -= HandleRoundStarted;
-        }
+		// Hide dungeon HUD elements until a dungeon becomes active
+		SetHudVisible(false);
+	}
 
-        if (_dungeonEnemyTracker != null)
-        {
-            _dungeonEnemyTracker.OnEnemyCountChanged -= UpdateEnemyCount;
-        }
-    }
+	private void OnEnable()
+	{
+		if (_dungeonController == null)
+			return;
 
-    private void HandleDungeonStarted()
-    {
-        // Enable UI elements
-        if (roundText != null) roundText.gameObject.SetActive(true);
-        if (enemiesRemainingText != null) enemiesRemainingText.gameObject.SetActive(true);
-        if (announcementText != null) announcementText.gameObject.SetActive(true);
-    }
+		_dungeonController.OnDungeonStarted += HandleDungeonStarted;
+		_dungeonController.OnDungeonEnded += HandleDungeonEnded;
+		_dungeonController.OnRoundStarted += HandleRoundStarted;
+		_dungeonController.OnEnemiesRemainingChanged += UpdateEnemyCount;
+	}
 
-    private void HandleDungeonEnded()
-    {
-        // Disable UI elements
-        if (roundText != null) roundText.gameObject.SetActive(false);
-        if (enemiesRemainingText != null) enemiesRemainingText.gameObject.SetActive(false);
-        if (announcementText != null) announcementText.gameObject.SetActive(false);
-    }
-    
-    private void HandleRoundStarted(int roundNumber)
-    {
-        // Update round text
-        roundText.text = $"Round: {roundNumber}";
-        // Show announcement
-        StartCoroutine(ShowAnnouncement($"Round {roundNumber} Started!"));
-    }
-    
-    private void UpdateEnemyCount(int enemyCount)
-    {
-        enemiesRemainingText.text = $"Enemies Remaining: {enemyCount}";
-    }
+	private void OnDisable()
+	{
+		if (_dungeonController == null)
+			return;
 
-    private IEnumerator ShowAnnouncement(string message)
-    {
-        // Update announcement text
-        announcementText.text = message;
-        
-        // Fade in
-        float elapsed = 0;
-        while (elapsed < fadeDuration)
-        {
-            elapsed += Time.deltaTime;
-            announcementCanvasGroup.alpha = Mathf.Lerp(0, 1, elapsed / fadeDuration);
-            yield return null;
-        }
-        
-        yield return new WaitForSeconds(1f);
-        
-        // Fade out
-        elapsed = 0;
-        while (elapsed < fadeDuration)
-        {
-            elapsed += Time.deltaTime;
-            announcementCanvasGroup.alpha = Mathf.Lerp(1, 0, elapsed / fadeDuration);
-            yield return null;
-        }
-        
-        // Hide announcement
-        announcementText.text = "";
-        announcementCanvasGroup.alpha = 0;
-    }
+		_dungeonController.OnDungeonStarted -= HandleDungeonStarted;
+		_dungeonController.OnDungeonEnded -= HandleDungeonEnded;
+		_dungeonController.OnRoundStarted -= HandleRoundStarted;
+		_dungeonController.OnEnemiesRemainingChanged -= UpdateEnemyCount;
+	}
+
+	#endregion
+
+	#region HUD_UPDATES
+
+	private void HandleDungeonStarted()
+	{
+		SetHudVisible(true);
+	}
+
+	private void HandleDungeonEnded()
+	{
+		SetHudVisible(false);
+		EventBus.RequestClearAnnouncement();
+	}
+
+	private void HandleRoundStarted(int roundNumber)
+	{
+		if (roundText != null)
+			roundText.text = $"Round: {roundNumber}";
+
+		EventBus.RequestAnnouncement($"Round {roundNumber} Started!");
+	}
+
+	private void UpdateEnemyCount(int enemyCount)
+	{
+		if (enemiesRemainingText != null)
+			enemiesRemainingText.text = $"Enemies Remaining: {enemyCount}";
+	}
+
+	private void SetHudVisible(bool isVisible)
+	{
+		if (roundText != null)
+			roundText.gameObject.SetActive(isVisible);
+
+		if (enemiesRemainingText != null)
+			enemiesRemainingText.gameObject.SetActive(isVisible);
+	}
+
+	#endregion
 }

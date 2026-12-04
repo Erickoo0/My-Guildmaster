@@ -1,65 +1,210 @@
-using UnityEngine;
+using System;
 using System.Collections;
 using System.Collections.Generic;
-
+using UnityEngine;
+using Random = UnityEngine.Random;
 /// <summary>
-/// Handles spawning enemies in a dungeon.
+/// Handles wave-based enemy spawning for an active dungeon round.
 /// </summary>
 public class DungeonSpawner : MonoBehaviour
 {
-    [Header("References")]
-    private DungeonEnemyTracker _dungeonEnemyTracker;
-    [SerializeField] private Transform aggressiveMobSpawnContainer;
-    
-    private Coroutine _spawnRoutine;
+	[Header("References")]
+	[SerializeField] private Transform aggressiveMobSpawnContainer;
 
-    private void Awake() => _dungeonEnemyTracker = GetComponent<DungeonEnemyTracker>();
-    
-    // Called by the DungeonController when a new round starts
-    public void StartSpawning(DungeonData currentDungeon, DungeonZone dungeonZone, int currentRound, int totalToSpawn)
-    {
-        // Safety check
-        if (_spawnRoutine != null) StopCoroutine(_spawnRoutine);
-        
-        _spawnRoutine = StartCoroutine(SpawnWaveRoutine(currentDungeon, dungeonZone, currentRound, totalToSpawn));
-    }
+	private DungeonEnemyTracker _dungeonEnemyTracker;
+	private Coroutine _spawnRoutine;
 
-    // Called by the DungeonController when the current round is cleared
-    public void StopSpawning()
-    {
-        if (_spawnRoutine != null)
-        {
-            StopCoroutine(_spawnRoutine);
-            _spawnRoutine = null;
-        }
-    }
+	/// <summary>
+	/// True while a round still has enemies waiting to be spawned.
+	/// </summary>
+	public bool IsSpawning { get; private set; }
 
-    private IEnumerator SpawnWaveRoutine(DungeonData currentDungeon, DungeonZone dungeonZone, int currentRound, int totalToSpawn)
-    {
-        int enemiesSpawned = 0;
+	/// <summary>
+	/// Number of enemies still scheduled to spawn in the current round.
+	/// </summary>
+	public int PendingSpawnCount { get; private set; }
 
-        // Loop until all enemies are spawned
-        while (enemiesSpawned < totalToSpawn)
-        {
-            int remainingEnemies = Mathf.Min(currentDungeon.enemiesPerWave, totalToSpawn - enemiesSpawned);
-            Debug.Log($"Spawning Wave: {remainingEnemies} Enemies");
+	#region LIFECYCLE
 
-            for (int i = 0; i < remainingEnemies; i++)
-            {
-                // Select a random enemy
-                GameObject enemyPrefab = currentDungeon.SelectRandomEligibleEnemy(currentRound);
-                // Select a random spawn point
-                Transform spawnPoint = dungeonZone.enemySpawnPoints[Random.Range(0, dungeonZone.enemySpawnPoints.Count)];
-                
-                GameObject enemy = Instantiate(enemyPrefab, spawnPoint.position, Quaternion.identity);
-                _dungeonEnemyTracker.RegisterEnemy(enemy);
-                enemiesSpawned++;
-            }
-            
-            if (enemiesSpawned < totalToSpawn)
-                yield return new WaitForSeconds(currentDungeon.delayBetweenWaves);
-        }
-        
-        Debug.Log($"All enemies spawned in round {currentRound}");
-    }
+	private void Awake() => _dungeonEnemyTracker = GetComponent<DungeonEnemyTracker>();
+
+	#endregion
+
+	/// <summary>
+	/// Fired when the round finishes spawning (passes total enemies spawned this round).
+	/// </summary>
+	public event Action<int> OnSpawningCompleted;
+
+	/// <summary>
+	/// Fired when the pending spawn count changes outside of an enemy registration event.
+	/// </summary>
+	public event Action OnPendingSpawnCountChanged;
+
+	#region SPAWNING
+
+	/// <summary>
+	/// Pre-populates pending enemy count before wave spawning begins so HUD counts stay accurate during round delays.
+	/// </summary>
+	public void PrepareRound(int totalToSpawn)
+	{
+		StopSpawning();
+		PendingSpawnCount = Mathf.Max(0, totalToSpawn);
+		IsSpawning = PendingSpawnCount > 0;
+		OnPendingSpawnCountChanged?.Invoke();
+	}
+
+	/// <summary>
+	/// Starts spawning waves for the given dungeon round.
+	/// </summary>
+	public void StartSpawning(DungeonData currentDungeon, DungeonZone dungeonZone, int currentRound, int totalToSpawn)
+	{
+		// 1. Stop any in-progress spawn routine
+		if (_spawnRoutine != null)
+		{
+			StopCoroutine(_spawnRoutine);
+			_spawnRoutine = null;
+		}
+
+		// 2. Validate required dungeon data and spawn points
+		if (currentDungeon == null || dungeonZone == null || totalToSpawn <= 0)
+		{
+			FinishSpawningEarly(0);
+			return;
+		}
+
+		if (!HasValidSpawnPoint(dungeonZone.enemySpawnPoints))
+		{
+			Debug.LogError($"[DungeonSpawner] No valid enemy spawn points configured in zone '{dungeonZone.name}'.");
+			FinishSpawningEarly(0);
+			return;
+		}
+
+		// 3. Initialize spawn state and launch the wave routine
+		PendingSpawnCount = totalToSpawn;
+		IsSpawning = true;
+		_spawnRoutine = StartCoroutine(SpawnWaveRoutine(currentDungeon, dungeonZone, currentRound, totalToSpawn));
+	}
+
+	/// <summary>
+	/// Immediately halts enemy spawning and resets spawn counters.
+	/// </summary>
+	public void StopSpawning()
+	{
+		if (_spawnRoutine != null)
+		{
+			StopCoroutine(_spawnRoutine);
+			_spawnRoutine = null;
+		}
+
+		IsSpawning = false;
+		PendingSpawnCount = 0;
+	}
+
+	private IEnumerator SpawnWaveRoutine(DungeonData currentDungeon, DungeonZone dungeonZone, int currentRound, int totalToSpawn)
+	{
+		int enemiesSpawned = 0;
+		int waveSize = Mathf.Max(1, currentDungeon.enemiesPerWave);
+
+		// 1. Spawn enemies in waves until the round target is reached
+		while (enemiesSpawned < totalToSpawn)
+		{
+			// Wait if the game is paused before spawning the next wave
+			while (PauseManager.IsGamePaused)
+				yield return null;
+
+			int enemiesInWave = Mathf.Min(waveSize, totalToSpawn - enemiesSpawned);
+
+			for (int i = 0; i < enemiesInWave; i++)
+			{
+				GameObject enemyPrefab = currentDungeon.SelectRandomEligibleEnemy(currentRound);
+				if (enemyPrefab == null)
+				{
+					Debug.LogWarning($"[DungeonSpawner] No eligible enemy prefab found for '{currentDungeon.name}' on Round {currentRound}. Stopping spawn.");
+					FinishSpawningEarly(enemiesSpawned);
+					yield break;
+				}
+
+				Transform spawnPoint = GetRandomValidSpawnPoint(dungeonZone.enemySpawnPoints);
+				if (spawnPoint == null)
+				{
+					Debug.LogError($"[DungeonSpawner] No valid spawn point available in zone '{dungeonZone.name}'. Stopping spawn.");
+					FinishSpawningEarly(enemiesSpawned);
+					yield break;
+				}
+
+				// Decrement pending count before registering so Alive + Pending never spikes by +1
+				GameObject enemy = Instantiate(enemyPrefab, spawnPoint.position, Quaternion.identity, aggressiveMobSpawnContainer);
+				PendingSpawnCount = Mathf.Max(0, PendingSpawnCount - 1);
+				enemiesSpawned++;
+
+				if (_dungeonEnemyTracker != null)
+					_dungeonEnemyTracker.RegisterEnemy(enemy);
+				else
+					OnPendingSpawnCountChanged?.Invoke();
+			}
+
+			// 2. Wait for the wave delay while respecting game pause
+			if (enemiesSpawned < totalToSpawn && currentDungeon.delayBetweenWaves > 0f)
+			{
+				float elapsed = 0f;
+				while (elapsed < currentDungeon.delayBetweenWaves)
+				{
+					if (!PauseManager.IsGamePaused)
+						elapsed += Time.deltaTime;
+					yield return null;
+				}
+			}
+		}
+
+		// 3. Finalize spawning state and notify listeners
+		PendingSpawnCount = 0;
+		IsSpawning = false;
+		_spawnRoutine = null;
+		OnSpawningCompleted?.Invoke(enemiesSpawned);
+	}
+
+	private void FinishSpawningEarly(int enemiesSpawned)
+	{
+		PendingSpawnCount = 0;
+		IsSpawning = false;
+		_spawnRoutine = null;
+		OnPendingSpawnCountChanged?.Invoke();
+		OnSpawningCompleted?.Invoke(enemiesSpawned);
+	}
+
+	private static bool HasValidSpawnPoint(List<Transform> spawnPoints)
+	{
+		if (spawnPoints == null || spawnPoints.Count == 0)
+			return false;
+
+		for (int i = 0; i < spawnPoints.Count; i++)
+		{
+			if (spawnPoints[i] != null)
+				return true;
+		}
+
+		return false;
+	}
+
+	private static Transform GetRandomValidSpawnPoint(List<Transform> spawnPoints)
+	{
+		if (spawnPoints == null || spawnPoints.Count == 0)
+			return null;
+
+		// Try a random pick first for the common case where all entries are valid
+		Transform candidate = spawnPoints[Random.Range(0, spawnPoints.Count)];
+		if (candidate != null)
+			return candidate;
+
+		// Fall back to scanning for any valid transform if some entries were destroyed
+		for (int i = 0; i < spawnPoints.Count; i++)
+		{
+			if (spawnPoints[i] != null)
+				return spawnPoints[i];
+		}
+
+		return null;
+	}
+
+	#endregion
 }

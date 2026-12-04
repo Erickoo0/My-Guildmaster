@@ -1,53 +1,66 @@
-using UnityEngine;
+using System;
 using System.Collections.Generic;
-
+using UnityEngine;
+/// <summary>
+/// Tracks active enemies spawned in the current dungeon round and reports count changes and clears.
+/// </summary>
 public class DungeonEnemyTracker : MonoBehaviour
 {
-    public event System.Action OnAllEnemiesCleared;
-    public event System.Action<int> OnEnemyCountChanged;
-    
-    // A list of all active enemies in the dungeon
-    private readonly HashSet<GameObject> _currentEnemies = new HashSet<GameObject>();
 
-    private void OnEnable() => EventBus.OnEntityDeathRequested += HandleEntityDeath;
-    private void OnDisable() => EventBus.OnEntityDeathRequested -= HandleEntityDeath;
+	private readonly HashSet<GameObject> _currentEnemies = new HashSet<GameObject>();
 
-    // Called by the DungeonSpawner when it spawns a new enemy
-    public void RegisterEnemy(GameObject enemy)
-    {
-        if (enemy == null) return;
-        _currentEnemies.Add(enemy);
-        OnEnemyCountChanged?.Invoke(_currentEnemies.Count);
-    }
+	/// <summary>
+	/// Number of currently alive, tracked dungeon enemies.
+	/// </summary>
+	public int ActiveEnemyCount => _currentEnemies.Count;
 
-    private void HandleEntityDeath(GameObject entity)
-    {
-        // If the entity is in the list, remove it
-        if (_currentEnemies.Contains(entity))
-        {
-            _currentEnemies.Remove(entity);
-            
-            OnEnemyCountChanged?.Invoke(_currentEnemies.Count);
-            
-            // If there are no enemies left, invoke the event
-            if (_currentEnemies.Count == 0)
-            {
-                OnAllEnemiesCleared?.Invoke();
-            }
-        }
-    }
+	private void OnEnable() => EventBus.OnEntityDeathRequested += HandleEntityDeath;
+	private void OnDisable() => EventBus.OnEntityDeathRequested -= HandleEntityDeath;
+	public event Action OnAllEnemiesCleared;
+	public event Action<int> OnEnemyCountChanged;
 
-    // Called by the DungeonController when the current round is cleared
-    public void ClearDungeon()
-    {
-        // Loop through the HashSet and destroy each enemy
-        foreach (GameObject enemy in _currentEnemies)
-        {
-            if (enemy != null)
-                Destroy(enemy);
-        }
-        
-        _currentEnemies.Clear();
-        OnEnemyCountChanged?.Invoke(0);
-    }
+	/// <summary>
+	/// Registers a newly spawned dungeon enemy for tracking.
+	/// </summary>
+	public void RegisterEnemy(GameObject enemy)
+	{
+		if (enemy == null) return;
+		if (!_currentEnemies.Add(enemy)) return;
+
+		OnEnemyCountChanged?.Invoke(_currentEnemies.Count);
+	}
+
+	private void HandleEntityDeath(GameObject entity)
+	{
+		// 1. Remove the dying enemy if it belongs to this dungeon and prune any destroyed references
+		bool wasTracked = entity != null && _currentEnemies.Remove(entity);
+		int prunedCount = _currentEnemies.RemoveWhere(e => e == null);
+
+		if (!wasTracked && prunedCount == 0)
+			return;
+
+		// 2. Notify listeners of the updated active enemy count
+		OnEnemyCountChanged?.Invoke(_currentEnemies.Count);
+
+		// 3. Signal when no tracked enemies remain alive
+		if (_currentEnemies.Count == 0)
+			OnAllEnemiesCleared?.Invoke();
+	}
+
+	/// <summary>
+	/// Destroys all currently tracked enemies and resets tracking state.
+	/// </summary>
+	public void ClearDungeon()
+	{
+		// 1. Destroy every still-valid tracked enemy
+		foreach (GameObject enemy in _currentEnemies)
+		{
+			if (enemy != null)
+				Destroy(enemy);
+		}
+
+		// 2. Clear tracking state and notify listeners
+		_currentEnemies.Clear();
+		OnEnemyCountChanged?.Invoke(0);
+	}
 }
