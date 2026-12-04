@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+/// <summary>
+/// Defines the resource requirements and brewing duration needed to brew this item at an alchemy station.
+/// </summary>
 [Serializable]
 public class ItemPropertyAlchemyRecipe : ItemPropertyBase
 {
-	[field: SerializeField] public List<ResourceRequirement> RequiredResourcesList { get; private set; }
-	[field: SerializeField] public int BrewingTime { get; private set; }
+	[field: SerializeField] public List<ResourceRequirement> RequiredResourcesList { get; private set; } = new List<ResourceRequirement>();
+	[field: SerializeField, Min(0)] public int BrewingTime { get; private set; } = 5;
+
 	[Serializable]
 	public struct ResourceRequirement
 	{

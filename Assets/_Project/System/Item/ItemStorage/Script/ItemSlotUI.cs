@@ -2,11 +2,10 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 /// <summary>
-/// Defines a single slot UI element that holds an item
+/// Displays a single inventory or container slot's icon, name, and stack count.
 /// </summary>
-public class ItemSlotUI : MonoBehaviour, IItemSlotUI
+public class ItemSlotUI : MonoBehaviour, IItemSlotUI, ITooltipTarget
 {
-
 	[Header("UI References")]
 	[SerializeField] private Image _itemIcon;
 	[SerializeField] private TextMeshProUGUI _itemName;
@@ -16,19 +15,22 @@ public class ItemSlotUI : MonoBehaviour, IItemSlotUI
 
 	private void Update()
 	{
-		// If the item is not animated or is being dragged, return
-		if (itemInstance?.DataSo == null || !itemInstance.DataSo.IsAnimated || _isBeingDragged)
+		if (_itemIcon == null || _isBeingDragged)
 			return;
 
-		// Update the icon for animated sprites
-		_itemIcon.sprite = GlobalHelper.GetAnimatedSprite(itemInstance.DataSo);
+		ItemInstance currentItem = itemInstance;
+		if (currentItem?.DataSo == null || !currentItem.DataSo.IsAnimated)
+			return;
+
+		_itemIcon.sprite = GlobalHelper.GetAnimatedSprite(currentItem.DataSo);
 	}
-	public int SlotIndex { get; private set; }            // The index of the slot
-	public IItemStorage ItemStorage { get; private set; } // The storage container the slot belongs to
+
+	public int SlotIndex { get; private set; }
+	public IItemStorage ItemStorage { get; private set; }
 	public ItemInstance itemInstance => ItemStorage?.GetItem(SlotIndex);
 
 	/// <summary>
-	/// Storage UI Manager initializes the slot with the storage and index.
+	/// Initializes this slot with its backing storage container and slot index.
 	/// </summary>
 	public void Setup(IItemStorage storage, int index)
 	{
@@ -38,29 +40,37 @@ public class ItemSlotUI : MonoBehaviour, IItemSlotUI
 	}
 
 	/// <summary>
-	/// Updates the UI elements based on the current item in the slot.
+	/// Updates the slot's icon, name, and stack count to match its current item and drag state.
 	/// </summary>
 	public void RefreshSlotUI()
 	{
-		var item = itemInstance;
-		bool hasItem = item != null && item.DataSo != null;
-
-		// Hides elements while being dragged
+		ItemInstance item = itemInstance;
+		bool hasItem = item?.DataSo != null;
 		bool shouldShow = hasItem && !_isBeingDragged;
 
-		// Set the text
 		if (_itemName != null)
-			_itemName.text = hasItem ? item.DataSo.ItemName : null;
-		_itemStack.text = hasItem ? item.stackSize.ToString() : null;
+			_itemName.text = shouldShow ? item.DataSo.ItemName : string.Empty;
 
-		// Set the sprite
-		_itemIcon.sprite = hasItem ? itemInstance.DataSo.ItemIcon[0] : null;
-		_itemIcon.enabled = shouldShow;
+		if (_itemStack != null)
+			_itemStack.text = shouldShow ? item.stackSize.ToString() : string.Empty;
+
+		if (_itemIcon != null)
+		{
+			_itemIcon.sprite = shouldShow ? item.DataSo.PrimaryIcon : null;
+			_itemIcon.enabled = shouldShow && _itemIcon.sprite != null;
+		}
 	}
 
+	/// <summary>
+	/// Toggles drag-state hiding for this slot and refreshes its visuals.
+	/// </summary>
 	public void SetDraggingState(bool isDragging)
 	{
 		_isBeingDragged = isDragging;
 		RefreshSlotUI();
 	}
+
+	public bool HasTooltipData => itemInstance?.DataSo != null;
+	public string TooltipTitle => itemInstance?.DataSo != null ? itemInstance.DataSo.ItemName : string.Empty;
+	public string TooltipDescription => itemInstance?.DataSo != null ? itemInstance.DataSo.ItemDescription : string.Empty;
 }

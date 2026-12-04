@@ -1,6 +1,6 @@
 using System;
 /// <summary>
-/// Base class for all Item Properties
+/// Abstract base class for modular properties attached to an ItemDataSo asset.
 /// </summary>
 [Serializable]
 public abstract class ItemPropertyBase

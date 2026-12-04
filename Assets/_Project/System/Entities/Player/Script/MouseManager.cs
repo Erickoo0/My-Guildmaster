@@ -6,8 +6,8 @@ using UnityEngine.InputSystem;
 using Image = UnityEngine.UI.Image;
 
 /// <summary>
-/// Centralized manager that handles UI drag-and-drop and unified hover tooltips
-/// for inventory slots, crafting resources, and skill tree nodes.
+/// Centralized manager that handles UI drag-and-drop and unified resolution-independent hover tooltips
+/// for any UI element implementing <see cref="ITooltipTarget"/>.
 /// </summary>
 public class MouseManager : MonoBehaviour
 {
@@ -20,7 +20,12 @@ public class MouseManager : MonoBehaviour
 	[SerializeField] private GameObject tooltipPanel;
 	[SerializeField] private TMP_Text tooltipName;
 	[SerializeField] private TMP_Text tooltipDescription;
-	[SerializeField] private Vector2 tooltipOffset = new Vector2(100f, 50f);
+
+	[Tooltip("Resolution-independent gap (in Canvas reference units) between the cursor and the nearest tooltip edge.")]
+	[SerializeField] private Vector2 _tooltipCursorGap = new Vector2(24f, 16f);
+
+	[Tooltip("Minimum margin (in Canvas reference units) kept between the tooltip and the screen edges.")]
+	[SerializeField] private float _tooltipScreenPadding = 12f;
 
 	private readonly List<RaycastResult> _raycastResults = new List<RaycastResult>();
 	private Vector2 _currentMousePosition;
@@ -28,30 +33,36 @@ public class MouseManager : MonoBehaviour
 	// Raycast & cached UI references
 	private PointerEventData _eventData;
 	private Image _ghostImage;
-	private CraftingResourceSlotUI _hoveredCraftingResourceSlot;
-	private SkillNodeUI _hoveredSkillNode;
 	private IItemSlotUI _hoveredSlotUI;
+	private ITooltipTarget _hoveredTooltipTarget;
 	private IItemSlotUI _sourceSlotUI;
+	private Canvas _tooltipCanvas;
+	private RectTransform _tooltipParentRect;
+	private RectTransform _tooltipRect;
 
 	public static MouseManager Instance { get; private set; }
+
+	#region LIFECYCLE
 
 	private void Awake()
 	{
 		// 1. Enforce singleton instance
 		if (Instance != null && Instance != this)
 		{
-			Debug.LogWarning("Multiple MouseManagers detected. Destroying duplicate.");
+			Debug.LogWarning("[MouseManager] Multiple MouseManagers detected. Destroying duplicate.");
 			Destroy(gameObject);
 			return;
 		}
 		Instance = this;
 
-		// 2. Cache raycast event data and ghost icon Image component
+		// 2. Cache raycast event data, ghost icon, and tooltip Canvas/RectTransform references
 		if (EventSystem.current != null)
 			_eventData = new PointerEventData(EventSystem.current);
 
 		if (ghostPanel != null)
 			_ghostImage = ghostPanel.GetComponent<Image>();
+
+		CacheTooltipTransforms();
 
 		// 3. Start with both ghost icon and tooltip hidden
 		ToggleGhost(false);
@@ -60,7 +71,9 @@ public class MouseManager : MonoBehaviour
 
 	private void Update()
 	{
-		if (Pointer.current == null) return;
+		if (Pointer.current == null)
+			return;
+
 		_currentMousePosition = Pointer.current.position.ReadValue();
 
 		// 1. Perform a UI raycast to find hovered targets
@@ -75,87 +88,157 @@ public class MouseManager : MonoBehaviour
 		if (Pointer.current.press.wasReleasedThisFrame) EndDrag();
 	}
 
+	private void OnDestroy()
+	{
+		if (Instance == this)
+			Instance = null;
+	}
+
+	private void CacheTooltipTransforms()
+	{
+		if (tooltipPanel == null)
+			return;
+
+		_tooltipRect = tooltipPanel.GetComponent<RectTransform>();
+		if (_tooltipRect != null)
+			_tooltipParentRect = _tooltipRect.parent as RectTransform;
+
+		Canvas parentCanvas = tooltipPanel.GetComponentInParent<Canvas>();
+		_tooltipCanvas = parentCanvas != null ? parentCanvas.rootCanvas : null;
+	}
+
+	#endregion
+
 	#region HOVER_AND_TOOLTIPS
 
 	/// <summary>
-	/// Raycasts the UI canvas at the current cursor position to detect hovered slots, skill nodes, or resources.
+	/// Raycasts the UI canvas at the current cursor position to detect hovered slots and tooltip targets.
 	/// </summary>
 	private void ScanForMouseTargets()
 	{
 		// 1. Clear previous frame's hover targets
 		_hoveredSlotUI = null;
-		_hoveredSkillNode = null;
-		_hoveredCraftingResourceSlot = null;
+		_hoveredTooltipTarget = null;
 
-		if (EventSystem.current == null) return;
-		if (_eventData == null) _eventData = new PointerEventData(EventSystem.current);
+		if (EventSystem.current == null)
+			return;
+
+		_eventData ??= new PointerEventData(EventSystem.current);
 
 		// 2. Perform UI raycast at the current pointer screen position
 		_eventData.position = _currentMousePosition;
 		_raycastResults.Clear();
 		EventSystem.current.RaycastAll(_eventData, _raycastResults);
 
-		// 3. Resolve the first matching UI target in raycast order
+		// 3. Resolve the topmost matching item slot and/or tooltip target in raycast order
 		foreach (RaycastResult result in _raycastResults)
 		{
+			if (result.gameObject == null)
+				continue;
+
 			if (_hoveredSlotUI == null)
 				_hoveredSlotUI = result.gameObject.GetComponentInParent<IItemSlotUI>();
 
-			if (_hoveredSkillNode == null)
-				_hoveredSkillNode = result.gameObject.GetComponentInParent<SkillNodeUI>();
+			if (_hoveredTooltipTarget == null)
+				_hoveredTooltipTarget = result.gameObject.GetComponentInParent<ITooltipTarget>();
 
-			if (_hoveredCraftingResourceSlot == null)
-				_hoveredCraftingResourceSlot = result.gameObject.GetComponentInParent<CraftingResourceSlotUI>();
-
-			if (_hoveredSlotUI != null || _hoveredSkillNode != null || _hoveredCraftingResourceSlot != null)
+			if (_hoveredSlotUI != null || _hoveredTooltipTarget != null)
 				break;
 		}
 	}
 
 	private void HandleTooltip()
 	{
-		// Hide the tooltip while dragging an item
-		if (_sourceSlotUI != null)
+		// Hide the tooltip while dragging an item or when nothing valid is hovered
+		if (_sourceSlotUI != null || _hoveredTooltipTarget == null || !_hoveredTooltipTarget.HasTooltipData)
 		{
 			ToggleTooltip(false);
 			return;
 		}
 
-		// 1. Display tooltip for a hovered inventory slot
-		if (_hoveredSlotUI?.itemInstance?.DataSo != null)
-		{
-			DisplayTooltip(_hoveredSlotUI.itemInstance.DataSo.ItemName, _hoveredSlotUI.itemInstance.DataSo.ItemDescription);
-			return;
-		}
-
-		// 2. Display tooltip for a hovered skill tree node
-		if (_hoveredSkillNode != null)
-		{
-			DisplayTooltip(_hoveredSkillNode.TooltipTitle, _hoveredSkillNode.TooltipDescription);
-			return;
-		}
-
-		// 3. Display tooltip for a hovered crafting resource slot
-		if (_hoveredCraftingResourceSlot?.ResourceData != null)
-		{
-			DisplayTooltip(_hoveredCraftingResourceSlot.ResourceData.ItemName, _hoveredCraftingResourceSlot.ResourceData.ItemDescription);
-			return;
-		}
-
-		ToggleTooltip(false);
+		DisplayTooltip(_hoveredTooltipTarget.TooltipTitle, _hoveredTooltipTarget.TooltipDescription);
 	}
 
 	/// <summary>
 	/// Formats and positions the tooltip panel above all sibling UI elements.
 	/// </summary>
-	private void DisplayTooltip(string title, string description, Vector2? overridePosition = null)
+	private void DisplayTooltip(string title, string description, Vector2? overrideScreenPosition = null)
 	{
-		tooltipName.text = title;
-		tooltipDescription.text = description;
+		if (tooltipPanel == null)
+			return;
 
-		tooltipPanel.transform.position = overridePosition ?? (_currentMousePosition + tooltipOffset);
-		tooltipPanel.transform.SetAsLastSibling();
+		if (tooltipName != null)
+			tooltipName.text = title;
+
+		if (tooltipDescription != null)
+			tooltipDescription.text = description;
+
 		ToggleTooltip(true);
+		PositionTooltip(overrideScreenPosition);
+		tooltipPanel.transform.SetAsLastSibling();
+	}
+
+	private void PositionTooltip(Vector2? overrideScreenPosition = null)
+	{
+		if (_tooltipRect == null || _tooltipParentRect == null)
+			CacheTooltipTransforms();
+
+		if (_tooltipRect == null || _tooltipParentRect == null)
+			return;
+
+		Vector2 targetScreenPosition = overrideScreenPosition ?? _currentMousePosition;
+		Camera uiCamera = _tooltipCanvas != null && _tooltipCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+			? _tooltipCanvas.worldCamera
+			: null;
+
+		// 1. Convert raw screen pixels into the parent RectTransform's resolution-independent Canvas space
+		if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+			_tooltipParentRect,
+			targetScreenPosition,
+			uiCamera,
+			out Vector2 localCursorPos))
+		{
+			return;
+		}
+
+		if (overrideScreenPosition.HasValue)
+		{
+			_tooltipRect.localPosition = new Vector3(localCursorPos.x, localCursorPos.y, _tooltipRect.localPosition.z);
+			return;
+		}
+
+		// 2. Compute the tooltip's visual extents from its pivot in Canvas reference units
+		Vector3 localScale = _tooltipRect.localScale;
+		float width = _tooltipRect.rect.width*Mathf.Abs(localScale.x);
+		float height = _tooltipRect.rect.height*Mathf.Abs(localScale.y);
+
+		float leftExtent = width*_tooltipRect.pivot.x;
+		float rightExtent = width*(1f - _tooltipRect.pivot.x);
+		float bottomExtent = height*_tooltipRect.pivot.y;
+		float topExtent = height*(1f - _tooltipRect.pivot.y);
+
+		// 3. Position the tooltip's nearest corner at a consistent Canvas-space gap from the cursor
+		float targetX = localCursorPos.x + _tooltipCursorGap.x + leftExtent;
+		float targetY = localCursorPos.y - _tooltipCursorGap.y - topExtent;
+
+		// 4. Flip across the cursor when near screen edges so the tooltip stays fully visible
+		Rect parentBounds = _tooltipParentRect.rect;
+		if (targetX + rightExtent > parentBounds.xMax - _tooltipScreenPadding)
+			targetX = localCursorPos.x - _tooltipCursorGap.x - rightExtent;
+
+		if (targetY - bottomExtent < parentBounds.yMin + _tooltipScreenPadding)
+			targetY = localCursorPos.y + _tooltipCursorGap.y + bottomExtent;
+
+		// 5. Clamp strictly inside the Canvas bounds as a final safety net
+		float minX = parentBounds.xMin + leftExtent + _tooltipScreenPadding;
+		float maxX = parentBounds.xMax - rightExtent - _tooltipScreenPadding;
+		float minY = parentBounds.yMin + bottomExtent + _tooltipScreenPadding;
+		float maxY = parentBounds.yMax - topExtent - _tooltipScreenPadding;
+
+		targetX = minX <= maxX ? Mathf.Clamp(targetX, minX, maxX) : parentBounds.center.x;
+		targetY = minY <= maxY ? Mathf.Clamp(targetY, minY, maxY) : parentBounds.center.y;
+
+		_tooltipRect.localPosition = new Vector3(targetX, targetY, _tooltipRect.localPosition.z);
 	}
 
 	private void ToggleTooltip(bool toggle)
@@ -180,32 +263,46 @@ public class MouseManager : MonoBehaviour
 
 		// 1. Capture the source slot and populate the floating ghost preview
 		_sourceSlotUI = _hoveredSlotUI;
-		ghostName.text = _sourceSlotUI.itemInstance.DataSo.ItemName;
-		ghostStack.text = _sourceSlotUI.itemInstance.stackSize.ToString();
-		ghostPanel.transform.position = _currentMousePosition;
+
+		if (ghostName != null)
+			ghostName.text = _sourceSlotUI.itemInstance.DataSo.ItemName;
+
+		if (ghostStack != null)
+			ghostStack.text = _sourceSlotUI.itemInstance.stackSize.ToString();
+
+		if (ghostPanel != null)
+		{
+			ghostPanel.transform.position = _currentMousePosition;
+			ghostPanel.transform.SetAsLastSibling();
+		}
 
 		// 2. Show the ghost preview on top and hide the source slot visuals
 		ToggleGhost(true);
-		ghostPanel.transform.SetAsLastSibling();
 	}
 
 	private void WhileDragging()
 	{
-		if (_sourceSlotUI == null) return;
+		if (_sourceSlotUI == null)
+			return;
 
 		// 1. Follow the pointer position
-		ghostPanel.transform.position = _currentMousePosition;
+		if (ghostPanel != null)
+			ghostPanel.transform.position = _currentMousePosition;
 
 		// 2. Update the ghost sprite (supports animated item icons)
 		ItemDataSo itemData = _sourceSlotUI.itemInstance?.DataSo;
-		if (_ghostImage == null || itemData?.ItemIcon == null) return;
+		if (_ghostImage == null || itemData == null)
+			return;
 
-		_ghostImage.sprite = GlobalHelper.GetAnimatedSprite(itemData);
+		_ghostImage.sprite = itemData.IsAnimated
+			? GlobalHelper.GetAnimatedSprite(itemData)
+			: itemData.PrimaryIcon;
 	}
 
 	private void EndDrag()
 	{
-		if (_sourceSlotUI == null) return;
+		if (_sourceSlotUI == null)
+			return;
 
 		IItemSlotUI targetSlotUI = _hoveredSlotUI;
 

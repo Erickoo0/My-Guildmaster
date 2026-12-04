@@ -6,7 +6,7 @@ using UnityEngine.UI;
 /// View and input controller for a single SkillNode button inside SkillTreeUI.
 /// Displays node rank/state visuals and routes allocation/refund actions to the SkillTree.
 /// </summary>
-public class SkillNodeUI : MonoBehaviour
+public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 {
 	public enum NodeState { Locked, Available, Allocated, Maxed }
 

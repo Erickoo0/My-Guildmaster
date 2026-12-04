@@ -1,24 +1,53 @@
 using UnityEngine;
 /// <summary>
-/// Manages the visual representation and mechanical execution of the player's active item.
-/// Spawns the physical item prefab in the game world and handle the use function.
+/// Manages the held visual representation and activation of the player's currently selected hotbar item.
+/// Attached directly to the player GameObject.
 /// </summary>
 public class PlayerEquipmentManager : MonoBehaviour
 {
-
 	[Header("Equipment Settings")]
 	[SerializeField] private Transform parentTransform;
 
 	private GameObject _currentActiveItem;
-	private int _currentActiveSlotIndex = 0;
+	private int _currentActiveSlotIndex;
+
 	public static PlayerEquipmentManager Instance { get; private set; }
 
-	public void Awake()
+	#region ITEM_USAGE
+
+	/// <summary>
+	/// Attempts to use the item in the player's currently selected hotbar slot, consuming it only if <see cref="ItemDataSo.IsConsumable"/> is true.
+	/// </summary>
+	public void TryUseActiveItem()
+	{
+		if (_currentActiveSlotIndex < 0 || ItemStoragePlayer.Instance == null)
+			return;
+
+		// 1. Retrieve the currently selected item
+		ItemInstance activeItem = ItemStoragePlayer.Instance.GetItem(_currentActiveSlotIndex);
+		if (activeItem?.DataSo == null)
+			return;
+
+		// 2. Ensure the item supports direct usage
+		if (!activeItem.DataSo.IsUsable)
+			return;
+
+		// 3. Execute the item's effects on the player and consume it if flagged as consumable
+		bool wasUsed = activeItem.DataSo.Use(activeItem, gameObject);
+		if (wasUsed && activeItem.DataSo.IsConsumable)
+			ItemStoragePlayer.Instance.RemoveItems(_currentActiveSlotIndex);
+	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
 	{
 		if (Instance != null && Instance != this)
 		{
+			Debug.LogWarning("[PlayerEquipmentManager] Multiple PlayerEquipmentManager instances detected. Destroying duplicate.");
 			Destroy(gameObject);
-			Debug.unityLogger.Log("Multiple PlayerEquipmentManager detected. Disabling script.");
 			return;
 		}
 
@@ -27,87 +56,78 @@ public class PlayerEquipmentManager : MonoBehaviour
 
 	private void Start()
 	{
+		if (ItemStoragePlayer.Instance == null)
+			return;
+
+		// 1. Subscribe to player hotbar selection and slot mutation events
 		ItemStoragePlayer.Instance.OnActiveSlotIndexChanged += SetActiveSlotIndex;
 		ItemStoragePlayer.Instance.OnSlotUpdated += SetSlotData;
+
+		// 2. Sync the initial held visual for the starting slot
+		SetActiveSlotIndex(_currentActiveSlotIndex);
 	}
 
 	private void OnDestroy()
 	{
+		if (Instance == this)
+			Instance = null;
+
 		if (ItemStoragePlayer.Instance != null)
 		{
 			ItemStoragePlayer.Instance.OnActiveSlotIndexChanged -= SetActiveSlotIndex;
 			ItemStoragePlayer.Instance.OnSlotUpdated -= SetSlotData;
 		}
-
 	}
+
+	#endregion
+
+	#region EQUIPMENT_DISPLAY
 
 	private void SetActiveSlotIndex(int index)
 	{
-		parentTransform.gameObject.SetActive(true);
+		if (index < 0 || ItemStoragePlayer.Instance == null)
+			return;
+
+		if (parentTransform != null)
+			parentTransform.gameObject.SetActive(true);
+
 		_currentActiveSlotIndex = index;
-		// Find the Item Data from slot index
 		ItemInstance item = ItemStoragePlayer.Instance.GetItem(_currentActiveSlotIndex);
-		// Set the active item to the one from slot index
 		SetActiveItem(item);
 	}
 
 	private void SetSlotData(int index)
 	{
-		// Only update if the slot modified matches active slot
-		if (index == _currentActiveSlotIndex)
-		{
-			ItemInstance item = ItemStoragePlayer.Instance.GetItem(_currentActiveSlotIndex);
-			SetActiveItem(item);
-		}
+		if (index != _currentActiveSlotIndex || ItemStoragePlayer.Instance == null)
+			return;
+
+		ItemInstance item = ItemStoragePlayer.Instance.GetItem(_currentActiveSlotIndex);
+		SetActiveItem(item);
 	}
 
 	private void SetActiveItem(ItemInstance itemInSlot)
 	{
-		// Destroy the old active item if it exists
-		if (_currentActiveItem != null) Destroy(_currentActiveItem);
+		// 1. Destroy any previously held item visual
+		if (_currentActiveItem != null)
+		{
+			Destroy(_currentActiveItem);
+			_currentActiveItem = null;
+		}
 
-		// Safety Check: If slot is empty or null
-		if (itemInSlot == null || itemInSlot.DataSo == null || itemInSlot.DataSo.ItemObject == null) return;
+		if (itemInSlot?.DataSo == null || itemInSlot.DataSo.ItemObject == null || parentTransform == null)
+			return;
 
-		// Spawn the Item Object
+		// 2. Spawn and align the new held item under the equipment parent
 		_currentActiveItem = Instantiate(itemInSlot.DataSo.ItemObject, parentTransform);
-
-		// Reset position
 		_currentActiveItem.transform.localPosition = Vector3.zero;
 		_currentActiveItem.transform.localRotation = Quaternion.identity;
 
-		// Setup the active items sprite and data
+		// 3. Configure the held visual without enabling world pickup triggers
 		if (_currentActiveItem.TryGetComponent(out ItemObject itemObjectScript))
 		{
 			itemObjectScript.SetItemObject(itemInSlot, null, false);
 		}
 	}
 
-	public void TryUseActiveItem()
-	{
-		if (_currentActiveSlotIndex < 0)
-			return;
-
-		// 1. Set the active item to the one from slot index
-		ItemInstance activeItem = ItemStoragePlayer.Instance.GetItem(_currentActiveSlotIndex);
-
-		if (activeItem == null || activeItem.DataSo == null)
-		{
-			Debug.LogWarning($"TryUseActiveItem: Slot {_currentActiveSlotIndex} is empty or missing DataSo.");
-			return;
-		}
-
-		// 2. Check if the item is usable
-		if (activeItem.DataSo.IsUsable)
-		{
-			// 3. Execute the use function of the item and remove it from inventory
-			bool wasUsed = activeItem.DataSo.Use(activeItem, gameObject);
-			Debug.Log($"Item used: {wasUsed}");
-			if (wasUsed)
-				ItemStoragePlayer.Instance.RemoveItems(_currentActiveSlotIndex);
-		} else
-		{
-			Debug.LogWarning($"TryUseActiveItem: item {activeItem.DataSo.ItemName} is not usable");
-		}
-	}
+	#endregion
 }

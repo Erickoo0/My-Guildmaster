@@ -5,9 +5,8 @@ using UnityEngine;
 using Random = UnityEngine.Random;
 
 /// <summary>
-/// Represents an object that holds items.
-/// Handles item storage, addition, and swapping, while notifying listeners of slot changes via events.
-/// Can be opened or destroyed to drop items.
+/// Represents an interactable and optionally destructible world storage container.
+/// Holds slot-based items, broadcasts slot updates, and persists opened state via <see cref="ISaveable"/>.
 /// </summary>
 [RequireComponent(typeof(UniqueIdentifier))]
 public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IItemStorage
@@ -25,15 +24,18 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 	[Header("Drop Settings")]
 	[SerializeField] private float _spreadRadius = 1.5f;
 
-
-	// Cached components and data
 	private Health _health;
 	private SpriteRenderer _spriteRenderer;
 	private ItemInstance[] _storedItemsList;
 	private UniqueIdentifier _uniqueID;
 
-	[Header("Save Data")]
 	public bool IsOpened { get; private set; }
+	public int StorageCapacity => _storedItemsList != null ? _storedItemsList.Length : Mathf.Max(0, _storageSize);
+	public bool CanDropToWorld => false;
+
+	public event Action<int> OnSlotUpdated;
+
+	#region LIFECYCLE
 
 	private void Awake()
 	{
@@ -56,131 +58,16 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 			_health.OnDeath -= BreakContainer;
 	}
 
-	//---- IInteractable Logic ----
-
-	public bool CanInteract() => _interactable;
-
-	/// <summary>
-	/// Opens the container when the player interacts with it.
-	/// </summary>
-	public void Interact(ControllerPlayer controllerPlayer = null)
-	{
-		if (!CanInteract()) return;
-
-		if (!IsOpened)
-			UpdateVisuals();
-
-		EventBus.RequestOpenStorage(this);
-	}
-	public int StorageCapacity => _storageSize;
-
-	public event Action<int> OnSlotUpdated;
-	public bool CanDropToWorld => false; // Prevent dropping items to the ground directly from chest UI
-
-	//---- IItemStorage Logic ----
-
-	/// <summary>
-	/// Retrieves the ItemInstance at the specified storage slot index.
-	/// </summary>
-	public ItemInstance GetItem(int index)
-	{
-		if (_storedItemsList == null || index < 0 || index >= _storedItemsList.Length) return null;
-		return _storedItemsList[index];
-	}
-
-	/// <summary>
-	/// Sets an ItemInstance in the specified storage slot.
-	/// </summary>
-	public void SetItem(int index, ItemInstance item)
-	{
-		if (_storedItemsList == null || index < 0 || index >= _storedItemsList.Length) return;
-		_storedItemsList[index] = item;
-		RefreshSlot(index);
-	}
-
-	/// <summary>
-	/// Swap items from specified indices 
-	/// </summary>
-	public void SwapItems(int indexA, int indexB)
-	{
-		if (_storedItemsList == null) return;
-		if (indexA < 0 || indexA >= _storedItemsList.Length || indexB < 0 || indexB >= _storedItemsList.Length) return;
-
-		(_storedItemsList[indexA], _storedItemsList[indexB]) = (_storedItemsList[indexB], _storedItemsList[indexA]);
-		RefreshSlot(indexA);
-		RefreshSlot(indexB);
-	}
-
-	/// <summary>
-	/// Drops an item from the specified inventory slot into the game world at the given position.
-	/// </summary>
-	public void DropItems(int index, Vector3 spawnPosition)
-	{
-		if (_storedItemsList == null || index < 0 || index >= _storedItemsList.Length) return;
-		if (_storedItemsList[index] == null || _storedItemsList[index].DataSo == null) return;
-
-		GameObject prefabToSpawn = _storedItemsList[index].DataSo.ItemObject != null
-			? _storedItemsList[index].DataSo.ItemObject
-			: ItemStoragePlayer.Instance.DefaultItemObjectPrefab;
-
-		GameObject droppedItem = Instantiate(prefabToSpawn, spawnPosition, Quaternion.identity);
-
-		if (droppedItem.TryGetComponent(out ItemObject itemObject))
-			itemObject.SetItemObject(_storedItemsList[index]);
-
-		_storedItemsList[index] = null;
-		RefreshSlot(index);
-	}
-
-	/// <summary>
-	/// Refreshes the item at the specified inventory slot.
-	/// </summary>
-	public void RefreshSlot(int index)
-	{
-		OnSlotUpdated?.Invoke(index);
-	}
-
-	//---- Load & Save Data Logic ----
-
-	/// <summary>
-	/// Stores the containers opened state in the save data.
-	/// </summary>
-	public void PopulateSaveData(SaveData saveData)
-	{
-		if (IsOpened)
-		{
-			// Check if the ChestsOpenedList save data already contains this chest id
-			if (!saveData.ChestsOpenedList.Contains(GetID()))
-			{
-				saveData.ChestsOpenedList.Add(GetID());
-			}
-		}
-	}
-
-	/// <summary>
-	/// Restores the containers opened state from the saved data.
-	/// </summary>
-	public void LoadFromSaveData(SaveData saveData)
-	{
-		if (saveData.ChestsOpenedList.Contains(GetID()))
-		{
-			IsOpened = true;
-			UpdateVisuals();
-		} else
-		{
-			IsOpened = false;
-		}
-	}
-
 	private void Setup()
 	{
-		// Get the storage capacity
-		int slotCount = Mathf.Max(_defaultItemsList.Count, _storageSize);
+		int defaultCount = _defaultItemsList != null ? _defaultItemsList.Count : 0;
+		int slotCount = Mathf.Max(defaultCount, Mathf.Max(0, _storageSize));
 
-		// Create the Item Storage list
 		_storedItemsList = new ItemInstance[slotCount];
 
-		// Add the default items to the Item Storage list
+		if (_defaultItemsList == null)
+			return;
+
 		for (int i = 0; i < _defaultItemsList.Count; i++)
 		{
 			if (_defaultItemsList[i].itemDataSo == null || _defaultItemsList[i].dropAmount <= 0)
@@ -193,14 +80,161 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 	private void UpdateVisuals()
 	{
 		IsOpened = true;
+
+		if (_spriteRenderer == null)
+			_spriteRenderer = GetComponent<SpriteRenderer>();
+
 		if (_spriteRenderer != null && _containerOpenedSprite != null)
 			_spriteRenderer.sprite = _containerOpenedSprite;
 	}
 
-	//---- Destruction & Loot Logic ----
+	#endregion
+
+	#region INTERACTION
+
+	public bool CanInteract() => _interactable;
 
 	/// <summary>
-	/// Called when the container is destroyed by health reaching 0.
+	/// Opens the container UI when the player interacts with it.
+	/// </summary>
+	public void Interact(ControllerPlayer controllerPlayer = null)
+	{
+		if (!CanInteract())
+			return;
+
+		if (!IsOpened)
+			UpdateVisuals();
+
+		EventBus.RequestOpenStorage(this);
+	}
+
+	#endregion
+
+	#region IITEM_STORAGE
+
+	/// <summary>
+	/// Retrieves the <see cref="ItemInstance"/> at the specified storage slot index.
+	/// </summary>
+	public ItemInstance GetItem(int index)
+	{
+		if (_storedItemsList == null || index < 0 || index >= _storedItemsList.Length)
+			return null;
+
+		return _storedItemsList[index];
+	}
+
+	/// <summary>
+	/// Sets an <see cref="ItemInstance"/> in the specified storage slot.
+	/// </summary>
+	public void SetItem(int index, ItemInstance item)
+	{
+		if (_storedItemsList == null || index < 0 || index >= _storedItemsList.Length)
+			return;
+
+		_storedItemsList[index] = item;
+		RefreshSlot(index);
+	}
+
+	/// <summary>
+	/// Swaps the items stored at <paramref name="indexA"/> and <paramref name="indexB"/>.
+	/// </summary>
+	public void SwapItems(int indexA, int indexB)
+	{
+		if (_storedItemsList == null)
+			return;
+
+		if (indexA < 0 || indexA >= _storedItemsList.Length || indexB < 0 || indexB >= _storedItemsList.Length)
+			return;
+
+		(_storedItemsList[indexA], _storedItemsList[indexB]) = (_storedItemsList[indexB], _storedItemsList[indexA]);
+		RefreshSlot(indexA);
+		RefreshSlot(indexB);
+	}
+
+	/// <summary>
+	/// Drops an item from the specified slot into the world when <see cref="CanDropToWorld"/> permits it.
+	/// </summary>
+	public void DropItems(int index, Vector3 spawnPosition)
+	{
+		if (!CanDropToWorld || _storedItemsList == null || index < 0 || index >= _storedItemsList.Length)
+			return;
+
+		ItemInstance itemToDrop = _storedItemsList[index];
+		if (itemToDrop?.DataSo == null)
+			return;
+
+		GameObject defaultPrefab = ItemStoragePlayer.Instance != null ? ItemStoragePlayer.Instance.DefaultItemObjectPrefab : null;
+		GameObject prefabToSpawn = itemToDrop.DataSo.ItemObject != null ? itemToDrop.DataSo.ItemObject : defaultPrefab;
+		if (prefabToSpawn == null)
+			return;
+
+		GameObject droppedItem = Instantiate(prefabToSpawn, spawnPosition, Quaternion.identity);
+		if (droppedItem.TryGetComponent(out ItemObject itemObject))
+			itemObject.SetItemObject(itemToDrop);
+
+		_storedItemsList[index] = null;
+		RefreshSlot(index);
+	}
+
+	/// <summary>
+	/// Notifies listeners to refresh the slot at <paramref name="index"/>.
+	/// </summary>
+	public void RefreshSlot(int index) => OnSlotUpdated?.Invoke(index);
+
+	#endregion
+
+	#region SAVE_AND_LOAD
+
+	/// <summary>
+	/// Stores the container's opened state in <paramref name="saveData"/>.
+	/// </summary>
+	public void PopulateSaveData(SaveData saveData)
+	{
+		if (saveData?.ChestsOpenedList == null || !IsOpened)
+			return;
+
+		string id = GetID();
+		if (!string.IsNullOrEmpty(id) && !saveData.ChestsOpenedList.Contains(id))
+			saveData.ChestsOpenedList.Add(id);
+	}
+
+	/// <summary>
+	/// Restores the container's opened state from <paramref name="saveData"/> and clears default loot if already opened.
+	/// </summary>
+	public void LoadFromSaveData(SaveData saveData)
+	{
+		if (saveData?.ChestsOpenedList == null)
+			return;
+
+		string id = GetID();
+		if (!string.IsNullOrEmpty(id) && saveData.ChestsOpenedList.Contains(id))
+		{
+			UpdateVisuals();
+			ClearStoredItems();
+		} else
+		{
+			IsOpened = false;
+		}
+	}
+
+	private void ClearStoredItems()
+	{
+		if (_storedItemsList == null)
+			return;
+
+		for (int i = 0; i < _storedItemsList.Length; i++)
+		{
+			_storedItemsList[i] = null;
+			RefreshSlot(i);
+		}
+	}
+
+	#endregion
+
+	#region DESTRUCTION_AND_LOOT
+
+	/// <summary>
+	/// Called when the container's health reaches zero, spilling all contained items into the world.
 	/// </summary>
 	public void BreakContainer()
 	{
@@ -210,81 +244,84 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 		DropAllItems();
 	}
 
-	/// <summary>
-	/// Spills all contained items into the game world.
-	/// </summary>
 	private void DropAllItems()
 	{
-		// Filter out null data and add valid data to list
-		var validDrops = _storedItemsList.Where(d => d != null && d.DataSo != null && d.stackSize > 0).ToList();
-		if (validDrops.Count <= 0) return;
+		if (_storedItemsList == null)
+			return;
 
-		// 1. Calculate the angle step for even distribution
+		// 1. Collect all valid item stacks currently in the container
+		List<ItemInstance> validDrops = _storedItemsList.Where(d => d?.DataSo != null && d.stackSize > 0).ToList();
+		if (validDrops.Count == 0)
+			return;
+
+		// 2. Distribute drops evenly around a circle with small randomized jitter
 		float angleStep = 360f/validDrops.Count;
 		float currentAngle = Random.Range(0f, 360f);
 
 		foreach (ItemInstance drop in validDrops)
 		{
-			// 2. Add random offset of up to 40%
 			float angleOffset = Random.Range(-angleStep*0.4f, angleStep*0.4f);
-			float finalAngle = currentAngle + angleOffset;
-
-			SpawnItem(drop, finalAngle);
+			SpawnItem(drop, currentAngle + angleOffset);
 			currentAngle += angleStep;
 		}
 
-		// 3. Clear out the array entirely
-		for (int i = 0; i < _storedItemsList.Length; i++)
-		{
-			_storedItemsList[i] = null;
-			RefreshSlot(i);
-		}
+		// 3. Clear all container slots and notify listeners
+		ClearStoredItems();
 	}
 
 	private void SpawnItem(ItemInstance drop, float angle)
 	{
-		// 1. Get the Default ItemObject prefab from ItemStoragePlayer
-		GameObject prefabToSpawn = drop.DataSo.ItemObject != null
-			? drop.DataSo.ItemObject
-			: ItemStoragePlayer.Instance.DefaultItemObjectPrefab;
+		if (drop?.DataSo == null)
+			return;
 
+		// 1. Resolve the item prefab or fallback to the player storage default pickup prefab
+		GameObject defaultPrefab = ItemStoragePlayer.Instance != null ? ItemStoragePlayer.Instance.DefaultItemObjectPrefab : null;
+		GameObject prefabToSpawn = drop.DataSo.ItemObject != null ? drop.DataSo.ItemObject : defaultPrefab;
+		if (prefabToSpawn == null)
+			return;
+
+		// 2. Spawn the pickup and launch it toward the calculated landing position
 		Vector3 targetPosition = CalculateDropPosition(angle);
 		GameObject droppedItem = Instantiate(prefabToSpawn, transform.position, Quaternion.identity);
 
 		if (droppedItem.TryGetComponent(out ItemObject itemObject))
 		{
-			var instance = new ItemInstance(drop.DataSo, drop.stackSize);
+			ItemInstance instance = new ItemInstance(drop.DataSo, drop.stackSize);
 			itemObject.SetItemObject(instance, targetPosition);
 		}
 	}
 
 	/// <summary>
-	/// Calculates the position of the item drop based on the angle and spread radius.
+	/// Calculates a landing world position around the container for a dropped item at <paramref name="angleDegrees"/>.
 	/// </summary>
 	public Vector3 CalculateDropPosition(float angleDegrees)
 	{
-		// 1. Convert angle from degrees to radian
+		// 1. Convert angle to a 2D direction vector
 		float angleRad = angleDegrees*Mathf.Deg2Rad;
-
-		// 2. Get the normalized x and y direction
 		Vector2 direction = new Vector2(Mathf.Cos(angleRad), Mathf.Sin(angleRad));
 
-		// 3. Pick a distance using Square Root distribution. 
-		// This prevents items from artificially clumping in the center of the circle.
+		// 2. Use square-root distribution so drops spread uniformly across the circle area
 		float randomValue = Mathf.Sqrt(Random.value);
 		float distance = Mathf.Lerp(0.5f, _spreadRadius, randomValue);
 
-		// 4. Return the final position
-		// Offset Y slightly to look better in 2D top-down perspective
-		return transform.position + new Vector3(direction.x*distance, (direction.y*distance) - 0.5f, 0);
+		// 3. Offset Y slightly downward to align visually in 2D top-down perspective
+		return transform.position + new Vector3(direction.x*distance, (direction.y*distance) - 0.5f, 0f);
 	}
 
-	private string GetID() => _uniqueID.ID;
+	#endregion
 
-	//---- Helper Structures ----
+	#region HELPERS
+
+	private string GetID()
+	{
+		if (_uniqueID == null)
+			_uniqueID = GetComponent<UniqueIdentifier>();
+
+		return _uniqueID != null ? _uniqueID.ID : string.Empty;
+	}
 
 	/// <summary>
-	/// Struct to hold ItemDataSo and amount to drop.
+	/// Configurable default item entry for container loot setup in the Inspector.
 	/// </summary>
 	[Serializable]
 	public struct ItemDrop
@@ -292,4 +329,6 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 		public ItemDataSo itemDataSo;
 		public int dropAmount;
 	}
+
+	#endregion
 }

@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+/// <summary>
+/// Debug/development helper that spawns a random test item at the player's position and grants gold on input.
+/// </summary>
 public class InventoryTest : MonoBehaviour
 {
 	[Header("Test Items")]
@@ -10,30 +13,36 @@ public class InventoryTest : MonoBehaviour
 
 	private void Start() => _player = GameObject.FindGameObjectWithTag("Player");
 
-	public void SpawnTestItem(InputAction.CallbackContext ContextMenu)
+	/// <summary>
+	/// Spawns a random item from <see cref="_testItemsList"/> at the player and adds test gold.
+	/// </summary>
+	public void SpawnTestItem(InputAction.CallbackContext context)
 	{
-		// Safety Checks
-		if (!ContextMenu.performed)
+		if (!context.performed)
 			return;
 
 		if (_testItemsList == null || _testItemsList.Count == 0 || _player == null)
 			return;
 
-		// 1. Pick a random item from the list
+		// 1. Pick a random item from the test list
 		ItemDataSo selectedItem = _testItemsList[Random.Range(0, _testItemsList.Count)];
+		if (selectedItem == null)
+			return;
 
-		// 2. Create the data
+		// 2. Resolve the pickup prefab to spawn
+		GameObject defaultPrefab = ItemStoragePlayer.Instance != null ? ItemStoragePlayer.Instance.DefaultItemObjectPrefab : null;
+		GameObject newItemPrefab = selectedItem.ItemObject != null ? selectedItem.ItemObject : defaultPrefab;
+		if (newItemPrefab == null)
+			return;
+
+		// 3. Instantiate and initialize the dropped item at the player's position
 		ItemInstance newItemInstance = new ItemInstance(selectedItem, 1);
-
-		// 3. Get the prefab
-		GameObject newItemPrefab = selectedItem.ItemObject != null ? selectedItem.ItemObject : ItemStoragePlayer.Instance.DefaultItemObjectPrefab;
-
-		// 4. Spawn the item
 		GameObject newItemObject = Instantiate(newItemPrefab, _player.transform.position, Quaternion.identity);
 		if (newItemObject.TryGetComponent(out ItemObject itemObject))
 			itemObject.SetItemObject(newItemInstance);
 
-		// 5. Add Gold
-		GoldManager.Instance.AddGold(500);
+		// 4. Grant test gold
+		if (GoldManager.Instance != null)
+			GoldManager.Instance.AddGold(500);
 	}
 }
