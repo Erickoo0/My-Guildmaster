@@ -1,5 +1,8 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Combat requirement that checks whether the context mob's current target is within the configured distance range.
+/// </summary>
 [Serializable]
 public class RequirementTargetRange : Requirement
 {

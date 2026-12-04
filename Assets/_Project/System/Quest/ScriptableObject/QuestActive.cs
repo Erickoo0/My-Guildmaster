@@ -1,33 +1,41 @@
 using System;
 using UnityEngine;
 /// <summary>
-/// A runtime instance of a QuestSo
+/// Runtime instance tracking active objective progress and turn-in readiness for a <see cref="QuestSo"/>.
 /// </summary>
 [Serializable]
 public class QuestActive
 {
 
-	// Constructor that setups the quest
+	/// <summary>
+	/// Creates a new active quest instance with all objective counters initialized to zero.
+	/// </summary>
 	public QuestActive(QuestSo questData)
 	{
 		QuestData = questData;
-		// Setup the objective progress array with the required Amount for each objective
-		ObjectiveProgress = new int[QuestData.QuestObjectives.Count];
+		int objectiveCount = questData != null && questData.QuestObjectives != null
+			? questData.QuestObjectives.Count
+			: 0;
+
+		ObjectiveProgress = new int[objectiveCount];
 		IsCompleted = false;
 	}
 
-	// Constructor that loads a quest
-	public QuestActive(QuestSo questData, int[] objectiveProgress, bool isCompleted)
+	/// <summary>
+	/// Restores an active quest instance from saved objective progress and completion state.
+	/// </summary>
+	public QuestActive(QuestSo questData, int[] objectiveProgress, bool isCompleted) : this(questData)
 	{
-		QuestData = questData;
-		ObjectiveProgress = new int[QuestData.QuestObjectives.Count];
-
-		if (objectiveProgress != null)
+		if (objectiveProgress != null && ObjectiveProgress.Length > 0)
 		{
-			// Set the objective progress to the loaded progress, but not more than the required Amount
 			int count = Mathf.Min(objectiveProgress.Length, ObjectiveProgress.Length);
 			for (int i = 0; i < count; i++)
-				ObjectiveProgress[i] = objectiveProgress[i];
+			{
+				QuestObjectiveBase objective = QuestData.QuestObjectives[i];
+				ObjectiveProgress[i] = objective != null && objective.IsCountBased
+					? Mathf.Clamp(objectiveProgress[i], 0, objective.RequiredAmount)
+					: objectiveProgress[i];
+			}
 		}
 
 		IsCompleted = isCompleted;
@@ -36,43 +44,90 @@ public class QuestActive
 	public int[] ObjectiveProgress { get; private set; }
 	public bool IsCompleted { get; private set; }
 
-	public void CheckQuestCompletion()
+	/// <summary>
+	/// Returns a defensive copy of the objective progress array for save serialization.
+	/// </summary>
+	public int[] CloneObjectiveProgress() =>
+		ObjectiveProgress != null ? (int[])ObjectiveProgress.Clone() : Array.Empty<int>();
+
+	/// <summary>
+	/// Re-evaluates all objectives and updates <see cref="IsCompleted"/>.
+	/// Returns true if any objective status or quest completion state changed.
+	/// </summary>
+	public bool CheckQuestCompletion()
 	{
-		if (IsCompleted) return; // Skip if the quest is already completed
+		if (QuestData == null || QuestData.QuestObjectives == null)
+			return false;
 
-		int completedCount = 0; // Counts how many objectives are completed
+		int objectiveCount = QuestData.QuestObjectives.Count;
+		int validObjectiveCount = 0;
+		int completedCount = 0;
+		bool anyChanged = false;
 
-		// Loop through every quest objective
-		for (int i = 0; i < QuestData.QuestObjectives.Count; i++)
+		// 1. Evaluate every configured objective and sync state-based progress markers
+		for (int i = 0; i < objectiveCount; i++)
 		{
-			// Instance of quest objective
 			QuestObjectiveBase objective = QuestData.QuestObjectives[i];
+			if (objective == null)
+				continue;
 
-			// If the objective is State-Based, check if the condition is met
+			validObjectiveCount++;
+
 			if (!objective.IsCountBased)
 			{
-				ObjectiveProgress[i] = objective.IsConditionMet() ? 1 : 0;
-				if (ObjectiveProgress[i] == 1) completedCount++;
-			} else if (objective.IsCountBased)
-				if (ObjectiveProgress[i] >= objective.RequiredAmount)
-					completedCount++;
+				int newProgress = objective.IsConditionMet() ? 1 : 0;
+				if (ObjectiveProgress[i] != newProgress)
+				{
+					ObjectiveProgress[i] = newProgress;
+					anyChanged = true;
+				}
+			}
+
+			if (objective.IsComplete(ObjectiveProgress[i]))
+				completedCount++;
 		}
 
-		// If all objectives are completed, mark the quest as completed
-		if (completedCount >= QuestData.QuestObjectives.Count)
+		// 2. Require at least one valid objective to prevent empty quests from auto-completing
+		bool wasCompleted = IsCompleted;
+		bool nowCompleted = validObjectiveCount > 0 && completedCount >= validObjectiveCount;
+
+		if (nowCompleted != wasCompleted)
 		{
-			IsCompleted = true;
-			Debug.Log($"QuestUI {QuestData.QuestName}: Completed!");
+			IsCompleted = nowCompleted;
+			anyChanged = true;
+
+			if (IsCompleted)
+				EventBus.RequestQuestProgressCompleted(QuestData.QuestID);
 		}
+
+		return anyChanged;
 	}
 
-	// Method to add progress to an objective (called by Source -> EventBus -> QuestManager)
-	public void AddObjectiveProgress(int objectiveIndex, int progress)
+	/// <summary>
+	/// Adds progress to a count-based objective, clamping it to [0, RequiredAmount], and re-checks completion.
+	/// Returns true if progress or completion changed.
+	/// </summary>
+	public bool AddObjectiveProgress(int objectiveIndex, int progress)
 	{
-		// Only increment count-based objectives
-		if (QuestData.QuestObjectives[objectiveIndex].IsCountBased)
-			ObjectiveProgress[objectiveIndex] += progress;
+		if (QuestData == null || QuestData.QuestObjectives == null)
+			return false;
 
-		CheckQuestCompletion();
+		if (objectiveIndex < 0 || objectiveIndex >= QuestData.QuestObjectives.Count || objectiveIndex >= ObjectiveProgress.Length)
+			return false;
+
+		QuestObjectiveBase objective = QuestData.QuestObjectives[objectiveIndex];
+		if (objective == null || !objective.IsCountBased)
+			return false;
+
+		// 1. Apply and clamp count progress so displays never exceed RequiredAmount or go negative
+		int previousProgress = ObjectiveProgress[objectiveIndex];
+		int newProgress = Mathf.Clamp(previousProgress + progress, 0, objective.RequiredAmount);
+		bool progressChanged = newProgress != previousProgress;
+
+		ObjectiveProgress[objectiveIndex] = newProgress;
+
+		// 2. Re-evaluate overall quest completion
+		bool completionChanged = CheckQuestCompletion();
+		return progressChanged || completionChanged;
 	}
 }

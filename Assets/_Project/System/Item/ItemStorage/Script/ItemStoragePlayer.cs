@@ -277,6 +277,25 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 		OnActiveSlotIndexChanged?.Invoke(index);
 	}
 
+	/// <summary>
+	/// Returns the total stacked quantity of <paramref name="itemData"/> currently held across all inventory slots.
+	/// </summary>
+	public int GetItemCount(ItemDataSo itemData)
+	{
+		if (_inventoryItemsList == null || itemData == null)
+			return 0;
+
+		int totalCount = 0;
+		for (int i = 0; i < _inventoryItemsList.Length; i++)
+		{
+			ItemInstance slot = _inventoryItemsList[i];
+			if (slot != null && slot.DataSo == itemData && slot.stackSize > 0)
+				totalCount += slot.stackSize;
+		}
+
+		return totalCount;
+	}
+
 	#endregion
 
 	#region SAVE_AND_LOAD

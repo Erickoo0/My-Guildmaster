@@ -20,11 +20,11 @@ public static class EventBus
 	public static void NotifyDayChanged(object sender, TimeSpan time) => OnDayChanged?.Invoke(sender, time);
 
 	//-----------------------Stat/Flag Events--------------------------
-	public static event Action<FlagKeys.GameFlag, bool> OnGameFlagChanged;
-	public static void RequestGameFlagChanged(FlagKeys.GameFlag flag, bool state) => OnGameFlagChanged?.Invoke(flag, state);
+	public static event Action<GameFlagSo, bool> OnGameFlagChanged;
+	public static void NotifyGameFlagChanged(GameFlagSo flag, bool state) => OnGameFlagChanged?.Invoke(flag, state);
 
-	public static event Action<FlagKeys.GameStat, int> OnGameStatChanged;
-	public static void RequestGameStatChanged(FlagKeys.GameStat stat, int value) => OnGameStatChanged?.Invoke(stat, value);
+	public static event Action<GameStatSo, int> OnGameStatChanged;
+	public static void NotifyGameStatChanged(GameStatSo stat, int value) => OnGameStatChanged?.Invoke(stat, value);
 
 	//-----------------------UI Events--------------------------
 	public static event Action<GameObject> OnMenuOpenRequested;
@@ -52,7 +52,7 @@ public static class EventBus
 	public static event Action OnAnnouncementClearRequested;
 	public static void RequestClearAnnouncement() => OnAnnouncementClearRequested?.Invoke();
 
-	//--------------------------QuestUI Events-------------------------
+	//--------------------------Quest Events-------------------------
 	public static event Action<string, int> OnUpdateQuestObjectiveRequested;
 	public static void RequestUpdateQuestObjective(string targetID, int number) => OnUpdateQuestObjectiveRequested?.Invoke(targetID, number);
 

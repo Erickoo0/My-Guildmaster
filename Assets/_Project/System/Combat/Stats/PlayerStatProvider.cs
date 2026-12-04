@@ -46,6 +46,6 @@ public class PlayerStatProvider : MonoBehaviour, IStatProvider
 		Level level = EntityLevel;
 		if (level == null || GameFlagManager.Instance == null) return;
 
-		GameFlagManager.Instance.SetGameStat(FlagKeys.GameStat.Player_CurrentLevel, level.LvlCurrent);
+		GameFlagManager.Instance.SetGameStat(GameFlagManager.Instance.PlayerCurrentLevelStat, level.LvlCurrent);
 	}
 }

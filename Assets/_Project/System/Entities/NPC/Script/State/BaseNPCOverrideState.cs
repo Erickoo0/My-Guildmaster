@@ -23,7 +23,7 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 
 	[Header("Arrival Event Logic")]
 	[SerializeField] private bool setFlagOnArrival = false;
-	[SerializeField] private FlagKeys.GameFlag arrivalFlag;
+	[SerializeField] private GameFlagSo arrivalFlag;
 	private bool isStateFinished = false; // Optional flag to permanently disable this override after completion
 
 	public DialogueGroup GetDialogueGroup() => dialogueGroup;
@@ -111,7 +111,7 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 			controller.IsInteractable = true;
 
 		// 5. Trigger optional arrival game flag
-		if (setFlagOnArrival && GameFlagManager.Instance != null)
+		if (setFlagOnArrival && arrivalFlag != null && GameFlagManager.Instance != null)
 			GameFlagManager.Instance.SetGameFlag(arrivalFlag, true);
 	}
 

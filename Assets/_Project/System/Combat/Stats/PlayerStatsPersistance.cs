@@ -68,7 +68,7 @@ public class PlayerStatsPersistance : MonoBehaviour, ISaveable
 			loadedLevel = _levelComponent.LvlCurrent;
 
 			if (GameFlagManager.Instance != null)
-				GameFlagManager.Instance.SetGameStat(FlagKeys.GameStat.Player_CurrentLevel, loadedLevel);
+				GameFlagManager.Instance.SetGameStat(GameFlagManager.Instance.PlayerCurrentLevelStat, loadedLevel);
 		}
 
 		// 3. Recalculate derived max stats without refilling, then restore saved HP/MP without floating text

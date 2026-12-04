@@ -5,12 +5,12 @@ using System;
 [Serializable]
 public class DialogueActionSetGameFlag : DialogueAction
 {
-	public FlagKeys.GameFlag flagToSet;
+	public GameFlagSo flagToSet;
 	public bool stateToSet;
 
 	public override void Execute()
 	{
-		if (GameFlagManager.Instance == null) return;
+		if (GameFlagManager.Instance == null || flagToSet == null) return;
 		GameFlagManager.Instance.SetGameFlag(flagToSet, stateToSet);
 	}
 }

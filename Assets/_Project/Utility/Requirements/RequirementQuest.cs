@@ -1,20 +1,26 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Requirement that checks whether a <see cref="QuestSo"/> is in a specific lifecycle state.
+/// </summary>
 [Serializable]
 public class RequirementQuest : Requirement
 {
-	[Header("QuestUI Fields")]
+	[Header("Quest Fields")]
 	public QuestSo requiredQuest;
 	public QuestStateCondition requiredState = QuestStateCondition.ReadyForTurnIn;
 
 	public override bool IsMet(GameObject context = null)
 	{
-		// Safety Check
+		// 1. Validate required quest reference and manager availability
+		if (requiredQuest == null)
+			return false;
+
 		if (QuestManager.Instance == null)
 			return requiredState == QuestStateCondition.NotStarted;
 
-		// 1. Check if the quest is active or completed
-		bool isActive = QuestManager.Instance.TryGetActiveQuest(requiredQuest.QuestID, out QuestActive quest);
+		// 2. Query active and completed state for the target quest
+		QuestManager.Instance.TryGetActiveQuest(requiredQuest.QuestID, out QuestActive quest);
 		bool isCompleted = QuestManager.Instance.CheckQuestCompletion(requiredQuest.QuestID);
 
 		switch (requiredState)

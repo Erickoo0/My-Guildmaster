@@ -1,76 +1,129 @@
-using System;
-using UnityEngine;
 using System.Collections.Generic;
-
+using UnityEngine;
+/// <summary>
+/// Centralized runtime store for boolean game flags and integer game stats keyed by <see cref="GameFlagSo"/> and <see cref="GameStatSo"/>.
+/// </summary>
 public class GameFlagManager : MonoBehaviour
 {
-    public static GameFlagManager Instance { get; private set; }
-    
-    public Dictionary<FlagKeys.GameFlag, bool> GameFlags = new Dictionary<FlagKeys.GameFlag, bool>();
-    public Dictionary<FlagKeys.GameStat, int> GameStats = new Dictionary<FlagKeys.GameStat, int>();
-    
-    public Dictionary<FlagKeys.GameFlag, bool> GetAllGameFlags() => GameFlags;
+	[Header("System Stats")]
+	[Tooltip("Stat asset mirrored automatically whenever the player's level changes.")]
+	[SerializeField] private GameStatSo playerCurrentLevelStat;
 
-    public Dictionary<FlagKeys.GameStat, int> GetAllGameStats() => GameStats;
-    
-    private void Awake()
-    {
-        if (Instance != null && Instance != this)
-        {
-            Debug.Log("Multiple GameFlagManagers detected. Disabling script.");
-            Destroy(gameObject);
-            return;
-        }
+	private readonly Dictionary<string, bool> _gameFlags = new Dictionary<string, bool>();
+	private readonly Dictionary<string, int> _gameStats = new Dictionary<string, int>();
 
-        Instance = this;
-    }
+	public static GameFlagManager Instance { get; private set; }
 
-    public void SetGameFlag(FlagKeys.GameFlag flag, bool state)
-    {
-        // 1. Find the flag in the dictionary and find its current state
-        bool flagExists = GameFlags.TryGetValue(flag, out bool flagState);
+	/// <summary>
+	/// System stat asset updated automatically when player level changes.
+	/// </summary>
+	public GameStatSo PlayerCurrentLevelStat => playerCurrentLevelStat;
 
-        // 2. If the flag doesn't exist or its state is different, update it'
-        if (!flagExists || flagState != state)
-        {
-            GameFlags[flag] = state;
-            
-            // 3. Let other systems know about the flag change
-            EventBus.RequestGameFlagChanged(flag, state);
-        }
-    }
+	public IReadOnlyDictionary<string, bool> GameFlags => _gameFlags;
+	public IReadOnlyDictionary<string, int> GameStats => _gameStats;
 
-    public bool GetGameFlag(FlagKeys.GameFlag flag)
-    {
-        return GameFlags.TryGetValue(flag, out bool flagState) && flagState;
-    }
+	public IReadOnlyDictionary<string, bool> GetAllGameFlags() => _gameFlags;
+	public IReadOnlyDictionary<string, int> GetAllGameStats() => _gameStats;
 
-    public void SetGameStat(FlagKeys.GameStat gameStat, int value)
-    {
-        // 1. Find the stat in the dictionary and find its current value
-        bool statExists = GameStats.TryGetValue(gameStat, out int statValue);
-       
-        // 2. If the stat doesn't exist or its value is different, update it'
-        if (!statExists || statValue != value)
-        {
-            GameStats[gameStat] = value;
-            
-            // 3. Let other systems know about the flag change
-            EventBus.RequestGameStatChanged(gameStat, value);
-        }
-    }
+	#region LIFECYCLE
 
-    public void IncrementGameStat(FlagKeys.GameStat gameStat, int value)
-    {
-        // 1. Find the stat in the dictionary and find its current value
-        int currentValue = GetGameStat(gameStat);
-        
-        // 2. Increment the stat
-        SetGameStat(gameStat, currentValue + value);
-    }
+	private void Awake()
+	{
+		if (Instance != null && Instance != this)
+		{
+			Debug.LogWarning("[GameFlagManager] Multiple GameFlagManagers detected. Destroying duplicate.");
+			Destroy(gameObject);
+			return;
+		}
 
-    public int GetGameStat(FlagKeys.GameStat gameStat)
-    {
-        return GameStats.TryGetValue(gameStat, out int statValue) ? statValue : 0;
-    }
+		Instance = this;
+	}
+
+	private void OnDestroy()
+	{
+		if (Instance == this)
+			Instance = null;
+	}
+
+	#endregion
+
+	#region FLAGS
+
+	/// <summary>
+	/// Updates the specified boolean flag and notifies listeners if its value changed.
+	/// </summary>
+	public void SetGameFlag(GameFlagSo flag, bool state)
+	{
+		if (flag == null) return;
+
+		// 1. Check whether the flag already exists with the requested value
+		string flagID = flag.FlagID;
+		bool flagExists = _gameFlags.TryGetValue(flagID, out bool currentState);
+
+		// 2. Store the new value and broadcast change notification only when modified
+		if (!flagExists || currentState != state)
+		{
+			_gameFlags[flagID] = state;
+			EventBus.NotifyGameFlagChanged(flag, state);
+		}
+	}
+
+	/// <summary>
+	/// Returns the current boolean value of the specified flag, defaulting to false if unset.
+	/// </summary>
+	public bool GetGameFlag(GameFlagSo flag)
+	{
+		if (flag == null) return false;
+
+		return _gameFlags.TryGetValue(flag.FlagID, out bool flagState) && flagState;
+	}
+
+	#endregion
+
+	#region STATS
+
+	/// <summary>
+	/// Sets the specified integer stat and notifies listeners if its value changed.
+	/// </summary>
+	public void SetGameStat(GameStatSo gameStat, int value)
+	{
+		if (gameStat == null) return;
+
+		// 1. Compare against the current stored or default value
+		string statID = gameStat.StatID;
+		bool statExists = _gameStats.TryGetValue(statID, out int currentValue);
+		int effectiveCurrent = statExists ? currentValue : gameStat.DefaultValue;
+
+		// 2. Store the updated value and broadcast change notification only when modified
+		if (!statExists || effectiveCurrent != value)
+		{
+			_gameStats[statID] = value;
+			EventBus.NotifyGameStatChanged(gameStat, value);
+		}
+	}
+
+	/// <summary>
+	/// Adds <paramref name="delta"/> to the specified integer stat.
+	/// </summary>
+	public void IncrementGameStat(GameStatSo gameStat, int delta)
+	{
+		if (gameStat == null) return;
+
+		int currentValue = GetGameStat(gameStat);
+		SetGameStat(gameStat, currentValue + delta);
+	}
+
+	/// <summary>
+	/// Returns the current value of the specified stat, or its configured default value if unset.
+	/// </summary>
+	public int GetGameStat(GameStatSo gameStat)
+	{
+		if (gameStat == null) return 0;
+
+		return _gameStats.TryGetValue(gameStat.StatID, out int statValue)
+			? statValue
+			: gameStat.DefaultValue;
+	}
+
+	#endregion
 }

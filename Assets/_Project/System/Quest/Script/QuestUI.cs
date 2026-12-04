@@ -1,7 +1,9 @@
+using System.Collections.Generic;
+using System.Text;
 using TMPro;
 using UnityEngine;
 /// <summary>
-/// Handles the UI of a QuestActive
+/// Displays the title, description, and live objective progress for a single <see cref="QuestActive"/> entry.
 /// </summary>
 public class QuestUI : MonoBehaviour
 {
@@ -12,53 +14,66 @@ public class QuestUI : MonoBehaviour
 
 	public string QuestID { get; private set; }
 
-	public string QuestName => questName.text;
-	public string QuestDescription => questDescription.text;
-	public string QuestProgress => questProgress.text;
+	public string QuestName => questName != null ? questName.text : string.Empty;
+	public string QuestDescription => questDescription != null ? questDescription.text : string.Empty;
+	public string QuestProgress => questProgress != null ? questProgress.text : string.Empty;
 
+	/// <summary>
+	/// Initializes all text fields from the provided active quest instance.
+	/// </summary>
 	public void Setup(QuestActive quest)
 	{
+		if (quest?.QuestData == null)
+			return;
+
 		QuestID = quest.QuestData.QuestID;
-		questName.text = quest.QuestData.QuestName;
-		questDescription.text = quest.QuestData.QuestDescription;
+
+		if (questName != null)
+			questName.text = quest.QuestData.QuestName;
+
+		if (questDescription != null)
+			questDescription.text = quest.QuestData.QuestDescription;
 
 		UpdateProgressText(quest);
 	}
 
+	/// <summary>
+	/// Rebuilds the formatted objective progress text for <paramref name="quest"/>.
+	/// </summary>
 	public void UpdateProgressText(QuestActive quest)
 	{
-		// Clear the text
-		questProgress.text = "";
+		if (questProgress == null || quest?.QuestData == null)
+			return;
 
-		// Loop through all objectives and write them out
-		for (int i = 0; i < quest.QuestData.QuestObjectives.Count; i++)
-		{
-			QuestObjectiveBase objectiveData = quest.QuestData.QuestObjectives[i];
-			int currentProgress = quest.ObjectiveProgress[i];
-
-			// 1. Handle Count-Based Objectives
-			if (objectiveData.IsCountBased)
-				questProgress.text += $"- {objectiveData.ObjectiveTitle}: {currentProgress} / {objectiveData.RequiredAmount}\n";
-
-			// 2. Handle State-Based Objectives
-			else if (objectiveData is QuestObjectiveState stateObjective)
-			{
-				// 3. Check if the objective is a State-Based Objective
-				if (stateObjective.requirement is RequirementGameStat statRequirement)
-				{
-					int liveStatValue = GameFlagManager.Instance.GetGameStat(statRequirement.requiredGameStat);
-					questProgress.text += $"- {objectiveData.ObjectiveTitle}: {liveStatValue} / {statRequirement.requiredMinimumValue}\n";
-				} else // 4. Check if its tracking a GameFlag or something else
-				{
-					string status = stateObjective.IsConditionMet() ? "Finished" : "InComplete";
-					questProgress.text += $"- {objectiveData.ObjectiveTitle}: {status}\n";
-				}
-			}
-		}
-
+		// 1. Show turn-in prompt immediately when all objectives are satisfied
 		if (quest.IsCompleted)
 		{
 			questProgress.text = "<color=green>Ready to Turn In!</color>";
+			return;
 		}
+
+		// 2. Format each valid objective polymorphically
+		List<QuestObjectiveBase> objectives = quest.QuestData.QuestObjectives;
+		if (objectives == null || objectives.Count == 0)
+		{
+			questProgress.text = string.Empty;
+			return;
+		}
+
+		StringBuilder builder = new StringBuilder();
+		for (int i = 0; i < objectives.Count; i++)
+		{
+			QuestObjectiveBase objectiveData = objectives[i];
+			if (objectiveData == null)
+				continue;
+
+			int currentProgress = quest.ObjectiveProgress != null && i < quest.ObjectiveProgress.Length
+				? quest.ObjectiveProgress[i]
+				: 0;
+
+			builder.AppendLine(objectiveData.FormatObjectiveLine(currentProgress));
+		}
+
+		questProgress.text = builder.ToString().TrimEnd();
 	}
 }

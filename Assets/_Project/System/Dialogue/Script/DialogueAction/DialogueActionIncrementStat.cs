@@ -5,12 +5,12 @@ using System;
 [Serializable]
 public class DialogueActionIncrementStat : DialogueAction
 {
-	public FlagKeys.GameStat statToIncrement;
+	public GameStatSo statToIncrement;
 	public int amount = 1;
 
 	public override void Execute()
 	{
-		if (GameFlagManager.Instance == null) return;
+		if (GameFlagManager.Instance == null || statToIncrement == null) return;
 		GameFlagManager.Instance.IncrementGameStat(statToIncrement, amount);
 	}
 }
