@@ -14,14 +14,21 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 
 	protected bool HasTriggered;
 	protected bool IsCasting;
-
-	[Header("References")]
 	protected SkillData SkillDataSource;
 	protected SkillTree SkillTree;
-	public SkillDataInstance SkillDataInstance { get; private set; }
 
+	public SkillDataInstance SkillDataInstance { get; private set; }
 	public float MpCost => SkillDataInstance != null ? SkillDataInstance.MpCost : 0f;
 	public SkillTree SkillTreeInstance => SkillTree;
+
+	#region SKILL_HOOKS
+
+	/// <summary>
+	/// Implemented by concrete player skill states to execute the skill when its animation event fires.
+	/// </summary>
+	protected abstract void HandleAnimationEvent();
+
+	#endregion
 
 	#region STATE_LIFECYCLE
 
@@ -129,16 +136,13 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 		IsCasting = false;
 		controller.SkillController.CastBar?.StopCast();
 
-		// 2. Restore normal animator speed and clear the skill bool parameter
+		// 2. Restore normal animator speed, exit the skill animation clip, and clear any spell particle sprites
 		controller.EntityAnimator.animator.speed = 1f;
 		if (SkillDataInstance != null)
 			controller.EntityAnimator.animator.SetBool(SkillDataInstance.AnimationTag, false);
+		controller.EntityAnimator.animator.Update(0f);
+		controller.EntityAnimator.RequestAnimationCancel();
 	}
-
-	/// <summary>
-	/// Implemented by concrete player skill states to execute the skill when its animation event fires.
-	/// </summary>
-	protected abstract void HandleAnimationEvent();
 
 	#endregion
 

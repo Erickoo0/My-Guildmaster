@@ -9,12 +9,14 @@ public class TypeWriter : MonoBehaviour
 {
 	[Header("Settings")]
 	[SerializeField] private float typingSpeed = 0.01f;
-
 	private string _fullText = string.Empty;
+
 	private TMP_Text _textComponent;
 	private Coroutine _typingCoroutine;
 
 	public bool IsTyping { get; private set; }
+
+	#region UNITY_LIFECYCLE
 
 	private void Awake() => EnsureTextComponent();
 
@@ -24,6 +26,10 @@ public class TypeWriter : MonoBehaviour
 		_typingCoroutine = null;
 		IsTyping = false;
 	}
+
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Replaces the current text and begins revealing it character by character.
@@ -59,6 +65,10 @@ public class TypeWriter : MonoBehaviour
 
 		IsTyping = false;
 	}
+
+	#endregion
+
+	#region TYPING_IMPLEMENTATION
 
 	private IEnumerator TypeText(string text)
 	{
@@ -125,4 +135,6 @@ public class TypeWriter : MonoBehaviour
 
 		return _textComponent != null;
 	}
+
+	#endregion
 }

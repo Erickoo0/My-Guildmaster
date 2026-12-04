@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
-/// Finds the shortest sequence of teleporter POIs between two GameLocations using breadth-first search.
+/// Finds the shortest sequence of teleporter POIs between two <see cref="GameLocationSo"/> assets using breadth-first search.
 /// </summary>
 public static class LocationRouter
 {
@@ -9,13 +9,14 @@ public static class LocationRouter
 	/// Calculates the shortest path of teleporter POIs between two locations
 	/// and returns the next teleporter POI the entity should walk to.
 	/// </summary>
-	public static PointOfInterest GetNextTransitNode(GameLocation startLocation, GameLocation targetLocation)
+	public static PointOfInterest GetNextTransitNode(GameLocationSo startLocation, GameLocationSo targetLocation)
 	{
-		if (startLocation == targetLocation) return null;
+		if (startLocation == null || targetLocation == null || startLocation == targetLocation)
+			return null;
 
 		// 1. Initialize BFS frontier and visited location set
-		Queue<(GameLocation location, PointOfInterest firstTransit)> queue = new Queue<(GameLocation, PointOfInterest)>();
-		HashSet<GameLocation> visited = new HashSet<GameLocation>();
+		Queue<(GameLocationSo location, PointOfInterest firstTransit)> queue = new Queue<(GameLocationSo, PointOfInterest)>();
+		HashSet<GameLocationSo> visited = new HashSet<GameLocationSo>();
 
 		queue.Enqueue((startLocation, null));
 		visited.Add(startLocation);
@@ -23,19 +24,19 @@ public static class LocationRouter
 		// 2. Explore connected locations through registered teleporter POIs
 		while (queue.Count > 0)
 		{
-			var (currentLoc, firstTransit) = queue.Dequeue();
+			(GameLocationSo currentLocation, PointOfInterest firstTransit) = queue.Dequeue();
 
-			if (currentLoc == targetLocation)
+			if (currentLocation == targetLocation)
 				return firstTransit;
 
 			foreach (KeyValuePair<string, PointOfInterest> kvp in POIRegistry.POIRegistryDict)
 			{
 				PointOfInterest poi = kvp.Value;
-				if (poi == null || poi.Location != currentLoc || string.IsNullOrEmpty(poi.TeleportPOI))
+				if (poi == null || poi.Location != currentLocation || string.IsNullOrEmpty(poi.TeleportPOI))
 					continue;
 
 				PointOfInterest targetDoor = POIRegistry.GetPOIByID(poi.TeleportPOI);
-				if (targetDoor == null || visited.Contains(targetDoor.Location))
+				if (targetDoor == null || targetDoor.Location == null || visited.Contains(targetDoor.Location))
 					continue;
 
 				visited.Add(targetDoor.Location);

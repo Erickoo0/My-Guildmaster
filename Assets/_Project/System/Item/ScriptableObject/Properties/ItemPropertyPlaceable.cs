@@ -6,13 +6,13 @@ using UnityEngine;
 [Serializable]
 public class ItemPropertyPlaceable : ItemPropertyBase
 {
+	[field: Header("References")]
 	[field: SerializeField] public GameObject PlaceablePrefab { get; private set; }
 
 	[field: Header("Grid Sizing")]
 	[field: SerializeField] public bool SnapToGrid { get; private set; } = true;
 	[field: Tooltip("If true, automatically calculates grid footprint from the prefab's collider or sprite size.")]
 	[field: SerializeField] public bool AutoCalculateSize { get; private set; } = true;
-
 	[field: Tooltip("Used only if Auto Calculate is FALSE. (X = Width, Y = Height)")]
 	[field: SerializeField] public Vector2Int ManualGridSize { get; private set; } = new Vector2Int(1, 1);
 

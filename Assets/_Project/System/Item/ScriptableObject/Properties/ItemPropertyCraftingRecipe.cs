@@ -7,9 +7,12 @@ using UnityEngine;
 [Serializable]
 public class ItemPropertyCraftingRecipe : ItemPropertyBase
 {
+
 	[field: SerializeField] public List<ResourceRequirement> RequiredResourcesList { get; private set; } = new List<ResourceRequirement>();
 	[field: SerializeField, Min(0)] public int CraftingTime { get; private set; } = 5;
-
+	/// <summary>
+	/// Single ingredient item and quantity required for a crafting recipe.
+	/// </summary>
 	[Serializable]
 	public struct ResourceRequirement
 	{

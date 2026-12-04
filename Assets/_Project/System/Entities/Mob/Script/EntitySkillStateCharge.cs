@@ -8,16 +8,15 @@ using UnityEngine;
 [Serializable]
 public class EntitySkillStateCharge : EntitySkillStateBase
 {
+	private const float AfterImageInterval = 0.04f;
+
 	[Header("Charge Settings")]
 	[SerializeField] private float _chargeSpeedMultiplier = 5.0f;
 	[SerializeField] private float _overshootDistance = 4.0f;
 
-	[Header("Timers & Tracking")]
-	private float _afterImageInterval = 0.04f;
 	private float _afterImageTimer;
 	private HitBox _chargeHitbox;
 	private float _chargeTimer;
-
 	private Collider2D _entityCollider;
 	private bool _hasModifiedExcludeLayers;
 	private bool _isCharging;
@@ -74,7 +73,7 @@ public class EntitySkillStateCharge : EntitySkillStateBase
 			if (_afterImageTimer <= 0f)
 			{
 				SpawnAfterImage();
-				_afterImageTimer = _afterImageInterval;
+				_afterImageTimer = AfterImageInterval;
 			}
 			_afterImageTimer -= Time.deltaTime;
 

@@ -9,12 +9,11 @@ public class ModifierSkillEffect : ModifierSkillBase
 {
 	[Header("Effect Modification")]
 	[Tooltip("The ID/Name of the effect class (e.g., 'EffectSpawnProjectile').")]
-	[SerializeField, EffectTypeSelector] private string _effectTypeID;
-
+	[EffectTypeSelector]
+	[SerializeField] private string _effectTypeID;
 	[Tooltip("The field name inside that effect to modify.")]
-	[SerializeField, EffectFieldSelector("_effectTypeID")]
-	private string _effectParameter;
-
+	[EffectFieldSelector("_effectTypeID")]
+	[SerializeField] private string _effectParameter;
 	[SerializeField] private StatModificationOperation _operation;
 	[Tooltip("For bool fields: value >= 1 is true, < 1 is false.")]
 	[SerializeField] private float _value;
@@ -25,7 +24,6 @@ public class ModifierSkillEffect : ModifierSkillBase
 	[NonSerialized] private string _cachedParameterName;
 	[NonSerialized] private FieldInfo _cachedTargetField;
 
-	// Reflection cache
 	[NonSerialized] private Type _cachedTargetType;
 	[NonSerialized] private string _cachedTypeID;
 	[NonSerialized] private bool _hasAttemptedCache;
@@ -34,6 +32,9 @@ public class ModifierSkillEffect : ModifierSkillBase
 
 	#region MODIFIER_APPLICATION
 
+	/// <summary>
+	/// Finds the matching Effect on the skill instance and mutates the configured field.
+	/// </summary>
 	public override void ApplyModifier(SkillDataInstance skillDataInstance)
 	{
 		if (skillDataInstance?.EffectsList == null) return;
@@ -54,7 +55,16 @@ public class ModifierSkillEffect : ModifierSkillBase
 			return;
 		}
 
-		// 3. Read current value and apply the modification for the field's type
+		// 3. Apply the configured modification to the resolved field
+		ApplyValueToField(targetEffect);
+	}
+
+	#endregion
+
+	#region REFLECTION_HELPERS
+
+	private void ApplyValueToField(Effect targetEffect)
+	{
 		object currentValue = _cachedTargetField.GetValue(targetEffect);
 		Type fieldType = _cachedTargetField.FieldType;
 
@@ -97,10 +107,6 @@ public class ModifierSkillEffect : ModifierSkillBase
 				_cachedTargetField.SetValue(targetEffect, new AnimationCurve(_curveValue.keys));
 		}
 	}
-
-	#endregion
-
-	#region REFLECTION_CACHE
 
 	/// <summary>
 	/// Resolves and caches the target Effect type and FieldInfo once per unique configuration.

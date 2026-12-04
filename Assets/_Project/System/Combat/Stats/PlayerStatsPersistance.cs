@@ -10,6 +10,8 @@ public class PlayerStatsPersistance : MonoBehaviour, ISaveable
 	private Mana _manaComponent;
 	private GameObject _player;
 
+	#region LIFECYCLE
+
 	private void Awake()
 	{
 		_player = GameObject.FindGameObjectWithTag("Player");
@@ -18,6 +20,10 @@ public class PlayerStatsPersistance : MonoBehaviour, ISaveable
 		_levelComponent = GetComponent<Level>();
 		_entityStatsComponent = GetComponent<EntityStats>();
 	}
+
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Captures the player's current position and stat values into SaveData.
@@ -87,4 +93,6 @@ public class PlayerStatsPersistance : MonoBehaviour, ISaveable
 		if (_entityStatsComponent != null)
 			_entityStatsComponent.RecalculateStats(loadedLevel);
 	}
+
+	#endregion
 }

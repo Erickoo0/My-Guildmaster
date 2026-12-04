@@ -13,8 +13,8 @@ public class AnnouncementUI : MonoBehaviour
 	[SerializeField] private CanvasGroup _announcementCanvasGroup;
 
 	[Header("Timing")]
-	[SerializeField][Min(0f)] private float _fadeDuration = 2f;
-	[SerializeField][Min(0f)] private float _holdDuration = 1f;
+	[SerializeField, Min(0f)] private float _fadeDuration = 2f;
+	[SerializeField, Min(0f)] private float _holdDuration = 1f;
 
 	private Coroutine _announcementRoutine;
 
@@ -41,7 +41,7 @@ public class AnnouncementUI : MonoBehaviour
 
 	#endregion
 
-	#region ANNOUNCEMENTS
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Displays <paramref name="message"/> with a fade-in, hold, and fade-out sequence, replacing any active banner.
@@ -67,6 +67,10 @@ public class AnnouncementUI : MonoBehaviour
 		StopCurrentAnnouncement();
 		ResetVisuals();
 	}
+
+	#endregion
+
+	#region HELPERS
 
 	private void StopCurrentAnnouncement()
 	{

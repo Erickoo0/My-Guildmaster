@@ -22,9 +22,6 @@ public class GameFlagManager : MonoBehaviour
 	public IReadOnlyDictionary<string, bool> GameFlags => _gameFlags;
 	public IReadOnlyDictionary<string, int> GameStats => _gameStats;
 
-	public IReadOnlyDictionary<string, bool> GetAllGameFlags() => _gameFlags;
-	public IReadOnlyDictionary<string, int> GetAllGameStats() => _gameStats;
-
 	#region LIFECYCLE
 
 	private void Awake()
@@ -49,19 +46,22 @@ public class GameFlagManager : MonoBehaviour
 
 	#region FLAGS
 
+	public IReadOnlyDictionary<string, bool> GetAllGameFlags() => _gameFlags;
+
 	/// <summary>
 	/// Updates the specified boolean flag and notifies listeners if its value changed.
 	/// </summary>
 	public void SetGameFlag(GameFlagSo flag, bool state)
 	{
-		if (flag == null) return;
+		if (flag == null)
+			return;
 
 		// 1. Check whether the flag already exists with the requested value
 		string flagID = flag.FlagID;
-		bool flagExists = _gameFlags.TryGetValue(flagID, out bool currentState);
+		bool hasFlag = _gameFlags.TryGetValue(flagID, out bool currentState);
 
 		// 2. Store the new value and broadcast change notification only when modified
-		if (!flagExists || currentState != state)
+		if (!hasFlag || currentState != state)
 		{
 			_gameFlags[flagID] = state;
 			EventBus.NotifyGameFlagChanged(flag, state);
@@ -73,7 +73,8 @@ public class GameFlagManager : MonoBehaviour
 	/// </summary>
 	public bool GetGameFlag(GameFlagSo flag)
 	{
-		if (flag == null) return false;
+		if (flag == null)
+			return false;
 
 		return _gameFlags.TryGetValue(flag.FlagID, out bool flagState) && flagState;
 	}
@@ -82,20 +83,23 @@ public class GameFlagManager : MonoBehaviour
 
 	#region STATS
 
+	public IReadOnlyDictionary<string, int> GetAllGameStats() => _gameStats;
+
 	/// <summary>
 	/// Sets the specified integer stat and notifies listeners if its value changed.
 	/// </summary>
 	public void SetGameStat(GameStatSo gameStat, int value)
 	{
-		if (gameStat == null) return;
+		if (gameStat == null)
+			return;
 
 		// 1. Compare against the current stored or default value
 		string statID = gameStat.StatID;
-		bool statExists = _gameStats.TryGetValue(statID, out int currentValue);
-		int effectiveCurrent = statExists ? currentValue : gameStat.DefaultValue;
+		bool hasStat = _gameStats.TryGetValue(statID, out int currentValue);
+		int effectiveCurrent = hasStat ? currentValue : gameStat.DefaultValue;
 
 		// 2. Store the updated value and broadcast change notification only when modified
-		if (!statExists || effectiveCurrent != value)
+		if (!hasStat || effectiveCurrent != value)
 		{
 			_gameStats[statID] = value;
 			EventBus.NotifyGameStatChanged(gameStat, value);
@@ -107,7 +111,8 @@ public class GameFlagManager : MonoBehaviour
 	/// </summary>
 	public void IncrementGameStat(GameStatSo gameStat, int delta)
 	{
-		if (gameStat == null) return;
+		if (gameStat == null)
+			return;
 
 		int currentValue = GetGameStat(gameStat);
 		SetGameStat(gameStat, currentValue + delta);
@@ -118,7 +123,8 @@ public class GameFlagManager : MonoBehaviour
 	/// </summary>
 	public int GetGameStat(GameStatSo gameStat)
 	{
-		if (gameStat == null) return 0;
+		if (gameStat == null)
+			return 0;
 
 		return _gameStats.TryGetValue(gameStat.StatID, out int statValue)
 			? statValue

@@ -11,16 +11,16 @@ public class ItemPopupManager : MonoBehaviour
 	private void Start()
 	{
 		if (ItemStoragePlayer.Instance != null)
-			ItemStoragePlayer.Instance.OnItemAddedToInventory += SpawnPopup;
+			ItemStoragePlayer.Instance.OnItemAddedToInventory += HandleItemAddedToInventory;
 	}
 
 	private void OnDestroy()
 	{
 		if (ItemStoragePlayer.Instance != null)
-			ItemStoragePlayer.Instance.OnItemAddedToInventory -= SpawnPopup;
+			ItemStoragePlayer.Instance.OnItemAddedToInventory -= HandleItemAddedToInventory;
 	}
 
-	private void SpawnPopup(ItemInstance itemInstance)
+	private void HandleItemAddedToInventory(ItemInstance itemInstance)
 	{
 		if (itemInstance?.DataSo == null || itemPopupUI == null)
 			return;

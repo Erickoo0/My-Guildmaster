@@ -5,6 +5,7 @@ using UnityEngine;
 /// </summary>
 public class WorldTime : MonoBehaviour
 {
+	[Header("Day Length")]
 	[SerializeField] private float dayLengthInMinutes = 10f;
 	[SerializeField, HideInInspector] private float dayLength; // Real-time seconds for a full in-game day
 
@@ -30,6 +31,18 @@ public class WorldTime : MonoBehaviour
 		HasInitializedTime = false;
 	}
 
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Returns the normalized [0, 1) time-of-day preview percentage for Editor lighting previews.
+	/// </summary>
+	public float GetPreviewPercent()
+	{
+		return startHour/24f;
+	}
+
+	#endregion
+
 	#region LIFECYCLE
 
 	private void Awake()
@@ -46,11 +59,11 @@ public class WorldTime : MonoBehaviour
 	{
 		if (PauseManager.IsGamePaused || dayLength <= 0f) return;
 
-		// 1. Convert elapsed real seconds into in-game minutes
+		// Convert elapsed real seconds into in-game minutes
 		float gameMinutesPassed = Time.deltaTime*(WorldTimeConstants.MinutesInDay/dayLength);
 		_minuteAccumulator += gameMinutesPassed;
 
-		// 2. Advance the clock and broadcast whenever at least one full in-game minute has accumulated
+		// Advance the clock and broadcast whenever at least one full in-game minute has accumulated
 		if (_minuteAccumulator >= 1f)
 		{
 			int minutesToAdd = Mathf.FloorToInt(_minuteAccumulator);
@@ -67,6 +80,7 @@ public class WorldTime : MonoBehaviour
 		HasInitializedTime = false;
 	}
 
+#if UNITY_EDITOR
 	private void OnValidate()
 	{
 		dayLengthInMinutes = Mathf.Max(0.1f, dayLengthInMinutes);
@@ -75,27 +89,18 @@ public class WorldTime : MonoBehaviour
 		startYear = Mathf.Max(1, startYear);
 		RecalculateDayLength();
 
-#if UNITY_EDITOR
 		if (!Application.isPlaying)
 		{
 			WorldLight lightSystem = FindFirstObjectByType<WorldLight>();
 			if (lightSystem != null)
 				lightSystem.RefreshLights();
 		}
-#endif
 	}
+#endif
 
 	#endregion
 
-	#region TIME_HELPERS
-
-	/// <summary>
-	/// Returns the normalized [0, 1) time-of-day preview percentage for Editor lighting previews.
-	/// </summary>
-	public float GetPreviewPercent()
-	{
-		return startHour/24f;
-	}
+	#region PRIVATE_HELPERS
 
 	private void RecalculateDayLength()
 	{
@@ -104,7 +109,7 @@ public class WorldTime : MonoBehaviour
 
 	private void SetupTime()
 	{
-		// 1. Compute total elapsed days from configured 1-based starting date
+		// Compute total elapsed days from configured 1-based starting date
 		int clampedYear = Mathf.Max(1, startYear);
 		int clampedMonth = Mathf.Clamp(startMonth, 1, WorldTimeConstants.MonthsInYear);
 		int clampedDay = Mathf.Clamp(startDay, 1, WorldTimeConstants.DaysInMonth);
@@ -113,7 +118,7 @@ public class WorldTime : MonoBehaviour
 			+ ((clampedMonth - 1)*WorldTimeConstants.DaysInMonth)
 			+ (clampedDay - 1);
 
-		// 2. Initialize world clock and notify all time listeners
+		// Initialize world clock and notify all time listeners
 		_currentTime = TimeSpan.FromDays(totalDays) + TimeSpan.FromHours(startHour);
 		CurrentWorldTime = _currentTime;
 		HasInitializedTime = true;

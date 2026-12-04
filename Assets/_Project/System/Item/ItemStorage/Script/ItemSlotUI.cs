@@ -13,6 +13,8 @@ public class ItemSlotUI : MonoBehaviour, IItemSlotUI, ITooltipTarget
 
 	private bool _isBeingDragged;
 
+	#region UNITY_LIFECYCLE
+
 	private void Update()
 	{
 		if (_itemIcon == null || _isBeingDragged)
@@ -25,9 +27,16 @@ public class ItemSlotUI : MonoBehaviour, IItemSlotUI, ITooltipTarget
 		_itemIcon.sprite = GlobalHelper.GetAnimatedSprite(currentItem.DataSo);
 	}
 
+	#endregion
+
 	public int SlotIndex { get; private set; }
 	public IItemStorage ItemStorage { get; private set; }
 	public ItemInstance itemInstance => ItemStorage?.GetItem(SlotIndex);
+	public bool HasTooltipData => itemInstance?.DataSo != null;
+	public string TooltipTitle => itemInstance?.DataSo != null ? itemInstance.DataSo.ItemName : string.Empty;
+	public string TooltipDescription => itemInstance?.DataSo != null ? itemInstance.DataSo.ItemDescription : string.Empty;
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Initializes this slot with its backing storage container and slot index.
@@ -70,7 +79,5 @@ public class ItemSlotUI : MonoBehaviour, IItemSlotUI, ITooltipTarget
 		RefreshSlotUI();
 	}
 
-	public bool HasTooltipData => itemInstance?.DataSo != null;
-	public string TooltipTitle => itemInstance?.DataSo != null ? itemInstance.DataSo.ItemName : string.Empty;
-	public string TooltipDescription => itemInstance?.DataSo != null ? itemInstance.DataSo.ItemDescription : string.Empty;
+	#endregion
 }

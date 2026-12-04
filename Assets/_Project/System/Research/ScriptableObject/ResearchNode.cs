@@ -33,13 +33,16 @@ public class ResearchNode
 	public IReadOnlyList<ResearchNodePrerequisite> PrerequisitesList => _prerequisitesList;
 	public IReadOnlyList<ResearchReward> RewardsList => _rewardsList;
 
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Returns true when all prerequisites for this node are unlocked in <paramref name="researchLedger"/>.
+	/// </summary>
 	public bool CheckPrerequisitesMet(ResearchLedger researchLedger)
 	{
-		// Safety Check
 		if (researchLedger == null)
 			return false;
 
-		// 1. Check if all prerequisites are met
 		if (_prerequisitesList == null || _prerequisitesList.Count == 0)
 			return true;
 
@@ -88,4 +91,6 @@ public class ResearchNode
 			researchReward.ApplyReward();
 		}
 	}
+
+	#endregion
 }

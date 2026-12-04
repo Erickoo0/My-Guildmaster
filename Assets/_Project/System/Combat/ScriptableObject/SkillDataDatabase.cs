@@ -15,7 +15,7 @@ public class SkillDataDatabase : ScriptableObject
 
 	private Dictionary<string, SkillData> _skillDictionary;
 
-	private void OnEnable() => _skillDictionary = null;
+	#region HELPERS
 
 	private void BuildDictionary()
 	{
@@ -43,6 +43,20 @@ public class SkillDataDatabase : ScriptableObject
 		}
 	}
 
+	#endregion
+
+	#region LIFECYCLE
+
+	private void OnEnable() => _skillDictionary = null;
+
+#if UNITY_EDITOR
+	private void OnValidate() => _skillDictionary = null;
+#endif
+
+	#endregion
+
+	#region PUBLIC_API
+
 	/// <summary>
 	/// Looks up a SkillData asset by ID and casts it to the requested subtype.
 	/// </summary>
@@ -60,8 +74,9 @@ public class SkillDataDatabase : ScriptableObject
 	}
 
 #if UNITY_EDITOR
-	private void OnValidate() => _skillDictionary = null;
-
+	/// <summary>
+	/// Scans the project via AssetDatabase and populates the database with all SkillData assets.
+	/// </summary>
 	[ContextMenu("Refresh Database")]
 	public void AutoPopulateDatabase()
 	{
@@ -87,4 +102,6 @@ public class SkillDataDatabase : ScriptableObject
 		Debug.Log($"[SkillDataDatabase] Auto-populated {_skillList.Count} skills.");
 	}
 #endif
+
+	#endregion
 }

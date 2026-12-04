@@ -15,14 +15,12 @@ public class ResearchNodePrerequisite
 	/// </summary>
 	public bool CheckPrerequisites(ResearchLedger researchLedger)
 	{
-		// Safety Check
 		if (researchLedger == null)
 			return false;
 
 		if (string.IsNullOrWhiteSpace(_requiredResearchNodeID))
 			return true;
 
-		// Check if the required research node is unlocked
 		return researchLedger.CheckResearchNodeUnlocked(_requiredResearchNodeID);
 	}
 }

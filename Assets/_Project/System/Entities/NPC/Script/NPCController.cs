@@ -24,8 +24,7 @@ public class NPCScheduleData
 /// </summary>
 public class NPCController : ControllerBase
 {
-	[Header("Movement Settings")]
-	[HideInInspector] public AILerp aiLerp;
+	private const float EvaluationInterval = 0.5f;
 
 	[Header("References")]
 	[SerializeReference, SubclassSelector] public BaseNPCIdleState IdleState;
@@ -34,21 +33,22 @@ public class NPCController : ControllerBase
 	[SerializeReference, SubclassSelector] public BaseNPCHobbyState HobbyState;
 	[SerializeReference, SubclassSelector] public BaseNPCWorkState WorkState;
 	[SerializeReference, SubclassSelector] public List<BaseNPCOverrideWanderState> dormantOverrideStates = new List<BaseNPCOverrideWanderState>();
-	[HideInInspector] public Rigidbody2D _rigidbody2D;
 
 	[Header("NPC Schedule")]
-	public GameLocation currentLocation;
+	public GameLocationSo currentLocation;
 	[field: SerializeField] public NPCScheduleData NpcScheduleData { get; private set; }
 
-	[Header("Evaluation timers")]
+	[HideInInspector] public AILerp aiLerp;
+	[HideInInspector] public Rigidbody2D _rigidbody2D;
 	[HideInInspector] public float evaluationTimer = 0f;
-	private float _evaluationInterval = 0.5f;
+
 	private NPCScheduleController _scheduleController;
+
 	public State OverrideState { get; private set; }
 	public bool IsOverrideState => OverrideState != null;
-
-	[Header("NPC Interaction")]
 	public bool IsInteractable { get; set; } = true;
+
+	#region UNITY_LIFECYCLE
 
 	protected override void Awake()
 	{
@@ -94,12 +94,14 @@ public class NPCController : ControllerBase
 		if (IsOverrideState) return;
 
 		evaluationTimer += Time.deltaTime;
-		if (evaluationTimer >= _evaluationInterval)
+		if (evaluationTimer >= EvaluationInterval)
 		{
 			EvaluateOverrideStates();
 			evaluationTimer = 0f;
 		}
 	}
+
+	#endregion
 
 	#region SCHEDULE_MANAGEMENT
 
@@ -157,13 +159,6 @@ public class NPCController : ControllerBase
 			SetOverrideState(highestPriorityOverride);
 	}
 
-	private void SetOverrideState(IStateOverrider newState)
-	{
-		OverrideState = newState as State;
-		StateMachine.ChangeState(OverrideState);
-		Debug.Log($"[{gameObject.name}] Entered override state: {newState.GetType().Name}");
-	}
-
 	/// <summary>
 	/// Clears the active override state and returns the NPC to their current scheduled state (or IdleState).
 	/// </summary>
@@ -174,6 +169,13 @@ public class NPCController : ControllerBase
 
 		State fallbackState = _scheduleController?.CurrentScheduledState ?? IdleState;
 		StateMachine.ChangeState(fallbackState);
+	}
+
+	private void SetOverrideState(IStateOverrider newState)
+	{
+		OverrideState = newState as State;
+		StateMachine.ChangeState(OverrideState);
+		Debug.Log($"[{gameObject.name}] Entered override state: {newState.GetType().Name}");
 	}
 
 	#endregion

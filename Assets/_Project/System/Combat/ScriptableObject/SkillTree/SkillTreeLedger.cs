@@ -19,6 +19,24 @@ public class SkillTreeLedger
 	public string SkillDataID => _skillDataID;
 	public IReadOnlyList<SkillNodeAllocation> Allocations => _allocations;
 
+	#region HELPERS
+
+	private SkillNodeAllocation GetSkillNodeAllocation(string skillNodeID)
+	{
+		if (string.IsNullOrWhiteSpace(skillNodeID) || _allocations == null)
+			return null;
+
+		foreach (SkillNodeAllocation allocation in _allocations)
+		{
+			if (allocation != null && allocation.SkillNodeID == skillNodeID)
+				return allocation;
+		}
+
+		return null;
+	}
+
+	#endregion
+
 	#region QUERIES
 
 	/// <summary>
@@ -47,20 +65,6 @@ public class SkillTreeLedger
 		}
 
 		return total;
-	}
-
-	private SkillNodeAllocation GetSkillNodeAllocation(string skillNodeID)
-	{
-		if (string.IsNullOrWhiteSpace(skillNodeID) || _allocations == null)
-			return null;
-
-		foreach (SkillNodeAllocation allocation in _allocations)
-		{
-			if (allocation != null && allocation.SkillNodeID == skillNodeID)
-				return allocation;
-		}
-
-		return null;
 	}
 
 	#endregion

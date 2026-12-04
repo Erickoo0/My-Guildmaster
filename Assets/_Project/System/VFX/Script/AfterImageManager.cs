@@ -13,7 +13,25 @@ public class AfterImageManager : MonoBehaviour
 	[SerializeField, Min(1)] private int maxSize = 50;
 
 	private IObjectPool<AfterImage> _afterImagePool;
+
 	public static AfterImageManager Instance { get; private set; }
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Spawns a fading afterimage sprite at <paramref name="position"/>.
+	/// </summary>
+	public void SpawnAfterImage(Sprite sprite, Vector3 position, Color tintColor, float startingAlpha = 0.5f)
+	{
+		if (afterImagePrefab == null || _afterImagePool == null || sprite == null)
+			return;
+
+		AfterImage afterImage = _afterImagePool.Get();
+		if (afterImage != null)
+			afterImage.Initialize(sprite, position, tintColor, startingAlpha, _afterImagePool);
+	}
+
+	#endregion
 
 	#region LIFECYCLE
 
@@ -51,20 +69,7 @@ public class AfterImageManager : MonoBehaviour
 
 	#endregion
 
-	#region SPAWNING
-
-	/// <summary>
-	/// Spawns a fading afterimage sprite at <paramref name="position"/>.
-	/// </summary>
-	public void SpawnAfterImage(Sprite sprite, Vector3 position, Color tintColor, float startingAlpha = 0.5f)
-	{
-		if (afterImagePrefab == null || _afterImagePool == null || sprite == null)
-			return;
-
-		AfterImage afterImage = _afterImagePool.Get();
-		if (afterImage != null)
-			afterImage.Initialize(sprite, position, tintColor, startingAlpha, _afterImagePool);
-	}
+	#region POOLING
 
 	private AfterImage CreatePooledItem() => Instantiate(afterImagePrefab, transform);
 

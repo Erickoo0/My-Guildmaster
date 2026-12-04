@@ -8,7 +8,16 @@ using UnityEngine.UI;
 /// </summary>
 public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 {
-	public enum NodeState { Locked, Available, Allocated, Maxed }
+	/// <summary>
+	/// Visual unlock and allocation state of a SkillNodeUI button.
+	/// </summary>
+	public enum NodeState
+	{
+		Locked,
+		Available,
+		Allocated,
+		Maxed
+	}
 
 	[Header("References")]
 	[SerializeField] private Button _button;
@@ -28,6 +37,16 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 	private SkillTree _skillTree;
 	private SkillTreeLedger _skillTreeLedger;
 
+	#region LIFECYCLE
+
+	private void OnDestroy()
+	{
+		if (_button != null)
+			_button.onClick.RemoveListener(HandleAllocateRequested);
+	}
+
+	#endregion
+
 	public bool HasTooltipData => _skillNode != null;
 	public string TooltipTitle => _skillNode != null ? _skillNode.DisplayName : "Unknown SkillNode";
 
@@ -42,19 +61,14 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 		}
 	}
 
-	#region SETUP_AND_DISPLAY
-
-	private void OnDestroy()
-	{
-		if (_button != null)
-			_button.onClick.RemoveListener(OnAllocateRequested);
-	}
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Binds this UI element to a SkillNode, SkillTree, and player ledger, then refreshes visuals.
 	/// </summary>
 	public void Setup(SkillNode skillNode, SkillTree skillTree, SkillTreeLedger skillTreeLedger, Action onSkillNodeChanged)
 	{
+		// 1. Cache model references and bind button click listener
 		_skillNode = skillNode;
 		_skillTree = skillTree;
 		_skillTreeLedger = skillTreeLedger;
@@ -63,9 +77,10 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 		if (_button != null)
 		{
 			_button.onClick.RemoveAllListeners();
-			_button.onClick.AddListener(OnAllocateRequested);
+			_button.onClick.AddListener(HandleAllocateRequested);
 		}
 
+		// 2. Apply static node icon and hierarchy name
 		if (_icon != null && _skillNode != null)
 		{
 			_icon.sprite = _skillNode.Icon;
@@ -75,6 +90,7 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 		if (_skillNode != null)
 			name = $"skillNodeUI_{_skillNode.ID}";
 
+		// 3. Populate dynamic state colors and labels
 		RefreshUI();
 	}
 
@@ -102,9 +118,28 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 			_nameText.text = _skillNode.DisplayName;
 	}
 
+	/// <summary>
+	/// Attempts to refund one point from this node (typically triggered by right-click UI handler).
+	/// </summary>
+	public void OnRefundRequested()
+	{
+		if (_skillNode == null || _skillTree == null || _skillTreeLedger == null) return;
+
+		if (_skillTree.TryRefundSkillPoint(_skillNode.ID, _skillTreeLedger))
+			_onSkillNodeChanged?.Invoke();
+	}
+
 	#endregion
 
-	#region STATE_HELPERS
+	#region EVENT_HANDLERS_AND_HELPERS
+
+	private void HandleAllocateRequested()
+	{
+		if (_skillNode == null || _skillTree == null || _skillTreeLedger == null) return;
+
+		if (_skillTree.TryAllocateSkillPoint(_skillNode.ID, _skillTreeLedger))
+			_onSkillNodeChanged?.Invoke();
+	}
 
 	private NodeState GetCurrentState()
 	{
@@ -146,29 +181,6 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 
 		if (_background != null) _background.color = backgroundColor;
 		if (_icon != null) _icon.color = iconColor;
-	}
-
-	#endregion
-
-	#region INPUT_HANDLERS
-
-	private void OnAllocateRequested()
-	{
-		if (_skillNode == null || _skillTree == null || _skillTreeLedger == null) return;
-
-		if (_skillTree.TryAllocateSkillPoint(_skillNode.ID, _skillTreeLedger))
-			_onSkillNodeChanged?.Invoke();
-	}
-
-	/// <summary>
-	/// Attempts to refund one point from this node (typically triggered by right-click UI handler).
-	/// </summary>
-	public void OnRefundRequested()
-	{
-		if (_skillNode == null || _skillTree == null || _skillTreeLedger == null) return;
-
-		if (_skillTree.TryRefundSkillPoint(_skillNode.ID, _skillTreeLedger))
-			_onSkillNodeChanged?.Invoke();
 	}
 
 	#endregion

@@ -8,10 +8,13 @@ using UnityEngine.UI;
 /// </summary>
 public class DialogueOptionController : MonoBehaviour
 {
+	[Header("References")]
 	[SerializeField] private GameObject dialogueOptionPanel;
 	[SerializeField] private GameObject buttonPrefab;
 
 	private readonly List<GameObject> _buttons = new List<GameObject>();
+
+	#region OPTION_BUTTONS
 
 	/// <summary>
 	/// Instantiates a button for each dialogue option and binds its click callback.
@@ -63,4 +66,6 @@ public class DialogueOptionController : MonoBehaviour
 
 		_buttons.Clear();
 	}
+
+	#endregion
 }

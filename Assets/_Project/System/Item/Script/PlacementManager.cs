@@ -8,11 +8,10 @@ using UnityEngine.InputSystem;
 public class PlacementManager : MonoBehaviour
 {
 
-	private static readonly ContactFilter2D SolidColliderFilter = new ContactFilter2D
+	private static readonly ContactFilter2D _solidColliderFilter = new ContactFilter2D
 	{
 		useTriggers = false
 	};
-
 	[Header("References")]
 	[SerializeField] private Grid _worldGrid;
 	[SerializeField] private SpriteRenderer _ghostRenderer;
@@ -24,7 +23,6 @@ public class PlacementManager : MonoBehaviour
 
 	private readonly List<PlacedPropEntry> _placedProps = new List<PlacedPropEntry>();
 	private readonly Collider2D[] _propOverlapBuffer = new Collider2D[16];
-
 	private ItemInstance _activeItem;
 	private int _activeSlotIndex;
 	private Vector2Int _currentCellSize;
@@ -37,7 +35,123 @@ public class PlacementManager : MonoBehaviour
 	/// </summary>
 	public bool IsPlacementMode => _activeItem?.DataSo != null && _activeItem.DataSo.TryGetProperty<ItemPropertyPlaceable>(out _);
 
-	#region PLACEMENT
+	private readonly struct PlacedPropEntry
+	{
+		public readonly GameObject Instance;
+		public readonly Bounds Footprint;
+
+		public PlacedPropEntry(GameObject instance, Bounds footprint)
+		{
+			Instance = instance;
+			Footprint = footprint;
+		}
+	}
+
+	#region UNITY_LIFECYCLE
+
+	private void Awake()
+	{
+		if (Instance != null && Instance != this)
+		{
+			Destroy(gameObject);
+			return;
+		}
+
+		Instance = this;
+		_mainCamera = Camera.main;
+
+		if (_ghostRenderer != null)
+			_ghostRenderer.enabled = false;
+
+		if (_cellHighlightRenderer != null)
+			_cellHighlightRenderer.enabled = false;
+	}
+
+	private void Start()
+	{
+		if (ItemStoragePlayer.Instance == null)
+			return;
+
+		// 1. Subscribe to both hotbar selection changes and slot content mutations
+		ItemStoragePlayer.Instance.OnActiveSlotIndexChanged += HandleActiveSlotIndexChanged;
+		ItemStoragePlayer.Instance.OnSlotUpdated += HandleSlotUpdated;
+
+		// 2. Sync the initial hotbar slot state on startup
+		UpdateActiveItem(_activeSlotIndex);
+	}
+
+	private void Update()
+	{
+		if (PauseManager.IsGamePaused || _ghostRenderer == null || !_ghostRenderer.enabled)
+			return;
+
+		if (_activeItem?.DataSo == null || Mouse.current == null)
+			return;
+
+		if (!_activeItem.DataSo.TryGetProperty(out ItemPropertyPlaceable placeableProperty))
+			return;
+
+		_mainCamera ??= Camera.main;
+		if (_mainCamera == null)
+			return;
+
+		UpdatePlacementPreview(placeableProperty);
+	}
+
+	private void OnDestroy()
+	{
+		if (Instance == this)
+			Instance = null;
+
+		if (ItemStoragePlayer.Instance != null)
+		{
+			ItemStoragePlayer.Instance.OnActiveSlotIndexChanged -= HandleActiveSlotIndexChanged;
+			ItemStoragePlayer.Instance.OnSlotUpdated -= HandleSlotUpdated;
+		}
+	}
+
+	#endregion
+
+	#region EVENT_HANDLERS
+
+	private void HandleActiveSlotIndexChanged(int slotIndex) => UpdateActiveItem(slotIndex);
+
+	private void HandleSlotUpdated(int slotIndex)
+	{
+		if (slotIndex == _activeSlotIndex)
+			UpdateActiveItem(_activeSlotIndex);
+	}
+
+	#endregion
+
+	#region PLACEMENT_AND_VISUALS
+
+	private void UpdatePlacementPreview(ItemPropertyPlaceable placeableProperty)
+	{
+		// 1. Calculate snapped or freeform target world positions
+		Vector3 placementPosition = GetMouseWorldPosition();
+		if (placeableProperty.SnapToGrid && _worldGrid != null)
+			placementPosition = SnapToGrid(placementPosition);
+
+		Vector3 objectPosition = placementPosition + new Vector3(0f, -0.5f, 0f);
+		Vector3 centerBoxPosition = objectPosition + new Vector3(0f, _currentCellSize.y*0.5f, 0f);
+
+		// 2. Position the preview ghost and optional cell highlight
+		_ghostRenderer.transform.position = objectPosition;
+		if (_cellHighlightRenderer != null)
+			_cellHighlightRenderer.transform.position = centerBoxPosition;
+
+		// 3. Validate placement and tint preview visuals accordingly
+		bool isValid = IsPlacementValid(centerBoxPosition);
+		_ghostRenderer.color = isValid ? new Color(1f, 1f, 1f, 0.7f) : new Color(1f, 1f, 1f, 0.3f);
+
+		if (_cellHighlightRenderer != null)
+			_cellHighlightRenderer.color = isValid ? new Color(0f, 1f, 0f, 0.4f) : new Color(1f, 0f, 0f, 0.4f);
+
+		// 4. Place the item on left click when valid
+		if (isValid && Mouse.current.leftButton.wasPressedThisFrame)
+			PlaceItem(placeableProperty, objectPosition, centerBoxPosition);
+	}
 
 	private void PlaceItem(ItemPropertyPlaceable placeableProperty, Vector3 objectPosition, Vector3 footprintCenter)
 	{
@@ -59,109 +173,6 @@ public class PlacementManager : MonoBehaviour
 		UpdateGhostVisuals();
 	}
 
-	#endregion
-	private readonly struct PlacedPropEntry
-	{
-		public readonly GameObject Instance;
-		public readonly Bounds Footprint;
-
-		public PlacedPropEntry(GameObject instance, Bounds footprint)
-		{
-			Instance = instance;
-			Footprint = footprint;
-		}
-	}
-
-	#region LIFECYCLE
-
-	private void Awake()
-	{
-		if (Instance != null && Instance != this)
-		{
-			Destroy(gameObject);
-			return;
-		}
-		Instance = this;
-
-		_mainCamera = Camera.main;
-
-		if (_ghostRenderer != null)
-			_ghostRenderer.enabled = false;
-
-		if (_cellHighlightRenderer != null)
-			_cellHighlightRenderer.enabled = false;
-	}
-
-	private void Start()
-	{
-		if (ItemStoragePlayer.Instance == null)
-			return;
-
-		// 1. Subscribe to both hotbar selection changes and slot content mutations
-		ItemStoragePlayer.Instance.OnActiveSlotIndexChanged += UpdateActiveItem;
-		ItemStoragePlayer.Instance.OnSlotUpdated += HandleSlotUpdated;
-
-		// 2. Sync the initial hotbar slot state on startup
-		UpdateActiveItem(_activeSlotIndex);
-	}
-
-	private void Update()
-	{
-		if (PauseManager.IsGamePaused || _ghostRenderer == null || !_ghostRenderer.enabled)
-			return;
-
-		if (_activeItem?.DataSo == null || Mouse.current == null)
-			return;
-
-		// 1. Verify the active item still has a placeable property and a valid camera exists
-		if (!_activeItem.DataSo.TryGetProperty<ItemPropertyPlaceable>(out ItemPropertyPlaceable placeableProperty))
-			return;
-
-		_mainCamera ??= Camera.main;
-		if (_mainCamera == null)
-			return;
-
-		// 2. Calculate snapped or freeform target world positions
-		Vector3 placementPosition = GetMouseWorldPosition();
-		if (placeableProperty.SnapToGrid && _worldGrid != null)
-			placementPosition = SnapToGrid(placementPosition);
-
-		Vector3 objectPosition = placementPosition + new Vector3(0f, -0.5f, 0f);
-		Vector3 centerBoxPosition = objectPosition + new Vector3(0f, _currentCellSize.y*0.5f, 0f);
-
-		// 3. Position the preview ghost and optional cell highlight
-		_ghostRenderer.transform.position = objectPosition;
-		if (_cellHighlightRenderer != null)
-			_cellHighlightRenderer.transform.position = centerBoxPosition;
-
-		// 4. Validate placement and tint preview visuals accordingly
-		bool isValid = IsPlacementValid(centerBoxPosition);
-		_ghostRenderer.color = isValid ? new Color(1f, 1f, 1f, 0.7f) : new Color(1f, 1f, 1f, 0.3f);
-
-		if (_cellHighlightRenderer != null)
-			_cellHighlightRenderer.color = isValid ? new Color(0f, 1f, 0f, 0.4f) : new Color(1f, 0f, 0f, 0.4f);
-
-		// 5. Place the item on left click when valid
-		if (isValid && Mouse.current.leftButton.wasPressedThisFrame)
-			PlaceItem(placeableProperty, objectPosition, centerBoxPosition);
-	}
-
-	private void OnDestroy()
-	{
-		if (Instance == this)
-			Instance = null;
-
-		if (ItemStoragePlayer.Instance != null)
-		{
-			ItemStoragePlayer.Instance.OnActiveSlotIndexChanged -= UpdateActiveItem;
-			ItemStoragePlayer.Instance.OnSlotUpdated -= HandleSlotUpdated;
-		}
-	}
-
-	#endregion
-
-	#region VISUALS
-
 	private void UpdateActiveItem(int slotIndex)
 	{
 		if (ItemStoragePlayer.Instance == null)
@@ -170,12 +181,6 @@ public class PlacementManager : MonoBehaviour
 		_activeSlotIndex = slotIndex;
 		_activeItem = ItemStoragePlayer.Instance.GetItem(slotIndex);
 		UpdateGhostVisuals();
-	}
-
-	private void HandleSlotUpdated(int slotIndex)
-	{
-		if (slotIndex == _activeSlotIndex)
-			UpdateActiveItem(_activeSlotIndex);
 	}
 
 	private void UpdateGhostVisuals()
@@ -191,7 +196,7 @@ public class PlacementManager : MonoBehaviour
 			return;
 
 		// 2. Enable and size the ghost preview if the active item is placeable
-		if (_activeItem.DataSo.TryGetProperty<ItemPropertyPlaceable>(out ItemPropertyPlaceable placeableProperty))
+		if (_activeItem.DataSo.TryGetProperty(out ItemPropertyPlaceable placeableProperty))
 		{
 			_ghostRenderer.sprite = _activeItem.DataSo.PrimaryIcon;
 			_ghostRenderer.enabled = true;
@@ -212,8 +217,10 @@ public class PlacementManager : MonoBehaviour
 
 	private bool IsPlacementValid(Vector3 placementPosition)
 	{
-		// 1. Restrict placement to the player's guild interior
-		if (LocationManager.Instance == null || LocationManager.Instance.CurrentLocation != GameLocation.Guild_Player_Interior)
+		// 1. Restrict placement to locations that allow prop placement
+		if (LocationManager.Instance == null
+			|| LocationManager.Instance.CurrentLocation == null
+			|| !LocationManager.Instance.CurrentLocation.AllowPropPlacement)
 			return false;
 
 		// 2. Block placement while clicking over UI elements
@@ -267,7 +274,7 @@ public class PlacementManager : MonoBehaviour
 		if (_propContainer == null)
 			return false;
 
-		int hitCount = Physics2D.OverlapBox(center, size, 0f, SolidColliderFilter, _propOverlapBuffer);
+		int hitCount = Physics2D.OverlapBox(center, size, 0f, _solidColliderFilter, _propOverlapBuffer);
 		for (int i = 0; i < hitCount; i++)
 		{
 			Collider2D hit = _propOverlapBuffer[i];

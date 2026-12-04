@@ -7,6 +7,7 @@ using UnityEngine.Rendering.Universal;
 [RequireComponent(typeof(Light2D))]
 public class LightProp : MonoBehaviour
 {
+	[Header("Schedule Settings")]
 	[SerializeField, Range(0, 23)] private int turnOffHour = 6;
 	[SerializeField, Range(0, 23)] private int turnOnHour = 20;
 
@@ -37,13 +38,12 @@ public class LightProp : MonoBehaviour
 
 		int currentHour = currentTime.Hours;
 
-		// 1. Handle overnight schedules spanning midnight (e.g., 20:00 to 06:00)
+		// Handle overnight schedules spanning midnight (e.g., 20:00 to 06:00) vs. same-day schedules
 		if (turnOnHour > turnOffHour)
 		{
 			_light.enabled = currentHour >= turnOnHour || currentHour < turnOffHour;
 		} else
 		{
-			// 2. Handle daytime schedules within the same day (e.g., 06:00 to 20:00)
 			_light.enabled = currentHour >= turnOnHour && currentHour < turnOffHour;
 		}
 	}

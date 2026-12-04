@@ -30,7 +30,7 @@ public class DungeonUI : MonoBehaviour
 		_dungeonController.OnDungeonStarted += HandleDungeonStarted;
 		_dungeonController.OnDungeonEnded += HandleDungeonEnded;
 		_dungeonController.OnRoundStarted += HandleRoundStarted;
-		_dungeonController.OnEnemiesRemainingChanged += UpdateEnemyCount;
+		_dungeonController.OnEnemiesRemainingChanged += HandleEnemiesRemainingChanged;
 	}
 
 	private void OnDisable()
@@ -41,7 +41,7 @@ public class DungeonUI : MonoBehaviour
 		_dungeonController.OnDungeonStarted -= HandleDungeonStarted;
 		_dungeonController.OnDungeonEnded -= HandleDungeonEnded;
 		_dungeonController.OnRoundStarted -= HandleRoundStarted;
-		_dungeonController.OnEnemiesRemainingChanged -= UpdateEnemyCount;
+		_dungeonController.OnEnemiesRemainingChanged -= HandleEnemiesRemainingChanged;
 	}
 
 	#endregion
@@ -67,7 +67,7 @@ public class DungeonUI : MonoBehaviour
 		EventBus.RequestAnnouncement($"Round {roundNumber} Started!");
 	}
 
-	private void UpdateEnemyCount(int enemyCount)
+	private void HandleEnemiesRemainingChanged(int enemyCount)
 	{
 		if (enemiesRemainingText != null)
 			enemiesRemainingText.text = $"Enemies Remaining: {enemyCount}";

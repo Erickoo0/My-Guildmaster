@@ -19,6 +19,8 @@ public class ResearchTree : ScriptableObject
 	public string ID { get; private set; } = "research_tree";
 	public IReadOnlyList<ResearchNode> ResearchNodesList => _researchNodesList;
 
+	#region PUBLIC_API
+
 	/// <summary>
 	/// Searches the ResearchTree for a ResearchNode with the given ID.
 	/// </summary>
@@ -73,12 +75,13 @@ public class ResearchTree : ScriptableObject
 		return researchNode.CheckPrerequisitesMet(researchLedger);
 	}
 
+	#endregion
+
 #if UNITY_EDITOR
+	#region EDITOR
+
 	private void OnValidate() => ValidateNodeIDs();
 
-	/// <summary>
-	/// Editor safety check for missing or duplicate ResearchNode IDs.
-	/// </summary>
 	private void ValidateNodeIDs()
 	{
 		if (_researchNodesList == null)
@@ -101,5 +104,7 @@ public class ResearchTree : ScriptableObject
 				Debug.LogWarning($"ResearchTree: Duplicate ID for ResearchNode {researchNode.DisplayName}");
 		}
 	}
+
+	#endregion
 #endif
 }

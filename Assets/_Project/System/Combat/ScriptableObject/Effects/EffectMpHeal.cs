@@ -8,6 +8,9 @@ public class EffectMpHeal : Effect
 {
 	[field: SerializeField] public float MpHealBase { get; private set; }
 
+	/// <summary>
+	/// Restores or drains MP on the resolved target's Mana component.
+	/// </summary>
 	public override bool Execute(EffectPayload payload)
 	{
 		// 1. Resolve the target and its Mana component
@@ -37,6 +40,9 @@ public class EffectMpHeal : Effect
 		return false;
 	}
 
+	/// <summary>
+	/// Returns a clone of this MP heal effect.
+	/// </summary>
 	public override Effect Clone()
 	{
 		return new EffectMpHeal

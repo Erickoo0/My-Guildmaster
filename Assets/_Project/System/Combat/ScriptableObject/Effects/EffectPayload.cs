@@ -5,18 +5,15 @@ using UnityEngine;
 /// </summary>
 public struct EffectPayload
 {
-	// Core context
 	public GameObject User;
 	public GameObject Target;
 	public Vector3 TargetPosition;
 
-	// Hit data
 	public Vector2 HitDirection;
 	public Vector2 HitImpactPoint;
 	public HashSet<IDamagable> HitTargets;
 	public bool IsBonusHit;
 
-	// Skill data
 	public SkillDataInstance SkillDataInstance;
 	public float SkillDamageBase;
 
@@ -70,7 +67,16 @@ public struct ProjectileFlightData
 /// <summary>
 /// Elemental or physical category of incoming combat damage.
 /// </summary>
-public enum DamageType { Physical, Fire, Water, Earth, Lightning, Holy, Shadow }
+public enum DamageType
+{
+	Physical,
+	Fire,
+	Water,
+	Earth,
+	Lightning,
+	Holy,
+	Shadow
+}
 
 /// <summary>
 /// Final damage packet passed into IDamagable.TakeDamage.

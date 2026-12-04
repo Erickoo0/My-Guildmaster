@@ -5,13 +5,14 @@ using UnityEngine;
 /// </summary>
 public class Mana : MonoBehaviour
 {
-	[Header("MP Settings")]
-	[SerializeField] private float _mpBase = 100f;
-	[SerializeField] private float _mpPerLvl = 10f;
 
 	[Header("References")]
 	[Tooltip("The actual object the mana component belongs to")]
 	[SerializeField] private GameObject entityRoot;
+
+	[Header("MP Settings")]
+	[SerializeField] private float _mpBase = 100f;
+	[SerializeField] private float _mpPerLvl = 10f;
 
 	private float _mpCurrent;
 
@@ -41,10 +42,9 @@ public class Mana : MonoBehaviour
 	}
 
 	#endregion
-
 	public event Action OnMpUpdated;
 
-	#region MANA_OPERATIONS
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Recalculates maximum MP from the entity's level.

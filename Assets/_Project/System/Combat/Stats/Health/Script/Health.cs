@@ -5,20 +5,20 @@ using UnityEngine;
 /// </summary>
 public class Health : MonoBehaviour
 {
-	[Header("HP Settings")]
-	[SerializeField] private float hpBase = 100f;
-	[SerializeField] private float hpPerLvl = 10f;
-
-	public float HpMax;
 
 	[Header("References")]
 	[Tooltip("The actual object the health component belongs to")]
 	[SerializeField] private GameObject entityRoot;
 
+	[Header("HP Settings")]
+	[SerializeField] private float hpBase = 100f;
+	[SerializeField] private float hpPerLvl = 10f;
+	public float HpMax;
+
 	[Header("Behavior Settings")]
 	[SerializeField] private bool destroyOnDeath = true;
-	private float _hpCurrent;
 
+	private float _hpCurrent;
 	private bool _isDead;
 
 	public float HpCurrent
@@ -62,11 +62,24 @@ public class Health : MonoBehaviour
 	}
 
 	#endregion
-
 	public event Action OnHpUpdated;
 	public event Action OnDeath;
 
-	#region HEALTH_OPERATIONS
+	#region HELPERS
+
+	private void SetDead()
+	{
+		_isDead = true;
+		OnDeath?.Invoke();
+		EventBus.RequestEntityDeathUpdate(entityRoot);
+
+		if (destroyOnDeath)
+			Destroy(entityRoot);
+	}
+
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Recalculates maximum HP from the entity's level.
@@ -100,16 +113,6 @@ public class Health : MonoBehaviour
 	public void HpHealInstant(float hpHealAmount)
 	{
 		HpCurrent += hpHealAmount;
-	}
-
-	private void SetDead()
-	{
-		_isDead = true;
-		OnDeath?.Invoke();
-		EventBus.RequestEntityDeathUpdate(entityRoot);
-
-		if (destroyOnDeath)
-			Destroy(entityRoot);
 	}
 
 	#endregion

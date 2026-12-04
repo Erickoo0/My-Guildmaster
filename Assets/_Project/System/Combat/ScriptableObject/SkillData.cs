@@ -38,6 +38,8 @@ public class SkillData : ScriptableObject
 
 	public int AnimationTag => Animator.StringToHash(Animation.ToString());
 
+	#region LIFECYCLE
+
 #if UNITY_EDITOR
 	protected void OnValidate()
 	{
@@ -48,6 +50,10 @@ public class SkillData : ScriptableObject
 		}
 	}
 #endif
+
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Returns true if all configured requirements for this skill are satisfied by the given context.
@@ -110,8 +116,13 @@ public class SkillData : ScriptableObject
 		// 3. Construct and return the runtime instance
 		return new SkillDataInstance(this, statsBase, effectsClonedList);
 	}
+
+	#endregion
 }
 
+/// <summary>
+/// Animator boolean parameter played while executing a skill.
+/// </summary>
 public enum AnimationBool
 {
 	IsAttacking,

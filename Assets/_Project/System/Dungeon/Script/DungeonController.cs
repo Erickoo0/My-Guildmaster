@@ -7,12 +7,12 @@ using UnityEngine;
 /// </summary>
 public class DungeonController : MonoBehaviour
 {
+
 	[Header("Dungeon Database")]
 	[Tooltip("A list of all biomes/dungeons.")]
 	[SerializeField] private List<DungeonData> dungeonLibrary;
 
 	private DungeonData _currentDungeon;
-
 	private int _currentRound;
 	private DungeonZone _currentZone;
 	private DungeonEnemyTracker _dungeonEnemyTracker;
@@ -26,7 +26,6 @@ public class DungeonController : MonoBehaviour
 	public int TotalEnemiesRemaining =>
 		(_dungeonEnemyTracker != null ? _dungeonEnemyTracker.ActiveEnemyCount : 0) +
 		(_dungeonSpawner != null ? _dungeonSpawner.PendingSpawnCount : 0);
-
 	public event Action OnDungeonStarted;
 	public event Action OnDungeonEnded;
 	public event Action<int> OnRoundStarted;
@@ -44,7 +43,7 @@ public class DungeonController : MonoBehaviour
 	{
 		// 1. Subscribe to location, enemy tracker, and spawner events
 		if (LocationManager.Instance != null)
-			LocationManager.Instance.OnLocationChanged += CheckIfDungeon;
+			LocationManager.Instance.OnLocationChanged += HandleLocationChanged;
 
 		if (_dungeonEnemyTracker != null)
 		{
@@ -55,18 +54,18 @@ public class DungeonController : MonoBehaviour
 		if (_dungeonSpawner != null)
 		{
 			_dungeonSpawner.OnSpawningCompleted += HandleSpawningCompleted;
-			_dungeonSpawner.OnPendingSpawnCountChanged += NotifyEnemiesRemainingChanged;
+			_dungeonSpawner.OnPendingSpawnCountChanged += HandlePendingSpawnCountChanged;
 		}
 
 		// 2. Check current location on startup in case Play starts inside a dungeon
 		if (LocationManager.Instance != null)
-			CheckIfDungeon(LocationManager.Instance.CurrentLocation);
+			HandleLocationChanged(LocationManager.Instance.CurrentLocation);
 	}
 
 	private void OnDestroy()
 	{
 		if (LocationManager.Instance != null)
-			LocationManager.Instance.OnLocationChanged -= CheckIfDungeon;
+			LocationManager.Instance.OnLocationChanged -= HandleLocationChanged;
 
 		if (_dungeonEnemyTracker != null)
 		{
@@ -77,7 +76,7 @@ public class DungeonController : MonoBehaviour
 		if (_dungeonSpawner != null)
 		{
 			_dungeonSpawner.OnSpawningCompleted -= HandleSpawningCompleted;
-			_dungeonSpawner.OnPendingSpawnCountChanged -= NotifyEnemiesRemainingChanged;
+			_dungeonSpawner.OnPendingSpawnCountChanged -= HandlePendingSpawnCountChanged;
 		}
 	}
 
@@ -85,8 +84,15 @@ public class DungeonController : MonoBehaviour
 
 	#region DUNGEON_FLOW
 
-	private void CheckIfDungeon(GameLocation newLocation)
+	private void HandleLocationChanged(GameLocationSo newLocation)
 	{
+		if (newLocation == null)
+		{
+			if (_isDungeonActive)
+				StopAndResetDungeon();
+			return;
+		}
+
 		if (dungeonLibrary == null || dungeonLibrary.Count == 0)
 			return;
 
@@ -207,14 +213,7 @@ public class DungeonController : MonoBehaviour
 	}
 
 	private void HandleTrackerEnemyCountChanged(int _) => NotifyEnemiesRemainingChanged();
-
-	private void NotifyEnemiesRemainingChanged()
-	{
-		if (!_isDungeonActive)
-			return;
-
-		OnEnemiesRemainingChanged?.Invoke(TotalEnemiesRemaining);
-	}
+	private void HandlePendingSpawnCountChanged() => NotifyEnemiesRemainingChanged();
 
 	private void HandleAllEnemiesCleared()
 	{
@@ -246,6 +245,14 @@ public class DungeonController : MonoBehaviour
 		// Advance immediately if the player already killed every spawned enemy before the final wave ended
 		if (_dungeonEnemyTracker == null || _dungeonEnemyTracker.ActiveEnemyCount == 0)
 			TryAdvanceRound();
+	}
+
+	private void NotifyEnemiesRemainingChanged()
+	{
+		if (!_isDungeonActive)
+			return;
+
+		OnEnemiesRemainingChanged?.Invoke(TotalEnemiesRemaining);
 	}
 
 	private void TryAdvanceRound()

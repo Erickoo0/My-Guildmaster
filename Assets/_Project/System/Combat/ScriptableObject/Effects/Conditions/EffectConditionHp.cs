@@ -6,15 +6,33 @@ using UnityEngine;
 [Serializable]
 public class EffectConditionHp : EffectCondition
 {
-	public enum HpContext { User, Target }
+	/// <summary>
+	/// Selects whose Health component is evaluated by this condition.
+	/// </summary>
+	public enum HpContext
+	{
+		User,
+		Target
+	}
 
-	public enum HpValueMode { Flat, Percentage }
+	/// <summary>
+	/// Selects whether HP is compared as a flat amount or normalized percentage.
+	/// </summary>
+	public enum HpValueMode
+	{
+		Flat,
+		Percentage
+	}
 
+	[Header("Condition Settings")]
 	[field: SerializeField] public HpContext Context { get; private set; } = HpContext.Target;
 	[field: SerializeField] public HpValueMode ValueMode { get; private set; } = HpValueMode.Percentage;
 	[field: SerializeField] public ComparisonOperation Operation { get; private set; } = ComparisonOperation.LessThan;
 	[field: SerializeField] public float Value { get; private set; } = 0.5f;
 
+	/// <summary>
+	/// Evaluates the subject's current HP against the configured threshold.
+	/// </summary>
 	public override bool Evaluate(EffectPayload payload)
 	{
 		// 1. Resolve the subject GameObject based on context
@@ -41,6 +59,9 @@ public class EffectConditionHp : EffectCondition
 		return Compare(currentValue, Value, Operation);
 	}
 
+	/// <summary>
+	/// Returns a clone of this HP condition.
+	/// </summary>
 	public override EffectCondition Clone()
 	{
 		return new EffectConditionHp

@@ -5,62 +5,19 @@ using UnityEngine;
 /// </summary>
 public class InteractableDialogue : MonoBehaviour, IInteractable, ISpeaker
 {
+	[Header("Settings")]
 	[SerializeField] private bool _isInteractable = true;
 
 	[Header("Dialogue Data")]
 	[SerializeField] private string _dialogueName;
-
-	[Header("Use either strings or dialogue group")]
+	[Tooltip("Optional inline dialogue lines used when no DialogueGroup asset is assigned.")]
 	[SerializeField] private string[] _dialogueLines;
 	[SerializeField] private DialogueGroup _dialogueGroup;
 
 	private Sprite _dialoguePortrait;
 	private DialogueGroup _runTimeDialogueGroup;
 
-	private void Awake()
-	{
-		// Cache the prop's sprite as its dialogue portrait (checking children as fallback)
-		if (TryGetComponent(out SpriteRenderer spriteRenderer) || (spriteRenderer = GetComponentInChildren<SpriteRenderer>()) != null)
-			_dialoguePortrait = spriteRenderer.sprite;
-	}
-
-	private void OnDestroy()
-	{
-		// Runtime ScriptableObject instances are not auto-destroyed with their owning MonoBehaviour
-		if (_runTimeDialogueGroup != null)
-			Destroy(_runTimeDialogueGroup);
-	}
-
-	public bool CanInteract() =>
-		_isInteractable && (_dialogueGroup != null || (_dialogueLines != null && _dialogueLines.Length > 0));
-
-	public void Interact(ControllerPlayer controllerPlayer)
-	{
-		if (!CanInteract()) return;
-		DialogueManager.Instance?.StartDialogue(this);
-	}
-
-	public string DialogueName => _dialogueName;
-	public Sprite DialoguePortrait => _dialoguePortrait;
-
-	public DialogueGroup CurrentDialogueGroup
-	{
-		get
-		{
-			if (_dialogueGroup != null)
-				return _dialogueGroup;
-
-			if (_runTimeDialogueGroup == null)
-				GenerateRuntimeDialogueGroup();
-
-			return _runTimeDialogueGroup;
-		}
-	}
-
-	/// <summary>
-	/// Enables or disables player interaction with this dialogue prop.
-	/// </summary>
-	public void SetInteractable(bool value) => _isInteractable = value;
+	#region PRIVATE_HELPERS
 
 	private void GenerateRuntimeDialogueGroup()
 	{
@@ -80,4 +37,66 @@ public class InteractableDialogue : MonoBehaviour, IInteractable, ISpeaker
 		// 3. Register the node on the runtime group
 		_runTimeDialogueGroup.DialogueNodes.Add(tempNode);
 	}
+
+	#endregion
+
+	#region PROPERTIES
+
+	public string DialogueName => _dialogueName;
+	public Sprite DialoguePortrait => _dialoguePortrait;
+
+	public DialogueGroup CurrentDialogueGroup
+	{
+		get
+		{
+			if (_dialogueGroup != null)
+				return _dialogueGroup;
+
+			if (_runTimeDialogueGroup == null)
+				GenerateRuntimeDialogueGroup();
+
+			return _runTimeDialogueGroup;
+		}
+	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		// Cache the prop's sprite as its dialogue portrait (checking children as fallback)
+		if (TryGetComponent(out SpriteRenderer spriteRenderer) || (spriteRenderer = GetComponentInChildren<SpriteRenderer>()) != null)
+			_dialoguePortrait = spriteRenderer.sprite;
+	}
+
+	private void OnDestroy()
+	{
+		// Runtime ScriptableObject instances are not auto-destroyed with their owning MonoBehaviour
+		if (_runTimeDialogueGroup != null)
+			Destroy(_runTimeDialogueGroup);
+	}
+
+	#endregion
+
+	#region PUBLIC_API
+
+	public bool CanInteract() =>
+		_isInteractable && (_dialogueGroup != null || (_dialogueLines != null && _dialogueLines.Length > 0));
+
+	/// <summary>
+	/// Starts dialogue for this prop when interaction is allowed.
+	/// </summary>
+	public void Interact(ControllerPlayer controllerPlayer)
+	{
+		if (!CanInteract()) return;
+		DialogueManager.Instance?.StartDialogue(this);
+	}
+
+	/// <summary>
+	/// Enables or disables player interaction with this dialogue prop.
+	/// </summary>
+	public void SetInteractable(bool value) => _isInteractable = value;
+
+	#endregion
 }

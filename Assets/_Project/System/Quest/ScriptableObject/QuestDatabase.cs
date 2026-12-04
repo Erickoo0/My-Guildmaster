@@ -10,9 +10,47 @@ using UnityEditor;
 [CreateAssetMenu(fileName = "QuestDatabase", menuName = "Quest/Quest Database", order = 0)]
 public class QuestDatabase : ScriptableObject
 {
+	[Header("Database")]
 	[SerializeField] private List<QuestSo> questDatabase = new List<QuestSo>();
 
 	private Dictionary<string, QuestSo> _questDictionary;
+
+#if UNITY_EDITOR
+	#region EDITOR
+
+	/// <summary>
+	/// Scans the project for all <see cref="QuestSo"/> assets and rebuilds the serialized list.
+	/// </summary>
+	[ContextMenu("Refresh Database")]
+	public void AutoPopulateDatabase()
+	{
+		// 1. Clear existing list and stale runtime cache
+		questDatabase.Clear();
+		_questDictionary = null;
+
+		// 2. Find every QuestSo asset in the project and sync each questID to its filename
+		string[] guids = AssetDatabase.FindAssets($"t:{nameof(QuestSo)}");
+		foreach (string guid in guids)
+		{
+			string path = AssetDatabase.GUIDToAssetPath(guid);
+			QuestSo quest = AssetDatabase.LoadAssetAtPath<QuestSo>(path);
+
+			if (quest != null && !questDatabase.Contains(quest))
+			{
+				quest.SyncIDFromAssetName();
+				questDatabase.Add(quest);
+			}
+		}
+
+		// 3. Mark dirty so Unity saves the refreshed database
+		EditorUtility.SetDirty(this);
+		Debug.Log($"[QuestDatabase] Successfully auto-populated {questDatabase.Count} quests.");
+	}
+
+	#endregion
+#endif
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Rebuilds the runtime ID-to-quest lookup dictionary from the serialized quest list.
@@ -59,31 +97,5 @@ public class QuestDatabase : ScriptableObject
 		return null;
 	}
 
-#if UNITY_EDITOR
-	[ContextMenu("Refresh Database")]
-	public void AutoPopulateDatabase()
-	{
-		// 1. Clear existing list and stale runtime cache
-		questDatabase.Clear();
-		_questDictionary = null;
-
-		// 2. Find every QuestSo asset in the project and sync each questID to its filename
-		string[] guids = AssetDatabase.FindAssets($"t:{nameof(QuestSo)}");
-		foreach (string guid in guids)
-		{
-			string path = AssetDatabase.GUIDToAssetPath(guid);
-			QuestSo quest = AssetDatabase.LoadAssetAtPath<QuestSo>(path);
-
-			if (quest != null && !questDatabase.Contains(quest))
-			{
-				quest.SyncIDFromAssetName();
-				questDatabase.Add(quest);
-			}
-		}
-
-		// 3. Mark dirty so Unity saves the refreshed database
-		EditorUtility.SetDirty(this);
-		Debug.Log($"[QuestDatabase] Successfully auto-populated {questDatabase.Count} quests.");
-	}
-#endif
+	#endregion
 }

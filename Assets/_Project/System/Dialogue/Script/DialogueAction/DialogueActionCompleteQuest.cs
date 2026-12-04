@@ -7,6 +7,9 @@ public class DialogueActionCompleteQuest : DialogueAction
 {
 	public QuestSo questToComplete;
 
+	/// <summary>
+	/// Completes the configured quest through the active QuestManager.
+	/// </summary>
 	public override void Execute()
 	{
 		if (QuestManager.Instance == null || questToComplete == null) return;

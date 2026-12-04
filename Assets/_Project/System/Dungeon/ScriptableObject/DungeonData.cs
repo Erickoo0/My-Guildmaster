@@ -21,7 +21,7 @@ public struct EnemySpawnWeight
 public class DungeonData : ScriptableObject
 {
 	[Header("Dungeon Metadata")]
-	public GameLocation dungeonLocation;
+	public GameLocationSo dungeonLocation;
 
 	[Header("Round Scaling")]
 	[Min(1)] public int baseEnemyCount = 5;

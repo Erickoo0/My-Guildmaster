@@ -9,11 +9,29 @@ public class PlayerDashState : State<ControllerPlayer>
 {
 	private const float DashSpeedMultiplier = 5f;
 	private const float AfterImageStartingAlpha = 0.7f;
+	private const float AfterImageInterval = 0.04f;
 
-	private float _afterImageInterval = 0.04f;
 	private float _afterImageTimer;
 	private float _dashTime;
 	private float _defaultMoveSpeed;
+
+	#region PRIVATE_HELPERS
+
+	private void SpawnAfterImage()
+	{
+		SpriteRenderer spriteRenderer = controller.PlayerSpriteRenderer;
+		if (spriteRenderer == null || AfterImageManager.Instance == null) return;
+
+		AfterImageManager.Instance.SpawnAfterImage(
+			spriteRenderer.sprite,
+			controller.transform.position,
+			Color.mediumPurple,
+			AfterImageStartingAlpha);
+	}
+
+	#endregion
+
+	#region STATE_LIFECYCLE
 
 	public override void Enter()
 	{
@@ -38,7 +56,7 @@ public class PlayerDashState : State<ControllerPlayer>
 		if (_afterImageTimer <= 0f)
 		{
 			SpawnAfterImage();
-			_afterImageTimer = _afterImageInterval;
+			_afterImageTimer = AfterImageInterval;
 		}
 
 		_afterImageTimer -= Time.deltaTime;
@@ -55,20 +73,9 @@ public class PlayerDashState : State<ControllerPlayer>
 
 	public override void Exit()
 	{
-		// Restore original move speed and clear any queued dash input
 		controller.EntityMover.moveSpeed = _defaultMoveSpeed;
 		controller.DashInput = false;
 	}
 
-	private void SpawnAfterImage()
-	{
-		SpriteRenderer spriteRenderer = controller.PlayerSpriteRenderer;
-		if (spriteRenderer == null || AfterImageManager.Instance == null) return;
-
-		AfterImageManager.Instance.SpawnAfterImage(
-			spriteRenderer.sprite,
-			controller.transform.position,
-			Color.mediumPurple,
-			AfterImageStartingAlpha);
-	}
+	#endregion
 }

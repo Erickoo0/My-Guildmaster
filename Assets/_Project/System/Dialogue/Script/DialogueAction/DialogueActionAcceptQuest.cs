@@ -7,6 +7,9 @@ public class DialogueActionAcceptQuest : DialogueAction
 {
 	public QuestSo questToAccept;
 
+	/// <summary>
+	/// Accepts the configured quest through the active QuestManager.
+	/// </summary>
 	public override void Execute()
 	{
 		if (QuestManager.Instance == null || questToAccept == null) return;

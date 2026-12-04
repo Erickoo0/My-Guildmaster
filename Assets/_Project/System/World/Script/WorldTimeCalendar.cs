@@ -6,6 +6,7 @@ using UnityEngine;
 /// </summary>
 public class WorldTimeCalendar : MonoBehaviour
 {
+
 	[Header("Month Names")]
 	[SerializeField] private string[] monthNames =
 	{
@@ -13,6 +14,24 @@ public class WorldTimeCalendar : MonoBehaviour
 	};
 
 	private int _previousTotalDays = -1;
+	/// <summary>
+	/// Fired after the calendar fields finish updating for a WorldTime tick.
+	/// </summary>
+	public event Action OnCalendarUpdated;
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Returns a formatted multi-line date and time string for UI display.
+	/// </summary>
+	public string GetDate()
+	{
+		return $"{CurrentMonthName}, {CurrentDay}, {CurrentYear}\n{CurrentTime}";
+	}
+
+	#endregion
+
+	#region PROPERTIES
 
 	public int CurrentDay { get; private set; }
 	public int CurrentMonth { get; private set; }
@@ -30,25 +49,28 @@ public class WorldTimeCalendar : MonoBehaviour
 		}
 	}
 
+	#endregion
+
+	#region LIFECYCLE
+
 	private void OnEnable()
 	{
-		EventBus.OnWorldTimeChanged += UpdateCalendar;
+		EventBus.OnWorldTimeChanged += HandleWorldTimeChanged;
 
 		if (WorldTime.HasInitializedTime)
-			UpdateCalendar(this, WorldTime.CurrentWorldTime);
+			HandleWorldTimeChanged(this, WorldTime.CurrentWorldTime);
 	}
 
 	private void OnDisable()
 	{
-		EventBus.OnWorldTimeChanged -= UpdateCalendar;
+		EventBus.OnWorldTimeChanged -= HandleWorldTimeChanged;
 	}
 
-	/// <summary>
-	/// Fired after the calendar fields finish updating for a WorldTime tick.
-	/// </summary>
-	public event Action OnCalendarUpdated;
+	#endregion
 
-	private void UpdateCalendar(object sender, TimeSpan time)
+	#region PRIVATE_HELPERS
+
+	private void HandleWorldTimeChanged(object sender, TimeSpan time)
 	{
 		// 1. Derive 1-based day, month, year, and 24-hour clock string from total elapsed days
 		int totalDaysPassed = Mathf.Max(0, time.Days);
@@ -72,20 +94,14 @@ public class WorldTimeCalendar : MonoBehaviour
 		if (totalDaysPassed != _previousTotalDays)
 		{
 			_previousTotalDays = totalDaysPassed;
-			OnNewDayStarted(sender, time);
+			NotifyNewDayStarted(sender, time);
 		}
 	}
 
-	private void OnNewDayStarted(object sender, TimeSpan time)
+	private void NotifyNewDayStarted(object sender, TimeSpan time)
 	{
 		EventBus.NotifyDayChanged(sender, time);
 	}
 
-	/// <summary>
-	/// Returns a formatted multi-line date and time string for UI display.
-	/// </summary>
-	public string GetDate()
-	{
-		return $"{CurrentMonthName}, {CurrentDay}, {CurrentYear}\n{CurrentTime}";
-	}
+	#endregion
 }

@@ -8,10 +8,12 @@ public class MapTransitioner : MonoBehaviour
 
 	// Shared across all MapTransitioner instances so crossing back and forth cannot rapidly ping-pong
 	private static float _lastTransitionTime = float.NegativeInfinity;
+	[Header("References")]
 	[SerializeField] private BoxCollider2D targetMapBoundry;
 
 	[Header("Cooldown Settings")]
 	[SerializeField, Min(0f)] private float transitionCooldown = 1.5f;
+
 	private CinemachineConfiner2D _confiner;
 
 	private void Awake()

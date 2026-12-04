@@ -15,7 +15,7 @@ public class SkillTreeDatabase : ScriptableObject
 
 	private Dictionary<string, SkillTree> _skillTreeDictionary;
 
-	private void OnEnable() => _skillTreeDictionary = null;
+	#region HELPERS
 
 	private void BuildDictionary()
 	{
@@ -43,6 +43,20 @@ public class SkillTreeDatabase : ScriptableObject
 		}
 	}
 
+	#endregion
+
+	#region LIFECYCLE
+
+	private void OnEnable() => _skillTreeDictionary = null;
+
+#if UNITY_EDITOR
+	private void OnValidate() => _skillTreeDictionary = null;
+#endif
+
+	#endregion
+
+	#region PUBLIC_API
+
 	/// <summary>
 	/// Returns the SkillTree bound to the given SkillData ID, or null if none is registered.
 	/// </summary>
@@ -56,8 +70,9 @@ public class SkillTreeDatabase : ScriptableObject
 	}
 
 #if UNITY_EDITOR
-	private void OnValidate() => _skillTreeDictionary = null;
-
+	/// <summary>
+	/// Scans the project via AssetDatabase and populates the database with all SkillTree assets.
+	/// </summary>
 	[ContextMenu("Refresh Database")]
 	public void AutoPopulateDatabase()
 	{
@@ -83,4 +98,6 @@ public class SkillTreeDatabase : ScriptableObject
 		Debug.Log($"[SkillTreeDatabase] Auto-populated {_skillTreesList.Count} skill trees.");
 	}
 #endif
+
+	#endregion
 }

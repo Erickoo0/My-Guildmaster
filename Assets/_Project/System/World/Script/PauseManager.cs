@@ -12,11 +12,11 @@ public class PauseManager : MonoBehaviour
 {
 
 	private static float _gameplayTime;
+
+	[Header("References")]
 	[SerializeField] private GameObject pauseMenuPanel;
 
 	public static PauseManager Instance { get; private set; }
-
-	public GameObject PauseMenuPanel => pauseMenuPanel;
 	public static bool IsGamePaused { get; private set; }
 
 	/// <summary>
@@ -25,6 +25,7 @@ public class PauseManager : MonoBehaviour
 	/// </summary>
 	public static float GameplayTime => Instance != null ? _gameplayTime : Time.time;
 
+	public GameObject PauseMenuPanel => pauseMenuPanel;
 	/// <summary>
 	/// Fired whenever IsGamePaused changes so AI pathfinding and animations can freeze/resume immediately.
 	/// </summary>
@@ -101,18 +102,27 @@ public class PauseManager : MonoBehaviour
 
 	#region MENU_ACTIONS
 
+	/// <summary>
+	/// Saves the current game state via SaveManager.
+	/// </summary>
 	public void OnSaveButtonClicked()
 	{
 		if (SaveManager.Instance != null)
 			SaveManager.Instance.SaveGame();
 	}
 
+	/// <summary>
+	/// Loads the saved game state via SaveManager.
+	/// </summary>
 	public void OnLoadButtonClicked()
 	{
 		if (SaveManager.Instance != null)
 			SaveManager.Instance.LoadGame();
 	}
 
+	/// <summary>
+	/// Exits play mode in the Editor or quits the built application.
+	/// </summary>
 	public void OnExitButtonClicked()
 	{
 #if UNITY_EDITOR

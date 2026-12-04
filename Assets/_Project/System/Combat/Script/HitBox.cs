@@ -6,8 +6,8 @@ using UnityEngine;
 /// </summary>
 public abstract class HitBox : MonoBehaviour
 {
-	private static int _collisionsLayer = -1;
 
+	private static int _collisionsLayer = -1;
 	[Header("References")]
 	[HideInInspector] public Collider2D EntityCollider;
 
@@ -15,23 +15,41 @@ public abstract class HitBox : MonoBehaviour
 	public LayerMask VictimLayer;
 
 	private CombatContext _combatContext;
-	private bool _enableHitBox;
 	private HitBoxSettings _hitBoxSettings;
+	private bool _isHitBoxEnabled;
 	private bool _isSetup;
 	private int _remainingHits;
 
 	public bool EnableHitBox
 	{
-		get => _enableHitBox;
+		get => _isHitBoxEnabled;
 		set
 		{
-			_enableHitBox = value;
+			_isHitBoxEnabled = value;
 			if (EntityCollider != null)
 				EntityCollider.enabled = value;
 		}
 	}
 
-	#region LIFECYCLE_AND_COLLISION
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Initializes this hitbox with the cast context and hit behavior settings.
+	/// </summary>
+	public virtual void Setup(CombatContext combatContext, HitBoxSettings hitBoxSettings)
+	{
+		_combatContext = combatContext;
+		_hitBoxSettings = hitBoxSettings;
+
+		// Copy hit budget locally so shared settings are not mutated
+		_remainingHits = _hitBoxSettings.MaxEnemiesHit;
+		_hitBoxSettings.InheritedTargetsList ??= new HashSet<IDamagable>();
+		_isSetup = true;
+	}
+
+	#endregion
+
+	#region LIFECYCLE
 
 	protected virtual void Awake()
 	{
@@ -41,7 +59,7 @@ public abstract class HitBox : MonoBehaviour
 			_collisionsLayer = LayerMask.NameToLayer("Collisions");
 
 		if (EntityCollider != null)
-			EntityCollider.enabled = _enableHitBox;
+			EntityCollider.enabled = _isHitBoxEnabled;
 	}
 
 	public void OnTriggerEnter2D(Collider2D other) => OnTriggerStay2D(other);
@@ -51,6 +69,10 @@ public abstract class HitBox : MonoBehaviour
 		if (!EnableHitBox) return;
 		ProcessTarget(other);
 	}
+
+	#endregion
+
+	#region PROTECTED_HOOKS
 
 	/// <summary>
 	/// Validates a target collider, builds the effect payload, executes effects, and updates hit tracking.
@@ -89,14 +111,14 @@ public abstract class HitBox : MonoBehaviour
 		};
 
 		// 4. Execute all configured skill effects
-		bool anyEffectSucceeded = false;
+		bool hasAnyEffectSucceeded = false;
 		if (_combatContext.EffectsList?.Count > 0)
 		{
 			foreach (Effect effect in _combatContext.EffectsList)
 			{
 				if (effect != null && effect.Execute(effectPayload))
 				{
-					anyEffectSucceeded = true;
+					hasAnyEffectSucceeded = true;
 
 					// Record the victim immediately so synchronous chained effects (e.g., instant explosions)
 					// inherit this target in HitTargets and do not double-hit the direct-hit victim
@@ -109,7 +131,7 @@ public abstract class HitBox : MonoBehaviour
 		// 5. Handle wall impacts even if damage effects skipped the wall collider
 		if (isWall)
 		{
-			if (anyEffectSucceeded)
+			if (hasAnyEffectSucceeded)
 				HandlePostHit(other);
 
 			if (_hitBoxSettings.DestroyOnMaxHits)
@@ -118,11 +140,11 @@ public abstract class HitBox : MonoBehaviour
 				Destroy(gameObject);
 			}
 
-			return anyEffectSucceeded;
+			return hasAnyEffectSucceeded;
 		}
 
 		// 6. Process post-hit callbacks and remaining hit budget
-		if (!anyEffectSucceeded) return false;
+		if (!hasAnyEffectSucceeded) return false;
 
 		HandlePostHit(other);
 
@@ -140,26 +162,10 @@ public abstract class HitBox : MonoBehaviour
 		return true;
 	}
 
-	#endregion
-
-	#region SETUP_AND_HOOKS
-
-	/// <summary>
-	/// Initializes this hitbox with the cast context and hit behavior settings.
-	/// </summary>
-	public virtual void Setup(CombatContext combatContext, HitBoxSettings hitBoxSettings)
-	{
-		_combatContext = combatContext;
-		_hitBoxSettings = hitBoxSettings;
-
-		// Copy hit budget locally so shared settings are not mutated
-		_remainingHits = _hitBoxSettings.MaxEnemiesHit;
-		_hitBoxSettings.InheritedTargetsList ??= new HashSet<IDamagable>();
-		_isSetup = true;
-	}
-
 	protected abstract void CalculateImpactPhysics(Collider2D other, out Vector2 knockbackDirection, out Vector2 impactPoint);
-	protected virtual void HandlePostHit(Collider2D other) {}
+
+	protected virtual void HandlePostHit(Collider2D other)
+	{}
 
 	#endregion
 }

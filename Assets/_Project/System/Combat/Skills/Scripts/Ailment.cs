@@ -5,7 +5,7 @@ using UnityEngine;
 /// </summary>
 public class Ailment : MonoBehaviour
 {
-	private readonly float _tickRate = 1f;
+	private const float TickRate = 1f;
 
 	private float _duration;
 	private EntityStats _entityStats;
@@ -36,7 +36,7 @@ public class Ailment : MonoBehaviour
 
 	#endregion
 
-	#region SETUP_AND_REFRESH
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Initializes the ailment on the target and applies any immediate stat modifiers.
@@ -46,7 +46,7 @@ public class Ailment : MonoBehaviour
 		Type = type;
 		Potency = potency;
 		_duration = duration;
-		_tickTimer = _tickRate;
+		_tickTimer = TickRate;
 
 		if (target != null)
 		{
@@ -88,6 +88,10 @@ public class Ailment : MonoBehaviour
 		Potency += addedPotency;
 	}
 
+	#endregion
+
+	#region HELPERS
+
 	private bool IsStrongerPotency(float newPotency)
 	{
 		// Chill and Slow store speed multipliers (< 1), so a lower positive multiplier is a stronger slow
@@ -97,10 +101,6 @@ public class Ailment : MonoBehaviour
 		return newPotency > Potency;
 	}
 
-	#endregion
-
-	#region EFFECT_EXECUTION
-
 	private void ApplyInstantEffects()
 	{
 		if (_entityStats == null || _hasAppliedInstantEffects) return;
@@ -108,7 +108,7 @@ public class Ailment : MonoBehaviour
 		switch (Type)
 		{
 		case AilmentType.Freeze:
-			// Implement later
+			// Freeze behavior is not yet implemented
 			break;
 		case AilmentType.Chill:
 		case AilmentType.Slow:
@@ -131,7 +131,7 @@ public class Ailment : MonoBehaviour
 		switch (Type)
 		{
 		case AilmentType.Freeze:
-			// Implement later
+			// Freeze behavior is not yet implemented
 			break;
 		case AilmentType.Chill:
 		case AilmentType.Slow:
@@ -152,7 +152,7 @@ public class Ailment : MonoBehaviour
 		_tickTimer -= Time.deltaTime;
 		if (_tickTimer > 0f) return;
 
-		_tickTimer += _tickRate;
+		_tickTimer += TickRate;
 
 		if (_statProvider?.EntityHealth != null)
 			_statProvider.EntityHealth.HpCurrent -= Potency;

@@ -8,20 +8,23 @@ using Object = UnityEngine.Object;
 [Serializable]
 public class EffectSpawnVFX : Effect
 {
-	[Header("VFX")]
+	[Header("VFX Settings")]
 	[field: SerializeField] public GameObject Prefab { get; private set; }
 	[field: SerializeField] public float Scale { get; private set; } = 1.0f;
 	[field: SerializeField] public bool AlignToHitDirection { get; private set; } = true;
 	[field: SerializeField] public bool AttachToUser { get; private set; } = true;
 
+	/// <summary>
+	/// Instantiates, scales, and orients the VFX prefab according to the payload's context.
+	/// </summary>
 	public override bool Execute(EffectPayload effectPayload)
 	{
 		if (Prefab == null) return false;
 
 		// 1. Resolve spawn position and optional parent transform safely
-		bool attachToUser = AttachToUser && effectPayload.User != null;
-		Vector3 spawnPosition = attachToUser ? effectPayload.User.transform.position : effectPayload.TargetPosition;
-		Transform vfxParent = attachToUser ? effectPayload.User.transform : null;
+		bool shouldAttachToUser = AttachToUser && effectPayload.User != null;
+		Vector3 spawnPosition = shouldAttachToUser ? effectPayload.User.transform.position : effectPayload.TargetPosition;
+		Transform vfxParent = shouldAttachToUser ? effectPayload.User.transform : null;
 
 		// 2. Instantiate, scale, and schedule cleanup
 		GameObject vfxInstance = Object.Instantiate(Prefab, spawnPosition, Quaternion.identity, vfxParent);
@@ -47,6 +50,9 @@ public class EffectSpawnVFX : Effect
 		return true;
 	}
 
+	/// <summary>
+	/// Returns a clone of this VFX spawn effect.
+	/// </summary>
 	public override Effect Clone()
 	{
 		return new EffectSpawnVFX

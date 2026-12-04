@@ -5,5 +5,8 @@ using System;
 [Serializable]
 public abstract class DialogueAction
 {
+	/// <summary>
+	/// Executes this dialogue action's behavior.
+	/// </summary>
 	public abstract void Execute();
 }

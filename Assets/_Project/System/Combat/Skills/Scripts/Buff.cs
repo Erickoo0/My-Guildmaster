@@ -5,7 +5,7 @@ using UnityEngine;
 /// </summary>
 public class Buff : MonoBehaviour
 {
-	private readonly float _tickRate = 1f;
+	private const float TickRate = 1f;
 
 	private float _amount;
 	private float _amountPerTick;
@@ -15,7 +15,6 @@ public class Buff : MonoBehaviour
 	private Health _health;
 	private bool _isInstant;
 	private Mana _mana;
-
 	private GameObject _receiver;
 	private float _tickTimer;
 
@@ -33,10 +32,10 @@ public class Buff : MonoBehaviour
 		if (!_isInstant)
 		{
 			_tickTimer += Time.deltaTime;
-			if (_tickTimer >= _tickRate)
+			if (_tickTimer >= TickRate)
 			{
 				ApplyTick();
-				_tickTimer -= _tickRate;
+				_tickTimer -= TickRate;
 			}
 		}
 
@@ -48,7 +47,7 @@ public class Buff : MonoBehaviour
 
 	#endregion
 
-	#region SETUP_AND_REFRESH
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Initializes the buff on the receiver, resolves target stat components, and applies instant effects if applicable.
@@ -104,6 +103,10 @@ public class Buff : MonoBehaviour
 		}
 	}
 
+	#endregion
+
+	#region HELPERS
+
 	private void ResolveTargetComponents()
 	{
 		if (_receiver.TryGetComponent(out IStatProvider statProvider))
@@ -152,13 +155,9 @@ public class Buff : MonoBehaviour
 
 	private void RecalculateAmountPerTick()
 	{
-		int totalTicks = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(_durationTimer, 0f)/_tickRate));
+		int totalTicks = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(_durationTimer, 0f)/TickRate));
 		_amountPerTick = _amount/totalTicks;
 	}
-
-	#endregion
-
-	#region EFFECT_EXECUTION
 
 	private void ApplyTick()
 	{

@@ -17,7 +17,9 @@ public class ResearchRewardModifyGameStat : ResearchReward
 
 	public override void ApplyReward()
 	{
-		if (GameFlagManager.Instance == null || _stat == null) return;
+		if (GameFlagManager.Instance == null || _stat == null)
+			return;
+
 		GameFlagManager.Instance.IncrementGameStat(_stat, _value);
 	}
 }

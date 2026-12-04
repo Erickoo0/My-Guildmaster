@@ -13,6 +13,9 @@ public abstract class ModifierSkillBase
 	/// </summary>
 	public virtual int CompilationPriority => 0;
 
+	/// <summary>
+	/// Applies this modifier's mutation to the compiled SkillDataInstance.
+	/// </summary>
 	public abstract void ApplyModifier(SkillDataInstance skillDataInstance);
 
 	/// <summary>
@@ -47,10 +50,10 @@ public abstract class ModifierSkillBase
 	{
 		if (targetType == null || string.IsNullOrWhiteSpace(fieldName)) return null;
 
-		const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+		const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 		while (targetType != null && targetType != typeof(object))
 		{
-			FieldInfo field = targetType.GetField(fieldName, flags);
+			FieldInfo field = targetType.GetField(fieldName, Flags);
 			if (field != null) return field;
 			targetType = targetType.BaseType;
 		}

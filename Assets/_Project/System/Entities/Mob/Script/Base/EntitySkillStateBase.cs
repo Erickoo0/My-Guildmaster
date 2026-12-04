@@ -14,13 +14,12 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 	protected float DefaultDetectionLostRange;
 	protected bool HasTriggered;
 	protected bool IsCasting;
-
-	[Header("References")]
 	protected SkillData SkillDataSource;
 	protected Vector2 SkillDirection;
 	protected SkillTree SkillTree; // Usually null for non-player entities
 
 	private bool _hasOverriddenTargetRange;
+
 	public SkillDataInstance SkillDataInstance { get; private set; }
 	public float SelectionWeight => SkillDataSource != null ? SkillDataSource.SelectionWeight : 0f;
 
@@ -155,12 +154,12 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 		IsCasting = false;
 		controller.SkillController.CastBar?.StopCast();
 
-		// 2. Restore normal animator speed and cancel the skill animation state
+		// 2. Restore normal animator speed, exit the skill animation clip, and clear any spell particle sprites
 		controller.EntityAnimator.animator.speed = 1f;
 		if (SkillDataInstance != null)
 			controller.EntityAnimator.animator.SetBool(SkillDataInstance.AnimationTag, false);
-		controller.EntityAnimator.RequestAnimationCancel();
 		controller.EntityAnimator.animator.Update(0f);
+		controller.EntityAnimator.RequestAnimationCancel();
 
 		// 3. Re-orient toward the target on exit
 		if (TryUpdateAttackDirection())
@@ -182,13 +181,19 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 	}
 
 	/// <summary>
-	/// Implemented by concrete entity skill states to execute the attack when its animation event fires.
+	/// Returns true if all activation requirements for this skill are currently satisfied.
 	/// </summary>
-	protected abstract void HandleAnimationEvent();
+	public bool CheckRequirementsMet(GameObject context) =>
+		SkillDataInstance != null && SkillDataInstance.AreRequirementsMet(context);
 
 	#endregion
 
-	#region SKILL_DATA_AND_HELPERS
+	#region SKILL_HOOKS
+
+	/// <summary>
+	/// Implemented by concrete entity skill states to execute the attack when its animation event fires.
+	/// </summary>
+	protected abstract void HandleAnimationEvent();
 
 	/// <summary>
 	/// Updates <see cref="SkillDirection"/> toward the controller's current target.
@@ -218,11 +223,9 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 		};
 	}
 
-	/// <summary>
-	/// Returns true if all activation requirements for this skill are currently satisfied.
-	/// </summary>
-	public bool CheckRequirementsMet(GameObject context) =>
-		SkillDataInstance != null && SkillDataInstance.AreRequirementsMet(context);
+	#endregion
+
+	#region SKILL_DATA
 
 	private void HandleSkillTreeLedgerChanged(string skillDataID)
 	{

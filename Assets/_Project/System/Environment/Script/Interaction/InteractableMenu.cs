@@ -4,13 +4,17 @@ using UnityEngine;
 /// </summary>
 public class InteractableMenu : MonoBehaviour, IInteractable
 {
-	[SerializeField] private bool _isInteractable = true;
-
 	[Header("References")]
 	[SerializeField] private MenuType _menu;
 
+	[Header("Settings")]
+	[SerializeField] private bool _isInteractable = true;
+
 	public bool CanInteract() => _isInteractable && _menu != MenuType.None;
 
+	/// <summary>
+	/// Requests toggling the configured menu when interaction is allowed.
+	/// </summary>
 	public void Interact(ControllerPlayer controllerPlayer)
 	{
 		if (!CanInteract()) return;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -36,6 +36,14 @@ public class QuestManager : MonoBehaviour, ISaveable
 			questDatabase.SetupDictionary();
 	}
 
+	private void OnEnable()
+	{
+		EventBus.OnUpdateQuestObjectiveRequested += HandleObjectiveUpdate;
+		EventBus.OnEntityDeathRequested += HandleEntityDeath;
+		EventBus.OnGameFlagChanged += HandleGameFlagChanged;
+		EventBus.OnGameStatChanged += HandleGameStatChanged;
+	}
+
 	private void Start()
 	{
 		// Subscribe to player inventory updates so RequirementItem objectives react live to pickups, drops, crafting, and loading
@@ -44,14 +52,6 @@ public class QuestManager : MonoBehaviour, ISaveable
 			_subscribedInventory = ItemStoragePlayer.Instance;
 			_subscribedInventory.OnSlotUpdated += HandleInventorySlotUpdated;
 		}
-	}
-
-	private void OnEnable()
-	{
-		EventBus.OnUpdateQuestObjectiveRequested += HandleObjectiveUpdate;
-		EventBus.OnEntityDeathRequested += HandleEntityDeath;
-		EventBus.OnGameFlagChanged += HandleGameFlagChanged;
-		EventBus.OnGameStatChanged += HandleGameStatChanged;
 	}
 
 	private void OnDisable()
@@ -78,6 +78,9 @@ public class QuestManager : MonoBehaviour, ISaveable
 
 	#region SAVE_AND_LOAD
 
+	/// <summary>
+	/// Serializes active quest progress and completed quest IDs into <paramref name="saveData"/>.
+	/// </summary>
 	public void PopulateSaveData(SaveData saveData)
 	{
 		if (saveData == null)
@@ -105,6 +108,9 @@ public class QuestManager : MonoBehaviour, ISaveable
 		saveData.CompletedQuestsList = _completedQuestHashSet.ToList();
 	}
 
+	/// <summary>
+	/// Restores active and completed quest state from <paramref name="saveData"/>.
+	/// </summary>
 	public void LoadFromSaveData(SaveData saveData)
 	{
 		if (saveData == null)
@@ -147,161 +153,6 @@ public class QuestManager : MonoBehaviour, ISaveable
 
 	#endregion
 
-	#region OBJECTIVE_TRACKING
-
-	private void HandleEntityDeath(GameObject entityRoot)
-	{
-		if (entityRoot == null)
-			return;
-
-		if (entityRoot.TryGetComponent(out ControllerBase entityController))
-		{
-			string targetID = entityController.GetTargetID();
-			if (!string.IsNullOrEmpty(targetID))
-				HandleObjectiveUpdate(targetID, 1);
-		}
-	}
-
-	private void HandleObjectiveUpdate(string targetID, int amount)
-	{
-		if (string.IsNullOrEmpty(targetID) || amount == 0 || _activeQuestDictionary.Count == 0)
-			return;
-
-		bool anyQuestUpdated = false;
-
-		foreach (QuestActive questActive in _activeQuestDictionary.Values)
-		{
-			if (questActive == null || questActive.IsCompleted)
-				continue;
-
-			if (ApplyCountProgressToQuest(questActive, targetID, amount))
-				anyQuestUpdated = true;
-		}
-
-		if (anyQuestUpdated)
-			EventBus.RequestUpdateQuest();
-	}
-
-	private void HandleGameFlagChanged(GameFlagSo changedFlag, bool _)
-	{
-		if (changedFlag == null || _activeQuestDictionary.Count == 0)
-			return;
-
-		// 1. Re-evaluate state objectives and check whether any active quest tracks this flag
-		bool anyQuestChanged = ReevaluateAllStateObjectives();
-		bool anyQuestTracksFlag = HasActiveQuestMatchingRequirement<RequirementGameFlag>(
-			req => req.requiredGameFlag == changedFlag);
-
-		// 2. Refresh UI only when relevant quest state or progress changed
-		if (anyQuestChanged || anyQuestTracksFlag)
-			EventBus.RequestUpdateQuest();
-	}
-
-	private void HandleGameStatChanged(GameStatSo changedStat, int _)
-	{
-		if (changedStat == null || _activeQuestDictionary.Count == 0)
-			return;
-
-		// 1. Re-evaluate state objectives and check whether any active quest displays this stat
-		bool anyQuestChanged = ReevaluateAllStateObjectives();
-		bool anyQuestTracksStat = HasActiveQuestMatchingRequirement<RequirementGameStat>(
-			req => req.requiredGameStat == changedStat);
-
-		// 2. Refresh UI only when relevant quest state or progress changed
-		if (anyQuestChanged || anyQuestTracksStat)
-			EventBus.RequestUpdateQuest();
-	}
-
-	private void HandleInventorySlotUpdated(int _)
-	{
-		if (_activeQuestDictionary.Count == 0)
-			return;
-
-		// 1. Re-evaluate state objectives and check whether any active quest tracks live item counts
-		bool anyQuestChanged = ReevaluateAllStateObjectives();
-		bool anyQuestTracksItem = HasActiveQuestMatchingRequirement<RequirementItem>(_ => true);
-
-		// 2. Refresh UI only when relevant quest state or item counts changed
-		if (anyQuestChanged || anyQuestTracksItem)
-			EventBus.RequestUpdateQuest();
-	}
-
-	private bool ReevaluateAllStateObjectives()
-	{
-		bool anyChanged = false;
-
-		foreach (QuestActive questActive in _activeQuestDictionary.Values)
-		{
-			if (questActive != null && questActive.CheckQuestCompletion())
-				anyChanged = true;
-		}
-
-		return anyChanged;
-	}
-
-	private bool ApplyCountProgressToQuest(QuestActive questActive, string targetID, int amount)
-	{
-		if (questActive?.QuestData?.QuestObjectives == null || string.IsNullOrEmpty(targetID))
-			return false;
-
-		bool updated = false;
-		List<QuestObjectiveBase> objectives = questActive.QuestData.QuestObjectives;
-
-		for (int i = 0; i < objectives.Count; i++)
-		{
-			QuestObjectiveBase objective = objectives[i];
-			if (objective != null && objective.IsCountBased && objective.TargetID == targetID)
-			{
-				if (questActive.AddObjectiveProgress(i, amount))
-					updated = true;
-			}
-		}
-
-		return updated;
-	}
-
-	private void CreditExistingInventoryToQuest(QuestActive newQuest)
-	{
-		if (newQuest == null || ItemStoragePlayer.Instance == null)
-			return;
-
-		// Scan inventory for count-based item objectives ONLY on the newly accepted quest
-		int capacity = ItemStoragePlayer.Instance.StorageCapacity;
-		for (int i = 0; i < capacity; i++)
-		{
-			ItemInstance slotItem = ItemStoragePlayer.Instance.GetItem(i);
-			if (slotItem?.DataSo == null || slotItem.stackSize <= 0)
-				continue;
-
-			ApplyCountProgressToQuest(newQuest, slotItem.DataSo.ItemID, slotItem.stackSize);
-		}
-	}
-
-	private bool HasActiveQuestMatchingRequirement<TRequirement>(Func<TRequirement, bool> predicate)
-		where TRequirement : Requirement
-	{
-		foreach (QuestActive questActive in _activeQuestDictionary.Values)
-		{
-			List<QuestObjectiveBase> objectives = questActive?.QuestData?.QuestObjectives;
-			if (objectives == null)
-				continue;
-
-			for (int i = 0; i < objectives.Count; i++)
-			{
-				if (objectives[i] is QuestObjectiveState stateObj &&
-					stateObj.requirement is TRequirement typedRequirement &&
-					predicate(typedRequirement))
-				{
-					return true;
-				}
-			}
-		}
-
-		return false;
-	}
-
-	#endregion
-
 	#region QUEST_OPERATIONS
 
 	/// <summary>
@@ -309,7 +160,9 @@ public class QuestManager : MonoBehaviour, ISaveable
 	/// </summary>
 	public void AcceptQuest(QuestSo quest)
 	{
-		if (quest == null) return;
+		if (quest == null)
+			return;
+
 		AcceptQuest(quest.QuestID);
 	}
 
@@ -350,7 +203,9 @@ public class QuestManager : MonoBehaviour, ISaveable
 	/// </summary>
 	public void CompleteQuest(QuestSo quest)
 	{
-		if (quest == null) return;
+		if (quest == null)
+			return;
+
 		CompleteQuest(quest.QuestID);
 	}
 
@@ -380,6 +235,9 @@ public class QuestManager : MonoBehaviour, ISaveable
 		EventBus.RequestUpdateQuest();
 	}
 
+	/// <summary>
+	/// Attempts to retrieve an active quest instance by its unique ID.
+	/// </summary>
 	public bool TryGetActiveQuest(string questID, out QuestActive questActive)
 	{
 		if (string.IsNullOrEmpty(questID))
@@ -391,9 +249,167 @@ public class QuestManager : MonoBehaviour, ISaveable
 		return _activeQuestDictionary.TryGetValue(questID, out questActive);
 	}
 
+	/// <summary>
+	/// Returns true if the quest with the given ID has been turned in.
+	/// </summary>
 	public bool CheckQuestCompletion(string questID)
 	{
 		return !string.IsNullOrEmpty(questID) && _completedQuestHashSet.Contains(questID);
+	}
+
+	#endregion
+
+	#region OBJECTIVE_TRACKING
+
+	private void HandleEntityDeath(GameObject entityRoot)
+	{
+		if (entityRoot == null)
+			return;
+
+		if (entityRoot.TryGetComponent(out ControllerBase entityController))
+		{
+			string targetID = entityController.GetTargetID();
+			if (!string.IsNullOrEmpty(targetID))
+				HandleObjectiveUpdate(targetID, 1);
+		}
+	}
+
+	private void HandleObjectiveUpdate(string targetID, int amount)
+	{
+		if (string.IsNullOrEmpty(targetID) || amount == 0 || _activeQuestDictionary.Count == 0)
+			return;
+
+		bool hasQuestUpdated = false;
+
+		foreach (QuestActive questActive in _activeQuestDictionary.Values)
+		{
+			if (questActive == null || questActive.IsCompleted)
+				continue;
+
+			if (ApplyCountProgressToQuest(questActive, targetID, amount))
+				hasQuestUpdated = true;
+		}
+
+		if (hasQuestUpdated)
+			EventBus.RequestUpdateQuest();
+	}
+
+	private void HandleGameFlagChanged(GameFlagSo changedFlag, bool _)
+	{
+		if (changedFlag == null || _activeQuestDictionary.Count == 0)
+			return;
+
+		// 1. Re-evaluate state objectives and check whether any active quest tracks this flag
+		bool hasQuestChanged = ReevaluateAllStateObjectives();
+		bool hasMatchingFlagQuest = HasActiveQuestMatchingRequirement<RequirementGameFlag>(
+			req => req.requiredGameFlag == changedFlag);
+
+		// 2. Refresh UI only when relevant quest state or progress changed
+		if (hasQuestChanged || hasMatchingFlagQuest)
+			EventBus.RequestUpdateQuest();
+	}
+
+	private void HandleGameStatChanged(GameStatSo changedStat, int _)
+	{
+		if (changedStat == null || _activeQuestDictionary.Count == 0)
+			return;
+
+		// 1. Re-evaluate state objectives and check whether any active quest displays this stat
+		bool hasQuestChanged = ReevaluateAllStateObjectives();
+		bool hasMatchingStatQuest = HasActiveQuestMatchingRequirement<RequirementGameStat>(
+			req => req.requiredGameStat == changedStat);
+
+		// 2. Refresh UI only when relevant quest state or progress changed
+		if (hasQuestChanged || hasMatchingStatQuest)
+			EventBus.RequestUpdateQuest();
+	}
+
+	private void HandleInventorySlotUpdated(int _)
+	{
+		if (_activeQuestDictionary.Count == 0)
+			return;
+
+		// 1. Re-evaluate state objectives and check whether any active quest tracks live item counts
+		bool hasQuestChanged = ReevaluateAllStateObjectives();
+		bool hasMatchingItemQuest = HasActiveQuestMatchingRequirement<RequirementItem>(_ => true);
+
+		// 2. Refresh UI only when relevant quest state or item counts changed
+		if (hasQuestChanged || hasMatchingItemQuest)
+			EventBus.RequestUpdateQuest();
+	}
+
+	private bool ReevaluateAllStateObjectives()
+	{
+		bool hasAnyChanged = false;
+
+		foreach (QuestActive questActive in _activeQuestDictionary.Values)
+		{
+			if (questActive != null && questActive.CheckQuestCompletion())
+				hasAnyChanged = true;
+		}
+
+		return hasAnyChanged;
+	}
+
+	private bool ApplyCountProgressToQuest(QuestActive questActive, string targetID, int amount)
+	{
+		if (questActive?.QuestData?.QuestObjectives == null || string.IsNullOrEmpty(targetID))
+			return false;
+
+		bool hasUpdated = false;
+		List<QuestObjectiveBase> objectives = questActive.QuestData.QuestObjectives;
+
+		for (int i = 0; i < objectives.Count; i++)
+		{
+			QuestObjectiveBase objective = objectives[i];
+			if (objective != null && objective.IsCountBased && objective.TargetID == targetID)
+			{
+				if (questActive.AddObjectiveProgress(i, amount))
+					hasUpdated = true;
+			}
+		}
+
+		return hasUpdated;
+	}
+
+	private void CreditExistingInventoryToQuest(QuestActive newQuest)
+	{
+		if (newQuest == null || ItemStoragePlayer.Instance == null)
+			return;
+
+		// Scan inventory for count-based item objectives ONLY on the newly accepted quest
+		int capacity = ItemStoragePlayer.Instance.StorageCapacity;
+		for (int i = 0; i < capacity; i++)
+		{
+			ItemInstance slotItem = ItemStoragePlayer.Instance.GetItem(i);
+			if (slotItem?.DataSo == null || slotItem.stackSize <= 0)
+				continue;
+
+			ApplyCountProgressToQuest(newQuest, slotItem.DataSo.ItemID, slotItem.stackSize);
+		}
+	}
+
+	private bool HasActiveQuestMatchingRequirement<TRequirement>(Func<TRequirement, bool> predicate)
+		where TRequirement : Requirement
+	{
+		foreach (QuestActive questActive in _activeQuestDictionary.Values)
+		{
+			List<QuestObjectiveBase> objectives = questActive?.QuestData?.QuestObjectives;
+			if (objectives == null)
+				continue;
+
+			for (int i = 0; i < objectives.Count; i++)
+			{
+				if (objectives[i] is QuestObjectiveState stateObj &&
+					stateObj.requirement is TRequirement typedRequirement &&
+					predicate(typedRequirement))
+				{
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 
 	#endregion

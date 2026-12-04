@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using Random = UnityEngine.Random;
+
 /// <summary>
 /// Pauses an NPC in place for a short randomized duration after reaching a POI
 /// before returning them to their active scheduled state.
@@ -8,17 +9,23 @@ using Random = UnityEngine.Random;
 [Serializable]
 public class NPCIdleState : BaseNPCIdleState
 {
+	private const float MinIdleTime = 10f;
+	private const float MaxIdleTime = 20f;
 	private float _idleTime;
+
 	private NPCScheduleController _scheduleController;
-	private bool _skipNextIdle = false;
-	private float maxIdleTime = 20f;
-	private float minIdleTime = 10f;
+	private bool _shouldSkipNextIdle = false;
+
+	#region STATE_LIFECYCLE
 
 	/// <summary>
 	/// Causes the next idle period to finish immediately (used when passing through transit doorways).
 	/// </summary>
-	public void SkipNextIdle() => _skipNextIdle = true;
+	public void SkipNextIdle() => _shouldSkipNextIdle = true;
 
+	/// <summary>
+	/// Halts NPC movement and schedules a randomized idle duration unless skipped.
+	/// </summary>
 	public override void Enter()
 	{
 		// 1. Lazily cache the schedule controller reference
@@ -30,31 +37,35 @@ public class NPCIdleState : BaseNPCIdleState
 		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
 
 		// 3. Skip wait after a transit warp, or roll a random idle duration
-		if (_skipNextIdle)
+		if (_shouldSkipNextIdle)
 		{
 			_idleTime = 0f;
-			_skipNextIdle = false;
+			_shouldSkipNextIdle = false;
 		} else
 		{
-			_idleTime = Random.Range(minIdleTime, maxIdleTime);
+			_idleTime = Random.Range(MinIdleTime, MaxIdleTime);
 		}
 	}
 
+	/// <summary>
+	/// Counts down the idle timer and returns the NPC to their scheduled state once elapsed.
+	/// </summary>
 	public override void Update()
 	{
-		if (_idleTime > 0)
+		if (_idleTime > 0f)
 			_idleTime -= Time.deltaTime;
 		else if (_scheduleController != null && _scheduleController.CurrentScheduledState != null)
 			stateMachine.ChangeState(_scheduleController.CurrentScheduledState);
 	}
 
-	public override void PhysicsUpdate() {}
-
-	public override void HandleInput() {}
-
+	/// <summary>
+	/// Clears movement input and records this state as the previous state.
+	/// </summary>
 	public override void Exit()
 	{
 		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 		stateMachine.SetPreviousState(this);
 	}
+
+	#endregion
 }

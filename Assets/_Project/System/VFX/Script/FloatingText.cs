@@ -1,4 +1,4 @@
-﻿using DG.Tweening;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Pool;
@@ -7,28 +7,17 @@ using UnityEngine.Pool;
 /// </summary>
 public class FloatingText : MonoBehaviour
 {
+	[Header("References")]
 	[SerializeField] private TMP_Text textMesh;
+
+	[Header("Settings")]
 	[SerializeField, Min(0.05f)] private float duration = 3f;
+
 	private Sequence _animationSequence;
 	private bool _isReleased;
-
 	private IObjectPool<FloatingText> _pool;
 
-	private void OnEnable()
-	{
-		PauseManager.OnPauseStateChanged += HandlePauseStateChanged;
-	}
-
-	private void OnDisable()
-	{
-		PauseManager.OnPauseStateChanged -= HandlePauseStateChanged;
-		KillActiveSequence();
-	}
-
-	private void OnDestroy()
-	{
-		KillActiveSequence();
-	}
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Initializes and animates this floating number at <paramref name="spawnPosition"/>.
@@ -57,6 +46,41 @@ public class FloatingText : MonoBehaviour
 		Animate();
 	}
 
+	#endregion
+
+	#region LIFECYCLE
+
+	private void OnEnable()
+	{
+		PauseManager.OnPauseStateChanged += HandlePauseStateChanged;
+	}
+
+	private void OnDisable()
+	{
+		PauseManager.OnPauseStateChanged -= HandlePauseStateChanged;
+		KillActiveSequence();
+	}
+
+	private void OnDestroy()
+	{
+		KillActiveSequence();
+	}
+
+	#endregion
+
+	#region HELPERS
+
+	private void HandlePauseStateChanged(bool isPaused)
+	{
+		if (_animationSequence == null || !_animationSequence.IsActive())
+			return;
+
+		if (isPaused)
+			_animationSequence.Pause();
+		else
+			_animationSequence.Play();
+	}
+
 	private void Animate()
 	{
 		float safeDuration = Mathf.Max(0.05f, duration);
@@ -69,17 +93,6 @@ public class FloatingText : MonoBehaviour
 
 		if (PauseManager.IsGamePaused)
 			_animationSequence.Pause();
-	}
-
-	private void HandlePauseStateChanged(bool isPaused)
-	{
-		if (_animationSequence == null || !_animationSequence.IsActive())
-			return;
-
-		if (isPaused)
-			_animationSequence.Pause();
-		else
-			_animationSequence.Play();
 	}
 
 	private void KillActiveSequence()
@@ -104,4 +117,6 @@ public class FloatingText : MonoBehaviour
 		else
 			Destroy(gameObject);
 	}
+
+	#endregion
 }

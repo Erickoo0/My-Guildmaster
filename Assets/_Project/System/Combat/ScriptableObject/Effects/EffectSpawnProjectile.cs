@@ -41,8 +41,11 @@ public class EffectSpawnProjectile : Effect
 	[Header("Impact Effects")]
 	[SerializeReference, SubclassSelector] public List<Effect> EffectsList = new List<Effect>();
 
-	public override List<Effect> GetNestedEffects() => EffectsList;
+	#region EFFECT_EXECUTION
 
+	/// <summary>
+	/// Fires a single projectile volley or starts a multi-volley barrage coroutine from the caster.
+	/// </summary>
 	public override bool Execute(EffectPayload effectPayload)
 	{
 		if (Prefab == null || effectPayload.User == null) return false;
@@ -70,6 +73,9 @@ public class EffectSpawnProjectile : Effect
 		return SpawnVolley(effectPayload, firePoint, false);
 	}
 
+	/// <summary>
+	/// Returns a deep clone of this projectile effect, its flight curve, and its nested impact effects.
+	/// </summary>
 	public override Effect Clone()
 	{
 		return new EffectSpawnProjectile
@@ -93,8 +99,16 @@ public class EffectSpawnProjectile : Effect
 	}
 
 	/// <summary>
-	/// Spawns a single volley/spread of projectiles.
-	/// Recalculates fire-point position each volley so moving entities fire from their current location mid-barrage.
+	/// Exposes nested impact effects so skill-tree modifiers can modify them.
+	/// </summary>
+	public override List<Effect> GetNestedEffects() => EffectsList;
+
+	#endregion
+
+	#region HELPERS
+
+	/// <summary>
+	/// Spawns a single volley/spread of projectiles, recalculating the fire-point origin each volley.
 	/// </summary>
 	private bool SpawnVolley(EffectPayload effectPayload, FirePoint firePoint, bool isBonusHit)
 	{
@@ -113,11 +127,10 @@ public class EffectSpawnProjectile : Effect
 		if (distance < 1f) distance = 100f;
 
 		// 3. Share one hit-target list across the volley when multi-projectile hits are disabled
-		//    so both the initial volley and subsequent barrages hit each enemy at most once per volley
 		HashSet<IDamagable> sharedVolleyHitTargets = AllowMultiProjectileHit ? null : new HashSet<IDamagable>();
 
-		// 4. Spawn each projectile distributed across the spread arc
-		bool anySpawned = false;
+		// 4. Spawn each projectile distributed evenly across the spread arc
+		bool hasSpawnedAny = false;
 		int projectileCount = Mathf.Max(1, Mathf.RoundToInt(ProjectileCount));
 		int primaryProjectileIndex = projectileCount/2;
 
@@ -135,52 +148,65 @@ public class EffectSpawnProjectile : Effect
 				).normalized;
 			Vector3 rotatedTargetPosition = spawnPosition + projectileDirection*distance;
 
-			GameObject projectileInstance = Object.Instantiate(Prefab, spawnPosition, Quaternion.identity);
-			projectileInstance.transform.localScale *= Scale;
+			// When multi-projectile hits are enabled, non-center projectiles bypass invulnerability frames
+			// while the center projectile triggers standard hit feedback
+			bool isProjectileBonusHit = isBonusHit || effectPayload.IsBonusHit || (AllowMultiProjectileHit && i != primaryProjectileIndex);
 
-			if (!projectileInstance.TryGetComponent(out Projectile projectileComponent))
-			{
-				Debug.LogError($"[EffectSpawnProjectile] Prefab '{Prefab.name}' does not have a Projectile component.");
-				Object.Destroy(projectileInstance);
-				continue;
-			}
-
-			// When multi-projectile hits are enabled, non-center projectiles in the first volley
-			// bypass invulnerability frames so all projectiles in the spread can hit the same enemy,
-			// while the center projectile still triggers normal hit flash/squash/i-frame feedback
-			bool projectileIsBonusHit = isBonusHit || effectPayload.IsBonusHit || (AllowMultiProjectileHit && i != primaryProjectileIndex);
-
-			CombatContext combatContext = new CombatContext
-			{
-				User = effectPayload.User,
-				EffectsList = EffectsList,
-				SkillDataInstance = effectPayload.SkillDataInstance,
-				SkillDamageBase = effectPayload.SkillDamageBase,
-				IsBonusHit = projectileIsBonusHit
-			};
-
-			HitBoxSettings hitBoxSettings = new HitBoxSettings
-			{
-				MaxEnemiesHit = MaxEnemiesHit,
-				HitOncePerTarget = HitOncePerTarget,
-				DestroyOnMaxHits = DestroyOnMaxHits,
-				InheritedTargetsList = sharedVolleyHitTargets
-			};
-
-			ProjectileFlightData projectileFlightData = new ProjectileFlightData
-			{
-				TargetPosition = rotatedTargetPosition,
-				Speed = Speed,
-				Duration = Duration,
-				MaxHeight = ProjectileHeight,
-				Curve = ProjectileCurve,
-				Scale = Scale
-			};
-
-			projectileComponent.Setup(combatContext, hitBoxSettings, projectileFlightData);
-			anySpawned = true;
+			if (SpawnSingleProjectile(effectPayload, spawnPosition, rotatedTargetPosition, isProjectileBonusHit, sharedVolleyHitTargets))
+				hasSpawnedAny = true;
 		}
 
-		return anySpawned;
+		return hasSpawnedAny;
 	}
+
+	private bool SpawnSingleProjectile(
+		EffectPayload effectPayload,
+		Vector3 spawnPosition,
+		Vector3 targetPosition,
+		bool isProjectileBonusHit,
+		HashSet<IDamagable> sharedVolleyHitTargets
+	)
+	{
+		GameObject projectileInstance = Object.Instantiate(Prefab, spawnPosition, Quaternion.identity);
+		projectileInstance.transform.localScale *= Scale;
+
+		if (!projectileInstance.TryGetComponent(out Projectile projectileComponent))
+		{
+			Debug.LogError($"[EffectSpawnProjectile] Prefab '{Prefab.name}' does not have a Projectile component.");
+			Object.Destroy(projectileInstance);
+			return false;
+		}
+
+		CombatContext combatContext = new CombatContext
+		{
+			User = effectPayload.User,
+			EffectsList = EffectsList,
+			SkillDataInstance = effectPayload.SkillDataInstance,
+			SkillDamageBase = effectPayload.SkillDamageBase,
+			IsBonusHit = isProjectileBonusHit
+		};
+
+		HitBoxSettings hitBoxSettings = new HitBoxSettings
+		{
+			MaxEnemiesHit = MaxEnemiesHit,
+			HitOncePerTarget = HitOncePerTarget,
+			DestroyOnMaxHits = DestroyOnMaxHits,
+			InheritedTargetsList = sharedVolleyHitTargets
+		};
+
+		ProjectileFlightData projectileFlightData = new ProjectileFlightData
+		{
+			TargetPosition = targetPosition,
+			Speed = Speed,
+			Duration = Duration,
+			MaxHeight = ProjectileHeight,
+			Curve = ProjectileCurve,
+			Scale = Scale
+		};
+
+		projectileComponent.Setup(combatContext, hitBoxSettings, projectileFlightData);
+		return true;
+	}
+
+	#endregion
 }

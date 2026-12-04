@@ -28,6 +28,9 @@ public enum EffectConditionContext
 [Serializable]
 public abstract class EffectCondition
 {
+	/// <summary>
+	/// Evaluates whether this condition is satisfied for the given payload.
+	/// </summary>
 	public abstract bool Evaluate(EffectPayload payload);
 
 	/// <summary>
@@ -62,6 +65,9 @@ public class EffectConditionRequirement : EffectCondition
 	[SerializeReference, SubclassSelector] public Requirement Requirement;
 	[field: SerializeField] public EffectConditionContext Context { get; private set; } = EffectConditionContext.User;
 
+	/// <summary>
+	/// Evaluates the wrapped Requirement against the configured payload context.
+	/// </summary>
 	public override bool Evaluate(EffectPayload payload)
 	{
 		GameObject context = Context == EffectConditionContext.User ? payload.User : payload.Target;
@@ -71,6 +77,9 @@ public class EffectConditionRequirement : EffectCondition
 		return Requirement.IsMet(context);
 	}
 
+	/// <summary>
+	/// Returns a shallow clone of this requirement condition.
+	/// </summary>
 	public override EffectCondition Clone()
 	{
 		return new EffectConditionRequirement

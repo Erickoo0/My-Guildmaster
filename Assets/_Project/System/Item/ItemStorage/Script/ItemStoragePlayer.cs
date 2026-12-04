@@ -6,6 +6,8 @@ using UnityEngine;
 /// </summary>
 public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 {
+
+	[Header("References")]
 	public GameObject DefaultItemObjectPrefab;
 	public ItemDatabase ItemDatabase;
 
@@ -16,15 +18,26 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 
 	public static ItemStoragePlayer Instance { get; private set; }
 	public int ActiveSlotIndex { get; private set; }
-
+	public event Action<int> OnSlotUpdated;
 	public int StorageCapacity => _inventoryItemsList != null ? _inventoryItemsList.Length : Mathf.Max(1, _inventorySize);
 	public bool CanDropToWorld => true;
-
-	public event Action<int> OnSlotUpdated;
 	public event Action<ItemInstance> OnItemAddedToInventory;
 	public event Action<int> OnActiveSlotIndexChanged;
 
-	#region LIFECYCLE
+	#region PRIVATE_HELPERS
+
+	private void SetupInventory()
+	{
+		_inventorySize = Mathf.Max(1, _inventorySize);
+		_inventoryItemsList = new ItemInstance[_inventorySize];
+		ActiveSlotIndex = 0;
+
+		OnActiveSlotIndexChanged?.Invoke(ActiveSlotIndex);
+	}
+
+	#endregion
+
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -33,6 +46,7 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 			Destroy(gameObject);
 			return;
 		}
+
 		Instance = this;
 
 		if (ItemDatabase != null)
@@ -45,15 +59,6 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 	{
 		if (Instance == this)
 			Instance = null;
-	}
-
-	private void SetupInventory()
-	{
-		_inventorySize = Mathf.Max(1, _inventorySize);
-		_inventoryItemsList = new ItemInstance[_inventorySize];
-		ActiveSlotIndex = 0;
-
-		OnActiveSlotIndexChanged?.Invoke(ActiveSlotIndex);
 	}
 
 	#endregion
@@ -300,6 +305,9 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 
 	#region SAVE_AND_LOAD
 
+	/// <summary>
+	/// Serializes all occupied inventory slots into <paramref name="saveData"/>.
+	/// </summary>
 	public void PopulateSaveData(SaveData saveData)
 	{
 		if (saveData == null || _inventoryItemsList == null)
@@ -325,6 +333,9 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 		saveData.SavedSlotList = savedSlots;
 	}
 
+	/// <summary>
+	/// Rebuilds inventory slots from <paramref name="saveData"/> and notifies UI listeners.
+	/// </summary>
 	public void LoadFromSaveData(SaveData saveData)
 	{
 		if (saveData == null)

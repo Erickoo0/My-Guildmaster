@@ -42,8 +42,8 @@ public class FloatingManager : MonoBehaviour
 			);
 	}
 
-	private void OnEnable() => EventBus.OnFloatingTextRequested += SpawnFloatingNumber;
-	private void OnDisable() => EventBus.OnFloatingTextRequested -= SpawnFloatingNumber;
+	private void OnEnable() => EventBus.OnFloatingTextRequested += HandleFloatingTextRequested;
+	private void OnDisable() => EventBus.OnFloatingTextRequested -= HandleFloatingTextRequested;
 
 	private void OnDestroy()
 	{
@@ -54,7 +54,7 @@ public class FloatingManager : MonoBehaviour
 
 	#region SPAWNING
 
-	private void SpawnFloatingNumber(int amount, Vector3 position)
+	private void HandleFloatingTextRequested(int amount, Vector3 position)
 	{
 		if (textPrefab == null || _textPool == null)
 			return;
@@ -88,6 +88,10 @@ public class FloatingManager : MonoBehaviour
 		finalColor.a = baseColor.a;
 		return finalColor;
 	}
+
+	#endregion
+
+	#region POOLING
 
 	private FloatingText CreatePooledItem() => Instantiate(textPrefab, transform);
 

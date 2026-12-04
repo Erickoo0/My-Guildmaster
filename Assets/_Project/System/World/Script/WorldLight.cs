@@ -8,42 +8,15 @@ using UnityEngine.Rendering.Universal;
 [RequireComponent(typeof(Light2D))]
 public class WorldLight : MonoBehaviour
 {
+	[Header("References")]
 	[SerializeField] private WorldTime worldTime;
+
+	[Header("Settings")]
 	[SerializeField] private Gradient gradient;
 
 	private Light2D _light2D;
 
-	private void Awake()
-	{
-		_light2D = GetComponent<Light2D>();
-	}
-
-	private void OnEnable()
-	{
-		if (_light2D == null) _light2D = GetComponent<Light2D>();
-
-		if (Application.isPlaying)
-		{
-			EventBus.OnWorldTimeChanged += UpdateWorldLight;
-
-			if (WorldTime.HasInitializedTime)
-				UpdateWorldLight(this, WorldTime.CurrentWorldTime);
-		} else
-		{
-			RefreshLights();
-		}
-	}
-
-	private void OnDisable()
-	{
-		if (Application.isPlaying)
-			EventBus.OnWorldTimeChanged -= UpdateWorldLight;
-	}
-
-	private void OnValidate()
-	{
-		RefreshLights();
-	}
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Updates the light color in Edit Mode using WorldTime's starting hour preview.
@@ -60,19 +33,60 @@ public class WorldLight : MonoBehaviour
 		}
 	}
 
-	private void UpdateWorldLight(object sender, TimeSpan time)
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		_light2D = GetComponent<Light2D>();
+	}
+
+	private void OnEnable()
+	{
+		if (_light2D == null) _light2D = GetComponent<Light2D>();
+
+		if (Application.isPlaying)
+		{
+			EventBus.OnWorldTimeChanged += HandleWorldTimeChanged;
+
+			if (WorldTime.HasInitializedTime)
+				HandleWorldTimeChanged(this, WorldTime.CurrentWorldTime);
+		} else
+		{
+			RefreshLights();
+		}
+	}
+
+	private void OnDisable()
+	{
+		if (Application.isPlaying)
+			EventBus.OnWorldTimeChanged -= HandleWorldTimeChanged;
+	}
+
+#if UNITY_EDITOR
+	private void OnValidate()
+	{
+		RefreshLights();
+	}
+#endif
+
+	#endregion
+
+	#region PRIVATE_HELPERS
+
+	private void HandleWorldTimeChanged(object sender, TimeSpan time)
 	{
 		if (_light2D == null || gradient == null) return;
 
 		_light2D.color = gradient.Evaluate(PercentOfDay(time));
 	}
 
-	/// <summary>
-	/// Converts a cumulative world timestamp into a normalized [0, 1) fraction of the current day.
-	/// </summary>
 	private float PercentOfDay(TimeSpan time)
 	{
 		float minutesInCurrentDay = Mathf.Repeat((float)time.TotalMinutes, WorldTimeConstants.MinutesInDay);
 		return minutesInCurrentDay/WorldTimeConstants.MinutesInDay;
 	}
+
+	#endregion
 }

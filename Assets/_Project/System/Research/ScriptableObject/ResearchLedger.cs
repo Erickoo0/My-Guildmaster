@@ -2,33 +2,40 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
-/// Runtime/Save Class. Holds a list of unlocked ResearchNode IDs.
-/// Links unlocked node records to ResearchNode.ID in the ResearchTree.
+/// Runtime/save data holding unlocked ResearchNode IDs and active research progress for a ResearchTree.
 /// </summary>
 [Serializable]
 public class ResearchLedger
 {
 	[SerializeField] private string _researchTreeID;
 	[SerializeField] private List<string> _unlockedResearchNodeIDs = new List<string>();
-
 	[SerializeField] private string _activeResearchNodeID;
 	[SerializeField] private float _currentResearchProgress;
 
-	// Constructor
+	#region CONSTRUCTORS
+
+	/// <summary>
+	/// Initializes a new ledger associated with <paramref name="researchTreeID"/>.
+	/// </summary>
 	public ResearchLedger(string researchTreeID)
 	{
 		_researchTreeID = researchTreeID;
 		_unlockedResearchNodeIDs = new List<string>();
 	}
 
-	public string ActiveResearchNodeID => _activeResearchNodeID;
-	public float CurrentResearchProgress => _currentResearchProgress;
+	#endregion
 
 	public string ResearchTreeID => _researchTreeID;
 	public IReadOnlyList<string> UnlockedResearchNodeIDs => _unlockedResearchNodeIDs;
-
+	public string ActiveResearchNodeID => _activeResearchNodeID;
+	public float CurrentResearchProgress => _currentResearchProgress;
 	public bool IsResearching => !string.IsNullOrWhiteSpace(_activeResearchNodeID);
 
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Sets the active research node and resets accumulated progress to zero.
+	/// </summary>
 	public void SetActiveResearch(string researchNodeID)
 	{
 		if (string.IsNullOrWhiteSpace(researchNodeID))
@@ -38,6 +45,9 @@ public class ResearchLedger
 		_currentResearchProgress = 0f;
 	}
 
+	/// <summary>
+	/// Advances the active research progress timer by <paramref name="deltaTime"/>.
+	/// </summary>
 	public void AddResearchProgress(float deltaTime)
 	{
 		if (!IsResearching || deltaTime <= 0f)
@@ -46,6 +56,9 @@ public class ResearchLedger
 		_currentResearchProgress += deltaTime;
 	}
 
+	/// <summary>
+	/// Clears the currently active research node and resets progress.
+	/// </summary>
 	public void ClearActiveResearch()
 	{
 		_activeResearchNodeID = null;
@@ -57,7 +70,6 @@ public class ResearchLedger
 	/// </summary>
 	public bool CheckResearchNodeUnlocked(string researchNodeID)
 	{
-		// Safety Check
 		if (string.IsNullOrWhiteSpace(researchNodeID) || _unlockedResearchNodeIDs == null)
 			return false;
 
@@ -65,13 +77,10 @@ public class ResearchLedger
 	}
 
 	/// <summary>
-	/// Marks a ResearchNode as unlocked.
-	/// ResearchManager will handle the rest.
+	/// Marks a ResearchNode as unlocked in the ledger.
 	/// </summary>
-	/// <param name="researchNodeID"></param>
 	public void UnlockResearchNode(string researchNodeID)
 	{
-		// Safety Check
 		if (string.IsNullOrWhiteSpace(researchNodeID))
 			return;
 
@@ -84,6 +93,9 @@ public class ResearchLedger
 		_unlockedResearchNodeIDs.Add(researchNodeID);
 	}
 
+	/// <summary>
+	/// Returns the total number of unlocked research nodes recorded in this ledger.
+	/// </summary>
 	public int GetTotalUnlockedResearchNodes()
 	{
 		if (_unlockedResearchNodeIDs == null)
@@ -91,4 +103,6 @@ public class ResearchLedger
 
 		return _unlockedResearchNodeIDs.Count;
 	}
+
+	#endregion
 }

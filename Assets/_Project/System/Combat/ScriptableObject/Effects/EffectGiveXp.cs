@@ -8,6 +8,9 @@ public class EffectGiveXp : Effect
 {
 	[field: SerializeField] public int Amount { get; private set; }
 
+	/// <summary>
+	/// Awards the configured XP amount to the resolved target's Level component.
+	/// </summary>
 	public override bool Execute(EffectPayload payload)
 	{
 		GameObject target = payload.ResolveTarget();
@@ -22,6 +25,9 @@ public class EffectGiveXp : Effect
 		return false;
 	}
 
+	/// <summary>
+	/// Returns a clone of this XP grant effect.
+	/// </summary>
 	public override Effect Clone()
 	{
 		return new EffectGiveXp

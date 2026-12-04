@@ -6,20 +6,22 @@ using UnityEngine.InputSystem;
 /// </summary>
 public class SkillControllerPlayer : SkillControllerBase
 {
-	[Header("SkillControllerPlayer Skill Loadout")]
+	[Header("Player Skill Loadout")]
 	[Tooltip("Slot 0: M1, Slot 1: Q, Slot 2: E, Slot 3: R, Slot 4: F")]
 	[SerializeReference, SubclassSelector] private List<PlayerSkillStateBase> _skillSlots = new List<PlayerSkillStateBase>(5);
-	private ControllerPlayer _controllerPlayer;
 
-	private bool[] _skillKeyHeld;
+	private ControllerPlayer _controllerPlayer;
+	private bool[] _isSkillKeyHeld;
 
 	public IReadOnlyList<PlayerSkillStateBase> SkillSlots => _skillSlots;
+
+	#region LIFECYCLE
 
 	protected override void Awake()
 	{
 		base.Awake();
 		_controllerPlayer = GetComponent<ControllerPlayer>();
-		_skillKeyHeld = new bool[Mathf.Max(5, _skillSlots?.Count ?? 0)];
+		_isSkillKeyHeld = new bool[Mathf.Max(5, _skillSlots?.Count ?? 0)];
 	}
 
 	private void Start()
@@ -38,6 +40,10 @@ public class SkillControllerPlayer : SkillControllerBase
 			skillState?.OnDestroy();
 	}
 
+	#endregion
+
+	#region PUBLIC_API
+
 	/// <summary>
 	/// Updates key hold tracking and enters the requested skill state if placement mode, state, cooldown, and mana checks pass.
 	/// </summary>
@@ -50,8 +56,8 @@ public class SkillControllerPlayer : SkillControllerBase
 		// Always clear key-held state on release so entering placement mode cannot leave a slot stuck
 		if (context.canceled)
 		{
-			if (skillKeyIndex < _skillKeyHeld.Length)
-				_skillKeyHeld[skillKeyIndex] = false;
+			if (skillKeyIndex < _isSkillKeyHeld.Length)
+				_isSkillKeyHeld[skillKeyIndex] = false;
 			return;
 		}
 
@@ -60,8 +66,8 @@ public class SkillControllerPlayer : SkillControllerBase
 			return;
 
 		// 3. Track held input state and only trigger casts on performed callbacks
-		if ((context.started || context.performed) && skillKeyIndex < _skillKeyHeld.Length)
-			_skillKeyHeld[skillKeyIndex] = true;
+		if ((context.started || context.performed) && skillKeyIndex < _isSkillKeyHeld.Length)
+			_isSkillKeyHeld[skillKeyIndex] = true;
 
 		if (!context.performed) return;
 
@@ -93,9 +99,11 @@ public class SkillControllerPlayer : SkillControllerBase
 	/// </summary>
 	public bool IsSkillKeyHeld(int skillKeyIndex)
 	{
-		if (_skillKeyHeld == null || skillKeyIndex < 0 || skillKeyIndex >= _skillKeyHeld.Length)
+		if (_isSkillKeyHeld == null || skillKeyIndex < 0 || skillKeyIndex >= _isSkillKeyHeld.Length)
 			return false;
 
-		return _skillKeyHeld[skillKeyIndex];
+		return _isSkillKeyHeld[skillKeyIndex];
 	}
+
+	#endregion
 }

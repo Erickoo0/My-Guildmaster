@@ -7,6 +7,7 @@ using UnityEngine;
 [Serializable]
 public abstract class EntityKiteStateBase : EntityActionStateBase
 {
+	[Header("Kite Settings")]
 	[SerializeField] protected float kittingThreshold = 3f;
 	[SerializeField] protected float preferredDistance = 5f;
 	[SerializeField] protected float recheckPathInterval = 0.4f;

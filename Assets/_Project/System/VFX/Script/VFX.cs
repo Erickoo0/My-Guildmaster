@@ -11,16 +11,13 @@ public class VFX : MonoBehaviour
 	private ParticleSystem _particleSystem;
 	private IObjectPool<VFX> _pool;
 
+	#region LIFECYCLE
+
 	private void Awake() => CacheParticleSystem();
 
 	private void OnEnable()
 	{
 		PauseManager.OnPauseStateChanged += HandlePauseStateChanged;
-	}
-
-	private void OnDisable()
-	{
-		PauseManager.OnPauseStateChanged -= HandlePauseStateChanged;
 	}
 
 	// Automatically called when the ParticleSystem finishes (requires Stop Action = Callback)
@@ -36,6 +33,15 @@ public class VFX : MonoBehaviour
 		else
 			Destroy(gameObject);
 	}
+
+	private void OnDisable()
+	{
+		PauseManager.OnPauseStateChanged -= HandlePauseStateChanged;
+	}
+
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Links this VFX instance to its owning object pool.
@@ -64,6 +70,10 @@ public class VFX : MonoBehaviour
 			_particleSystem.Pause(true);
 	}
 
+	#endregion
+
+	#region HELPERS
+
 	private void HandlePauseStateChanged(bool isPaused)
 	{
 		if (_particleSystem == null)
@@ -80,4 +90,6 @@ public class VFX : MonoBehaviour
 		if (_particleSystem == null)
 			_particleSystem = GetComponent<ParticleSystem>();
 	}
+
+	#endregion
 }

@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
+/// <summary>
+/// List mutation operation performed by ModifierSkillBehavior on a skill's effect list.
+/// </summary>
 public enum BehaviorOperation
 {
 	Append,
@@ -25,16 +28,16 @@ public class ModifierSkillBehavior : ModifierSkillBase
 
 	[Header("Stack Behavior")]
 	[SerializeField] private bool _stackOnExisting = false;
-	[SerializeField, EffectFieldSelector("_effectTypeFromList")]
-	private string _stackParameter;
+	[EffectFieldSelector("_effectTypeFromList")]
+	[SerializeField] private string _stackParameter;
 	[SerializeField] private float _stackValue;
 
 	[Header("Targeting")]
 	[Tooltip("If true, targets a nested effect list (like On-Hit effects) instead of the root skill cast.")]
 	[SerializeField] private bool _targetNestedEffect = false;
-	[SerializeField, EffectTypeSelector] private string _targetEffectTypeID;
+	[EffectTypeSelector]
+	[SerializeField] private string _targetEffectTypeID;
 
-	// Reflection cache
 	[NonSerialized] private FieldInfo _cachedStackField;
 	[NonSerialized] private string _cachedStackParameter;
 	[NonSerialized] private Type _cachedStackType;
@@ -44,6 +47,9 @@ public class ModifierSkillBehavior : ModifierSkillBase
 
 	#region MODIFIER_APPLICATION
 
+	/// <summary>
+	/// Applies the configured list mutation or stacks onto a matching existing effect on the skill instance.
+	/// </summary>
 	public override void ApplyModifier(SkillDataInstance skillDataInstance)
 	{
 		if (skillDataInstance?.EffectsList == null)
@@ -52,44 +58,14 @@ public class ModifierSkillBehavior : ModifierSkillBase
 			return;
 		}
 
-		// 1. Resolve target effect list (root skill list by default, or nested effect list when configured)
-		List<Effect> targetList = skillDataInstance.EffectsList;
-		if (_targetNestedEffect && !string.IsNullOrWhiteSpace(_targetEffectTypeID))
-		{
-			Type parentType = ResolveEffectType(_targetEffectTypeID);
-			if (parentType == null)
-			{
-				Debug.LogWarning($"[ModifierSkillBehavior] Could not resolve nested target effect type '{_targetEffectTypeID}'.");
-				return;
-			}
+		// 1. Resolve target effect list (root skill list or nested effect list)
+		List<Effect> targetList = ResolveTargetEffectsList(skillDataInstance);
+		if (targetList == null) return;
 
-			Effect parentEffect = FindEffectRecursive(skillDataInstance.EffectsList, parentType);
-			List<Effect> nestedList = parentEffect?.GetNestedEffects();
-			if (nestedList == null)
-			{
-				Debug.LogWarning($"[ModifierSkillBehavior] Could not find nested effects list for '{_targetEffectTypeID}'.");
-				return;
-			}
+		// 2. Check for an existing primary effect when stack-on-existing is enabled
+		Effect existingEffect = FindExistingEffectOfPrimaryType(targetList);
 
-			targetList = nestedList;
-		}
-
-		// 2. If stack-on-existing is enabled, check whether the primary effect type already exists in the target list
-		Effect existingEffect = null;
-		if (_stackOnExisting && _effectsList != null && _effectsList.Count > 0 && _effectsList[0] != null)
-		{
-			Type targetType = _effectsList[0].GetType();
-			foreach (Effect effect in targetList)
-			{
-				if (effect != null && effect.GetType() == targetType)
-				{
-					existingEffect = effect;
-					break;
-				}
-			}
-		}
-
-		// 3. Either stack onto the existing effect or apply the list operation
+		// 3. Stack onto the existing effect or apply the configured list operation
 		if (existingEffect != null)
 			StackExistingEffect(existingEffect);
 		else
@@ -99,6 +75,44 @@ public class ModifierSkillBehavior : ModifierSkillBase
 	#endregion
 
 	#region EFFECT_OPERATIONS
+
+	private List<Effect> ResolveTargetEffectsList(SkillDataInstance skillDataInstance)
+	{
+		if (!_targetNestedEffect || string.IsNullOrWhiteSpace(_targetEffectTypeID))
+			return skillDataInstance.EffectsList;
+
+		Type parentType = ResolveEffectType(_targetEffectTypeID);
+		if (parentType == null)
+		{
+			Debug.LogWarning($"[ModifierSkillBehavior] Could not resolve nested target effect type '{_targetEffectTypeID}'.");
+			return null;
+		}
+
+		Effect parentEffect = FindEffectRecursive(skillDataInstance.EffectsList, parentType);
+		List<Effect> nestedList = parentEffect?.GetNestedEffects();
+		if (nestedList == null)
+		{
+			Debug.LogWarning($"[ModifierSkillBehavior] Could not find nested effects list for '{_targetEffectTypeID}'.");
+			return null;
+		}
+
+		return nestedList;
+	}
+
+	private Effect FindExistingEffectOfPrimaryType(List<Effect> targetList)
+	{
+		if (!_stackOnExisting || _effectsList == null || _effectsList.Count == 0 || _effectsList[0] == null)
+			return null;
+
+		Type targetType = _effectsList[0].GetType();
+		foreach (Effect effect in targetList)
+		{
+			if (effect != null && effect.GetType() == targetType)
+				return effect;
+		}
+
+		return null;
+	}
 
 	private void ApplyOperation(List<Effect> targetList)
 	{

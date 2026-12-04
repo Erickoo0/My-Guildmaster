@@ -16,7 +16,17 @@ public class GoldManager : MonoBehaviour, ISaveable
 	public static GoldManager Instance { get; private set; }
 	public int CurrentGold => _playerGold;
 
-	#region LIFECYCLE
+	#region PRIVATE_HELPERS
+
+	private void RefreshGoldUI()
+	{
+		if (_goldText != null)
+			_goldText.text = _playerGold.ToString();
+	}
+
+	#endregion
+
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -25,8 +35,8 @@ public class GoldManager : MonoBehaviour, ISaveable
 			Destroy(gameObject);
 			return;
 		}
-		Instance = this;
 
+		Instance = this;
 		RefreshGoldUI();
 	}
 
@@ -40,6 +50,9 @@ public class GoldManager : MonoBehaviour, ISaveable
 
 	#region SAVE_AND_LOAD
 
+	/// <summary>
+	/// Stores the player's current gold balance in <paramref name="saveData"/>.
+	/// </summary>
 	public void PopulateSaveData(SaveData saveData)
 	{
 		if (saveData == null)
@@ -48,6 +61,9 @@ public class GoldManager : MonoBehaviour, ISaveable
 		saveData.GoldCurrent = _playerGold;
 	}
 
+	/// <summary>
+	/// Restores the player's gold balance from <paramref name="saveData"/> and refreshes listeners.
+	/// </summary>
 	public void LoadFromSaveData(SaveData saveData)
 	{
 		if (saveData == null)
@@ -117,12 +133,6 @@ public class GoldManager : MonoBehaviour, ISaveable
 		_playerGold = Mathf.Max(0, _playerGold - amount);
 		RefreshGoldUI();
 		EventBus.NotifyGoldChanged(_playerGold);
-	}
-
-	private void RefreshGoldUI()
-	{
-		if (_goldText != null)
-			_goldText.text = _playerGold.ToString();
 	}
 
 	#endregion

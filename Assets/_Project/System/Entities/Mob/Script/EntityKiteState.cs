@@ -31,7 +31,7 @@ public class EntityKiteState : EntityKiteStateBase
 		// 2. Pick the first walkable candidate with a valid reachable A* path
 		foreach (Vector2 direction in directions)
 		{
-			Vector3 testPosition = currentPosition + direction*kiteDistance;
+			Vector3 testPosition = currentPosition + (direction*kiteDistance);
 			NNInfo nearest = AstarPath.active.GetNearest(testPosition, NNConstraint.Default);
 
 			if (nearest.node == null || !nearest.node.Walkable) continue;

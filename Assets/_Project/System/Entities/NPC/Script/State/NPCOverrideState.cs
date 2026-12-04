@@ -5,6 +5,9 @@ using System;
 [Serializable]
 public class NPCOverrideState : BaseNPCOverrideWanderState
 {
+	/// <summary>
+	/// Updates movement and exits the override state once its requirements are no longer satisfied.
+	/// </summary>
 	public override void Update()
 	{
 		base.Update();

@@ -14,15 +14,20 @@ public abstract class SkillControllerBase : MonoBehaviour
 
 	public FirePoint FirePoint { get; private set; }
 	public CastBar CastBar { get; private set; }
-
 	public SkillDataDatabase SkillDatabase => _skillDatabase;
 	public SkillTreeDatabase SkillTreeDatabase => _skillTreeDatabase;
+
+	#region LIFECYCLE
 
 	protected virtual void Awake()
 	{
 		FirePoint = GetComponentInChildren<FirePoint>();
 		CastBar = GetComponent<CastBar>();
 	}
+
+	#endregion
+
+	#region PROTECTED_HELPERS
 
 	/// <summary>
 	/// Returns true if the skill is still within its cooldown window.
@@ -36,6 +41,10 @@ public abstract class SkillControllerBase : MonoBehaviour
 
 		return false;
 	}
+
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Records the current gameplay time as the last cast timestamp for the given skill ID.
@@ -70,4 +79,6 @@ public abstract class SkillControllerBase : MonoBehaviour
 		float timePassed = PauseManager.GameplayTime - lastCastTime;
 		return Mathf.Max(0f, cooldownDuration - timePassed);
 	}
+
+	#endregion
 }

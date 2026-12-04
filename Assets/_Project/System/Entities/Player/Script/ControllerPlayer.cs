@@ -30,54 +30,8 @@ public class ControllerPlayer : ControllerBase
 
 	public IStatProvider StatProvider { get; private set; }
 	public CinemachineImpulseSource CinemachineImpulseSource { get; private set; }
-
-	// Public state data read by player states
 	public Vector2 MovementInput { get; private set; }
 	public Vector3 WorldMousePosition { get; private set; }
-
-	protected override void Awake()
-	{
-		base.Awake();
-
-		// 1. Cache core player references
-		SkillController = GetComponent<SkillControllerPlayer>();
-		StatProvider = GetComponent<IStatProvider>();
-		_mainCam = Camera.main;
-		CinemachineImpulseSource = GetComponent<CinemachineImpulseSource>();
-
-		// 2. Bind each configured state to this controller and state machine
-		IdleState?.Setup(this, StateMachine);
-		MoveState?.Setup(this, StateMachine);
-		DashState?.Setup(this, StateMachine);
-		SitState?.Setup(this, StateMachine);
-	}
-
-	protected virtual void Start()
-	{
-		// Default to the idle state on startup
-		StateMachine.SetupState(IdleState);
-	}
-
-	protected override void Update()
-	{
-		if (PauseManager.IsGamePaused) return;
-
-		base.Update();
-
-		if (_mainCam != null)
-		{
-			// 1. Project the screen-space cursor onto the 2D gameplay plane (Z = 0)
-			float distanceToPlane = Mathf.Abs(_mainCam.transform.position.z);
-			Vector3 mouseScreenPos = new Vector3(_rawMousePosition.x, _rawMousePosition.y, distanceToPlane);
-			Vector3 worldPos = _mainCam.ScreenToWorldPoint(mouseScreenPos);
-
-			// 2. Lock Z to 0 for 2D top-down aiming
-			WorldMousePosition = new Vector3(worldPos.x, worldPos.y, 0f);
-		}
-	}
-
-	private void OnEnable() => EventBus.OnPlayerMovementToggleRequested += SetCanMove;
-	private void OnDisable() => EventBus.OnPlayerMovementToggleRequested -= SetCanMove;
 
 	#region MOVEMENT_CONTROL
 
@@ -101,6 +55,54 @@ public class ControllerPlayer : ControllerBase
 			MovementInput = _rawInput;
 		}
 	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	protected override void Awake()
+	{
+		base.Awake();
+
+		// 1. Cache core player references
+		SkillController = GetComponent<SkillControllerPlayer>();
+		StatProvider = GetComponent<IStatProvider>();
+		_mainCam = Camera.main;
+		CinemachineImpulseSource = GetComponent<CinemachineImpulseSource>();
+
+		// 2. Bind each configured state to this controller and state machine
+		IdleState?.Setup(this, StateMachine);
+		MoveState?.Setup(this, StateMachine);
+		DashState?.Setup(this, StateMachine);
+		SitState?.Setup(this, StateMachine);
+	}
+
+	private void OnEnable() => EventBus.OnPlayerMovementToggleRequested += SetCanMove;
+
+	protected virtual void Start()
+	{
+		StateMachine.SetupState(IdleState);
+	}
+
+	protected override void Update()
+	{
+		if (PauseManager.IsGamePaused) return;
+
+		base.Update();
+
+		if (_mainCam != null)
+		{
+			// 1. Project the screen-space cursor onto the 2D gameplay plane (Z = 0)
+			float distanceToPlane = Mathf.Abs(_mainCam.transform.position.z);
+			Vector3 mouseScreenPos = new Vector3(_rawMousePosition.x, _rawMousePosition.y, distanceToPlane);
+			Vector3 worldPos = _mainCam.ScreenToWorldPoint(mouseScreenPos);
+
+			// 2. Lock Z to 0 for 2D top-down aiming
+			WorldMousePosition = new Vector3(worldPos.x, worldPos.y, 0f);
+		}
+	}
+
+	private void OnDisable() => EventBus.OnPlayerMovementToggleRequested -= SetCanMove;
 
 	#endregion
 

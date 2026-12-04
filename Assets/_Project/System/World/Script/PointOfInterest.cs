@@ -4,8 +4,9 @@ using UnityEngine;
 /// </summary>
 public class PointOfInterest : MonoBehaviour
 {
+	[Header("Settings")]
 	public string ID;
-	public GameLocation Location;
+	public GameLocationSo Location;
 	[HierarchySelector(typeof(PointOfInterest))]
 	public string TeleportPOI;
 	public FacingDirection lookDirection;

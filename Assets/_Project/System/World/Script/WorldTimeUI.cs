@@ -24,19 +24,19 @@ public class WorldTimeUI : MonoBehaviour
 		}
 
 		// Subscribe to calendar completion so UI never reads stale date/time before WorldTimeCalendar updates
-		_worldTimeCalendar.OnCalendarUpdated += UpdateWorldTimeUI;
+		_worldTimeCalendar.OnCalendarUpdated += HandleCalendarUpdated;
 
 		if (WorldTime.HasInitializedTime)
-			UpdateWorldTimeUI();
+			HandleCalendarUpdated();
 	}
 
 	private void OnDisable()
 	{
 		if (_worldTimeCalendar != null)
-			_worldTimeCalendar.OnCalendarUpdated -= UpdateWorldTimeUI;
+			_worldTimeCalendar.OnCalendarUpdated -= HandleCalendarUpdated;
 	}
 
-	private void UpdateWorldTimeUI()
+	private void HandleCalendarUpdated()
 	{
 		if (worldTimeText == null || _worldTimeCalendar == null) return;
 

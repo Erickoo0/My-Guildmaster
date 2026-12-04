@@ -14,10 +14,8 @@ public class EffectConditional : Effect
 	[SerializeReference, SubclassSelector] public List<Effect> EffectsList = new List<Effect>();
 
 	/// <summary>
-	/// Exposes nested effects so skill-tree modifiers can reach inside the conditional.
+	/// Evaluates all conditions and runs nested effects if every condition succeeds.
 	/// </summary>
-	public override List<Effect> GetNestedEffects() => EffectsList;
-
 	public override bool Execute(EffectPayload payload)
 	{
 		// 1. Abort if any configured condition fails
@@ -31,19 +29,22 @@ public class EffectConditional : Effect
 		}
 
 		// 2. Execute all nested effects and report whether any succeeded
-		bool anyEffectSucceeded = false;
+		bool hasAnyEffectSucceeded = false;
 		if (EffectsList != null)
 		{
 			foreach (Effect effect in EffectsList)
 			{
 				if (effect != null && effect.Execute(payload))
-					anyEffectSucceeded = true;
+					hasAnyEffectSucceeded = true;
 			}
 		}
 
-		return anyEffectSucceeded;
+		return hasAnyEffectSucceeded;
 	}
 
+	/// <summary>
+	/// Returns a deep clone of this conditional effect and its nested conditions and effects.
+	/// </summary>
 	public override Effect Clone()
 	{
 		// 1. Clone all conditions
@@ -64,4 +65,9 @@ public class EffectConditional : Effect
 			EffectsList = CloneList(EffectsList)
 		};
 	}
+
+	/// <summary>
+	/// Exposes nested effects so skill-tree modifiers can reach inside the conditional.
+	/// </summary>
+	public override List<Effect> GetNestedEffects() => EffectsList;
 }

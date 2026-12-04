@@ -12,11 +12,27 @@ public class CastBar : MonoBehaviour
 	private GameObject _castBarInstance;
 	private TextMeshProUGUI _castText;
 	private float _currentCastTime;
-
 	private bool _isCasting;
 	private float _maxCastTime;
 	private ProgressBar _progressBarRef;
 	private SpriteRenderer _spriteRenderer;
+
+	#region HELPERS
+
+	private void SpawnCastBar()
+	{
+		Transform parentTransform = _spriteRenderer != null ? _spriteRenderer.transform : transform;
+		_castBarInstance = Instantiate(castBarPrefab, parentTransform);
+		_castBarInstance.transform.localPosition = offset;
+
+		_progressBarRef = _castBarInstance.GetComponent<ProgressBar>();
+		if (_progressBarRef == null)
+			_progressBarRef = _castBarInstance.GetComponentInChildren<ProgressBar>();
+
+		_castText = _castBarInstance.GetComponentInChildren<TextMeshProUGUI>();
+	}
+
+	#endregion
 
 	#region LIFECYCLE
 
@@ -28,11 +44,6 @@ public class CastBar : MonoBehaviour
 			SpawnCastBar();
 
 		HideBar();
-	}
-
-	private void OnDisable()
-	{
-		StopCast();
 	}
 
 	private void Update()
@@ -51,6 +62,11 @@ public class CastBar : MonoBehaviour
 
 		if (_currentCastTime >= _maxCastTime)
 			_isCasting = false;
+	}
+
+	private void OnDisable()
+	{
+		StopCast();
 	}
 
 	#endregion
@@ -118,19 +134,6 @@ public class CastBar : MonoBehaviour
 	public void HideBar()
 	{
 		StopCast();
-	}
-
-	private void SpawnCastBar()
-	{
-		Transform parentTransform = _spriteRenderer != null ? _spriteRenderer.transform : transform;
-		_castBarInstance = Instantiate(castBarPrefab, parentTransform);
-		_castBarInstance.transform.localPosition = offset;
-
-		_progressBarRef = _castBarInstance.GetComponent<ProgressBar>();
-		if (_progressBarRef == null)
-			_progressBarRef = _castBarInstance.GetComponentInChildren<ProgressBar>();
-
-		_castText = _castBarInstance.GetComponentInChildren<TextMeshProUGUI>();
 	}
 
 	#endregion

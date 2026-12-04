@@ -13,30 +13,18 @@ public class DungeonEnemyTracker : MonoBehaviour
 	/// Number of currently alive, tracked dungeon enemies.
 	/// </summary>
 	public int ActiveEnemyCount => _currentEnemies.Count;
-
-	private void OnEnable() => EventBus.OnEntityDeathRequested += HandleEntityDeath;
-	private void OnDisable() => EventBus.OnEntityDeathRequested -= HandleEntityDeath;
 	public event Action OnAllEnemiesCleared;
 	public event Action<int> OnEnemyCountChanged;
 
-	/// <summary>
-	/// Registers a newly spawned dungeon enemy for tracking.
-	/// </summary>
-	public void RegisterEnemy(GameObject enemy)
-	{
-		if (enemy == null) return;
-		if (!_currentEnemies.Add(enemy)) return;
-
-		OnEnemyCountChanged?.Invoke(_currentEnemies.Count);
-	}
+	#region EVENT_HANDLERS
 
 	private void HandleEntityDeath(GameObject entity)
 	{
 		// 1. Remove the dying enemy if it belongs to this dungeon and prune any destroyed references
-		bool wasTracked = entity != null && _currentEnemies.Remove(entity);
+		bool isTracked = entity != null && _currentEnemies.Remove(entity);
 		int prunedCount = _currentEnemies.RemoveWhere(e => e == null);
 
-		if (!wasTracked && prunedCount == 0)
+		if (!isTracked && prunedCount == 0)
 			return;
 
 		// 2. Notify listeners of the updated active enemy count
@@ -45,6 +33,31 @@ public class DungeonEnemyTracker : MonoBehaviour
 		// 3. Signal when no tracked enemies remain alive
 		if (_currentEnemies.Count == 0)
 			OnAllEnemiesCleared?.Invoke();
+	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void OnEnable() => EventBus.OnEntityDeathRequested += HandleEntityDeath;
+	private void OnDisable() => EventBus.OnEntityDeathRequested -= HandleEntityDeath;
+
+	#endregion
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Registers a newly spawned dungeon enemy for tracking.
+	/// </summary>
+	public void RegisterEnemy(GameObject enemy)
+	{
+		if (enemy == null)
+			return;
+
+		if (!_currentEnemies.Add(enemy))
+			return;
+
+		OnEnemyCountChanged?.Invoke(_currentEnemies.Count);
 	}
 
 	/// <summary>
@@ -63,4 +76,6 @@ public class DungeonEnemyTracker : MonoBehaviour
 		_currentEnemies.Clear();
 		OnEnemyCountChanged?.Invoke(0);
 	}
+
+	#endregion
 }

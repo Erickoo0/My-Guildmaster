@@ -3,38 +3,21 @@ using UnityEngine;
 /// <summary>
 /// Receives incoming combat damage, manages invulnerability frames, and triggers hit feedback.
 /// </summary>
-[RequireComponent(typeof(Collider2D)), RequireComponent(typeof(Rigidbody2D))]
+[RequireComponent(typeof(Collider2D))]
+[RequireComponent(typeof(Rigidbody2D))]
 public class HurtBox : MonoBehaviour, IDamagable
 {
 	[Header("References")]
 	[Tooltip("If null, will look for a Health component on the same GameObject")]
 	[SerializeField] private Health _health;
-	private EntityMover _entityMover;
 
+	private EntityMover _entityMover;
 	private FlashShader _flashShader;
 	private CinemachineImpulseSource _impulseSource;
 	private float _invulnerabilityTimer;
 	private SquashAndStretch _squashAndStretch;
 
-	private void Awake()
-	{
-		if (_health == null) _health = GetComponent<Health>();
-		_flashShader = GetComponentInChildren<FlashShader>();
-		_squashAndStretch = GetComponent<SquashAndStretch>();
-		_entityMover = GetComponent<EntityMover>();
-		_impulseSource = GetComponent<CinemachineImpulseSource>();
-	}
-
-	private void Update()
-	{
-		if (PauseManager.IsGamePaused || _invulnerabilityTimer <= 0f) return;
-
-		_invulnerabilityTimer -= Time.deltaTime;
-
-		// Stop blinking only when the invulnerability window finishes
-		if (_invulnerabilityTimer <= 0f && _flashShader != null)
-			_flashShader.SetBlinking(false);
-	}
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Processes an incoming hit, applying resolved damage, invulnerability FX, and knockback.
@@ -88,4 +71,30 @@ public class HurtBox : MonoBehaviour, IDamagable
 				_impulseSource.GenerateImpulse();
 		}
 	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		if (_health == null) _health = GetComponent<Health>();
+		_flashShader = GetComponentInChildren<FlashShader>();
+		_squashAndStretch = GetComponent<SquashAndStretch>();
+		_entityMover = GetComponent<EntityMover>();
+		_impulseSource = GetComponent<CinemachineImpulseSource>();
+	}
+
+	private void Update()
+	{
+		if (PauseManager.IsGamePaused || _invulnerabilityTimer <= 0f) return;
+
+		_invulnerabilityTimer -= Time.deltaTime;
+
+		// Stop blinking only when the invulnerability window finishes
+		if (_invulnerabilityTimer <= 0f && _flashShader != null)
+			_flashShader.SetBlinking(false);
+	}
+
+	#endregion
 }

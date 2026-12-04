@@ -5,7 +5,7 @@ using UnityEngine;
 /// </summary>
 public class PlayerEquipmentManager : MonoBehaviour
 {
-	[Header("Equipment Settings")]
+	[Header("References")]
 	[SerializeField] private Transform parentTransform;
 
 	private GameObject _currentActiveItem;
@@ -33,14 +33,14 @@ public class PlayerEquipmentManager : MonoBehaviour
 			return;
 
 		// 3. Execute the item's effects on the player and consume it if flagged as consumable
-		bool wasUsed = activeItem.DataSo.Use(activeItem, gameObject);
-		if (wasUsed && activeItem.DataSo.IsConsumable)
+		bool isUsed = activeItem.DataSo.Use(activeItem, gameObject);
+		if (isUsed && activeItem.DataSo.IsConsumable)
 			ItemStoragePlayer.Instance.RemoveItems(_currentActiveSlotIndex);
 	}
 
 	#endregion
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -60,8 +60,8 @@ public class PlayerEquipmentManager : MonoBehaviour
 			return;
 
 		// 1. Subscribe to player hotbar selection and slot mutation events
-		ItemStoragePlayer.Instance.OnActiveSlotIndexChanged += SetActiveSlotIndex;
-		ItemStoragePlayer.Instance.OnSlotUpdated += SetSlotData;
+		ItemStoragePlayer.Instance.OnActiveSlotIndexChanged += HandleActiveSlotIndexChanged;
+		ItemStoragePlayer.Instance.OnSlotUpdated += HandleSlotUpdated;
 
 		// 2. Sync the initial held visual for the starting slot
 		SetActiveSlotIndex(_currentActiveSlotIndex);
@@ -74,14 +74,25 @@ public class PlayerEquipmentManager : MonoBehaviour
 
 		if (ItemStoragePlayer.Instance != null)
 		{
-			ItemStoragePlayer.Instance.OnActiveSlotIndexChanged -= SetActiveSlotIndex;
-			ItemStoragePlayer.Instance.OnSlotUpdated -= SetSlotData;
+			ItemStoragePlayer.Instance.OnActiveSlotIndexChanged -= HandleActiveSlotIndexChanged;
+			ItemStoragePlayer.Instance.OnSlotUpdated -= HandleSlotUpdated;
 		}
 	}
 
 	#endregion
 
-	#region EQUIPMENT_DISPLAY
+	#region EVENT_HANDLERS_AND_HELPERS
+
+	private void HandleActiveSlotIndexChanged(int index) => SetActiveSlotIndex(index);
+
+	private void HandleSlotUpdated(int index)
+	{
+		if (index != _currentActiveSlotIndex || ItemStoragePlayer.Instance == null)
+			return;
+
+		ItemInstance item = ItemStoragePlayer.Instance.GetItem(_currentActiveSlotIndex);
+		SetActiveItem(item);
+	}
 
 	private void SetActiveSlotIndex(int index)
 	{
@@ -92,15 +103,6 @@ public class PlayerEquipmentManager : MonoBehaviour
 			parentTransform.gameObject.SetActive(true);
 
 		_currentActiveSlotIndex = index;
-		ItemInstance item = ItemStoragePlayer.Instance.GetItem(_currentActiveSlotIndex);
-		SetActiveItem(item);
-	}
-
-	private void SetSlotData(int index)
-	{
-		if (index != _currentActiveSlotIndex || ItemStoragePlayer.Instance == null)
-			return;
-
 		ItemInstance item = ItemStoragePlayer.Instance.GetItem(_currentActiveSlotIndex);
 		SetActiveItem(item);
 	}
@@ -124,9 +126,7 @@ public class PlayerEquipmentManager : MonoBehaviour
 
 		// 3. Configure the held visual without enabling world pickup triggers
 		if (_currentActiveItem.TryGetComponent(out ItemObject itemObjectScript))
-		{
 			itemObjectScript.SetItemObject(itemInSlot, null, false);
-		}
 	}
 
 	#endregion

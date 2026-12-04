@@ -11,6 +11,7 @@ using Random = UnityEngine.Random;
 [RequireComponent(typeof(UniqueIdentifier))]
 public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IItemStorage
 {
+
 	[Header("References")]
 	[SerializeField] private Sprite _containerOpenedSprite;
 
@@ -30,12 +31,21 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 	private UniqueIdentifier _uniqueID;
 
 	public bool IsOpened { get; private set; }
-	public int StorageCapacity => _storedItemsList != null ? _storedItemsList.Length : Mathf.Max(0, _storageSize);
-	public bool CanDropToWorld => false;
 
 	public event Action<int> OnSlotUpdated;
+	public int StorageCapacity => _storedItemsList != null ? _storedItemsList.Length : Mathf.Max(0, _storageSize);
+	public bool CanDropToWorld => false;
+	/// <summary>
+	/// Configurable default item entry for container loot setup in the Inspector.
+	/// </summary>
+	[Serializable]
+	public struct ItemDrop
+	{
+		public ItemDataSo itemDataSo;
+		public int dropAmount;
+	}
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -56,36 +66,6 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 	{
 		if (_health != null)
 			_health.OnDeath -= BreakContainer;
-	}
-
-	private void Setup()
-	{
-		int defaultCount = _defaultItemsList != null ? _defaultItemsList.Count : 0;
-		int slotCount = Mathf.Max(defaultCount, Mathf.Max(0, _storageSize));
-
-		_storedItemsList = new ItemInstance[slotCount];
-
-		if (_defaultItemsList == null)
-			return;
-
-		for (int i = 0; i < _defaultItemsList.Count; i++)
-		{
-			if (_defaultItemsList[i].itemDataSo == null || _defaultItemsList[i].dropAmount <= 0)
-				continue;
-
-			_storedItemsList[i] = new ItemInstance(_defaultItemsList[i].itemDataSo, _defaultItemsList[i].dropAmount);
-		}
-	}
-
-	private void UpdateVisuals()
-	{
-		IsOpened = true;
-
-		if (_spriteRenderer == null)
-			_spriteRenderer = GetComponent<SpriteRenderer>();
-
-		if (_spriteRenderer != null && _containerOpenedSprite != null)
-			_spriteRenderer.sprite = _containerOpenedSprite;
 	}
 
 	#endregion
@@ -156,6 +136,7 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 	/// </summary>
 	public void DropItems(int index, Vector3 spawnPosition)
 	{
+		// 1. Validate drop permission, slot index, and item data
 		if (!CanDropToWorld || _storedItemsList == null || index < 0 || index >= _storedItemsList.Length)
 			return;
 
@@ -163,11 +144,13 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 		if (itemToDrop?.DataSo == null)
 			return;
 
+		// 2. Resolve world pickup prefab
 		GameObject defaultPrefab = ItemStoragePlayer.Instance != null ? ItemStoragePlayer.Instance.DefaultItemObjectPrefab : null;
 		GameObject prefabToSpawn = itemToDrop.DataSo.ItemObject != null ? itemToDrop.DataSo.ItemObject : defaultPrefab;
 		if (prefabToSpawn == null)
 			return;
 
+		// 3. Instantiate world item, clear slot, and notify listeners
 		GameObject droppedItem = Instantiate(prefabToSpawn, spawnPosition, Quaternion.identity);
 		if (droppedItem.TryGetComponent(out ItemObject itemObject))
 			itemObject.SetItemObject(itemToDrop);
@@ -217,18 +200,6 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 		}
 	}
 
-	private void ClearStoredItems()
-	{
-		if (_storedItemsList == null)
-			return;
-
-		for (int i = 0; i < _storedItemsList.Length; i++)
-		{
-			_storedItemsList[i] = null;
-			RefreshSlot(i);
-		}
-	}
-
 	#endregion
 
 	#region DESTRUCTION_AND_LOOT
@@ -242,6 +213,69 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 			UpdateVisuals();
 
 		DropAllItems();
+	}
+
+	/// <summary>
+	/// Calculates a landing world position around the container for a dropped item at <paramref name="angleDegrees"/>.
+	/// </summary>
+	public Vector3 CalculateDropPosition(float angleDegrees)
+	{
+		// 1. Convert angle to a 2D direction vector
+		float angleRad = angleDegrees*Mathf.Deg2Rad;
+		Vector2 direction = new Vector2(Mathf.Cos(angleRad), Mathf.Sin(angleRad));
+
+		// 2. Use square-root distribution so drops spread uniformly across the circle area
+		float randomValue = Mathf.Sqrt(Random.value);
+		float distance = Mathf.Lerp(0.5f, _spreadRadius, randomValue);
+
+		// 3. Offset Y slightly downward to align visually in 2D top-down perspective
+		return transform.position + new Vector3(direction.x*distance, (direction.y*distance) - 0.5f, 0f);
+	}
+
+	#endregion
+
+	#region PRIVATE_HELPERS
+
+	private void Setup()
+	{
+		int defaultCount = _defaultItemsList != null ? _defaultItemsList.Count : 0;
+		int slotCount = Mathf.Max(defaultCount, Mathf.Max(0, _storageSize));
+
+		_storedItemsList = new ItemInstance[slotCount];
+
+		if (_defaultItemsList == null)
+			return;
+
+		for (int i = 0; i < _defaultItemsList.Count; i++)
+		{
+			if (_defaultItemsList[i].itemDataSo == null || _defaultItemsList[i].dropAmount <= 0)
+				continue;
+
+			_storedItemsList[i] = new ItemInstance(_defaultItemsList[i].itemDataSo, _defaultItemsList[i].dropAmount);
+		}
+	}
+
+	private void UpdateVisuals()
+	{
+		IsOpened = true;
+
+		if (_spriteRenderer == null)
+			_spriteRenderer = GetComponent<SpriteRenderer>();
+
+		if (_spriteRenderer != null && _containerOpenedSprite != null)
+			_spriteRenderer.sprite = _containerOpenedSprite;
+	}
+
+	private void ClearStoredItems()
+	{
+		if (_storedItemsList == null)
+			return;
+
+		for (int i = 0; i < _storedItemsList.Length; i++)
+		{
+			_storedItemsList[i] = null;
+			RefreshSlot(i);
+		}
 	}
 
 	private void DropAllItems()
@@ -291,43 +325,12 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 		}
 	}
 
-	/// <summary>
-	/// Calculates a landing world position around the container for a dropped item at <paramref name="angleDegrees"/>.
-	/// </summary>
-	public Vector3 CalculateDropPosition(float angleDegrees)
-	{
-		// 1. Convert angle to a 2D direction vector
-		float angleRad = angleDegrees*Mathf.Deg2Rad;
-		Vector2 direction = new Vector2(Mathf.Cos(angleRad), Mathf.Sin(angleRad));
-
-		// 2. Use square-root distribution so drops spread uniformly across the circle area
-		float randomValue = Mathf.Sqrt(Random.value);
-		float distance = Mathf.Lerp(0.5f, _spreadRadius, randomValue);
-
-		// 3. Offset Y slightly downward to align visually in 2D top-down perspective
-		return transform.position + new Vector3(direction.x*distance, (direction.y*distance) - 0.5f, 0f);
-	}
-
-	#endregion
-
-	#region HELPERS
-
 	private string GetID()
 	{
 		if (_uniqueID == null)
 			_uniqueID = GetComponent<UniqueIdentifier>();
 
 		return _uniqueID != null ? _uniqueID.ID : string.Empty;
-	}
-
-	/// <summary>
-	/// Configurable default item entry for container loot setup in the Inspector.
-	/// </summary>
-	[Serializable]
-	public struct ItemDrop
-	{
-		public ItemDataSo itemDataSo;
-		public int dropAmount;
 	}
 
 	#endregion

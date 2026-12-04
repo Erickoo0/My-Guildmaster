@@ -11,6 +11,8 @@ public class PlayerSitState : State<ControllerPlayer>
 	private InteractableSeat _seat;
 	private Vector2 _seatPosition;
 
+	#region STATE_LIFECYCLE
+
 	/// <summary>
 	/// Assigns the target seat and world snap position before entering the sit state.
 	/// </summary>
@@ -79,4 +81,6 @@ public class PlayerSitState : State<ControllerPlayer>
 			_seat = null;
 		}
 	}
+
+	#endregion
 }

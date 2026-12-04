@@ -5,44 +5,28 @@ using UnityEngine;
 /// </summary>
 public class LevelUI : MonoBehaviour
 {
-	[Header("Setup")]
-	[SerializeField] private GameObject levelBarPrefab;
-	[SerializeField] private Vector3 offset = new Vector3(-1f, 1f, 0f);
-
 	[Header("References")]
 	[Tooltip("If blank, default to parent object")]
 	[SerializeField] private Level lvlTarget;
-	[SerializeField] private ProgressBar progressBarRef;
-	[SerializeField] private TextMeshProUGUI lvlText;
+	[SerializeField] private GameObject levelBarPrefab;
+
+	[Header("Settings")]
+	[SerializeField] private Vector3 offset = new Vector3(-1f, 1f, 0f);
 	[SerializeField] private bool showLvlText;
-	[SerializeField] private TextMeshProUGUI expText;
 	[SerializeField] private bool showExpText;
 
-	private void Awake()
-	{
-		if (lvlTarget == null) lvlTarget = GetComponentInParent<Level>();
-	}
+	[Header("UI")]
+	[SerializeField] private ProgressBar progressBarRef;
+	[SerializeField] private TextMeshProUGUI lvlText;
+	[SerializeField] private TextMeshProUGUI expText;
 
-	private void OnEnable()
-	{
-		if (lvlTarget == null)
-		{
-			Debug.LogWarning("[LevelUI] Level target is null.", this);
-			return;
-		}
+	#region EVENT_HANDLERS
 
-		lvlTarget.OnLevelUpdated += UpdateLvlUI;
-		lvlTarget.OnExperienceGained += UpdateLvlUI;
-		UpdateLvlUI();
-	}
+	private void HandleLevelOrExpUpdated() => UpdateLvlUI();
 
-	private void OnDisable()
-	{
-		if (lvlTarget == null) return;
+	#endregion
 
-		lvlTarget.OnLevelUpdated -= UpdateLvlUI;
-		lvlTarget.OnExperienceGained -= UpdateLvlUI;
-	}
+	#region HELPERS
 
 	private void UpdateLvlUI()
 	{
@@ -69,4 +53,36 @@ public class LevelUI : MonoBehaviour
 		if (expText != null)
 			expText.text = expLabel;
 	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		if (lvlTarget == null) lvlTarget = GetComponentInParent<Level>();
+	}
+
+	private void OnEnable()
+	{
+		if (lvlTarget == null)
+		{
+			Debug.LogWarning("[LevelUI] Level target is null.", this);
+			return;
+		}
+
+		lvlTarget.OnLevelUpdated += HandleLevelOrExpUpdated;
+		lvlTarget.OnExperienceGained += HandleLevelOrExpUpdated;
+		UpdateLvlUI();
+	}
+
+	private void OnDisable()
+	{
+		if (lvlTarget == null) return;
+
+		lvlTarget.OnLevelUpdated -= HandleLevelOrExpUpdated;
+		lvlTarget.OnExperienceGained -= HandleLevelOrExpUpdated;
+	}
+
+	#endregion
 }

@@ -11,7 +11,9 @@ public class ResearchRewardSetGameFlag : ResearchReward
 
 	public override void ApplyReward()
 	{
-		if (GameFlagManager.Instance == null || _flag == null) return;
+		if (GameFlagManager.Instance == null || _flag == null)
+			return;
+
 		GameFlagManager.Instance.SetGameFlag(_flag, _state);
 	}
 }

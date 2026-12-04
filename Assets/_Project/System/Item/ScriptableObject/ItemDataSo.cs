@@ -5,9 +5,37 @@ using UnityEngine;
 using UnityEditor;
 #endif
 
-public enum ItemCategory { Tool, Weapon, Armor, Ring, Amulet, Potion, Food, Book, Seed, Decor, Prop, Resource, Quest }
+/// <summary>
+/// High-level functional category of an item asset.
+/// </summary>
+public enum ItemCategory
+{
+	Tool,
+	Weapon,
+	Armor,
+	Ring,
+	Amulet,
+	Potion,
+	Food,
+	Book,
+	Seed,
+	Decor,
+	Prop,
+	Resource,
+	Quest
+}
 
-public enum ItemRarity { Common, Uncommon, Rare, Epic, Mythic }
+/// <summary>
+/// Rarity tier assigned to an item asset.
+/// </summary>
+public enum ItemRarity
+{
+	Common,
+	Uncommon,
+	Rare,
+	Epic,
+	Mythic
+}
 
 /// <summary>
 /// Static ScriptableObject blueprint defining an item's identity, visuals, economy rules,
@@ -83,7 +111,8 @@ public class ItemDataSo : ScriptableObject
 	/// </summary>
 	public bool Use(ItemInstance itemInstance, GameObject user, GameObject target = null, Vector3 targetPosition = default)
 	{
-		if (!IsUsable || user == null || effects == null || effects.Count == 0) return false;
+		if (!IsUsable || user == null || effects == null || effects.Count == 0)
+			return false;
 
 		// 1. Construct the effect payload targeting the explicit target or defaulting to the user
 		EffectPayload effectPayload = new EffectPayload(user)
@@ -93,14 +122,14 @@ public class ItemDataSo : ScriptableObject
 		};
 
 		// 2. Execute each configured effect safely
-		bool anyEffectSucceeded = false;
+		bool hasEffectSucceeded = false;
 		foreach (Effect effect in effects)
 		{
 			if (effect != null && effect.Execute(effectPayload))
-				anyEffectSucceeded = true;
+				hasEffectSucceeded = true;
 		}
 
-		return anyEffectSucceeded;
+		return hasEffectSucceeded;
 	}
 
 	/// <summary>

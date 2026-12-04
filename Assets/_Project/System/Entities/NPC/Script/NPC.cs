@@ -6,11 +6,10 @@ using Random = UnityEngine.Random;
 
 /// <summary>
 /// Represents an NPC in the world. Handles routing the correct
-/// dialogue and speech bubble based on the current state and daily schedule
+/// dialogue and speech bubble based on the current state and daily schedule.
 /// </summary>
 public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 {
-
 	[Header("Dialogue Data")]
 	[SerializeField] private string dialogueName;
 	[SerializeField] private Sprite dialoguePortrait;
@@ -19,50 +18,23 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 
 	[Header("Shop Data")]
 	[SerializeField] private ItemDataSo[] shopList;
-
-	[Header("Cached Daily Dialogue")]
 	private DialogueGroup _dailyDefaultGroup;
 	private DialogueGroup _dailyHobbyGroup;
 	private DialogueGroup _dailyHomeGroup;
 	private DialogueGroup _dailySleepGroup;
 	private DialogueGroup _dailyWorkGroup;
-	[Header("References")]
+
 	private NPCController _npcController;
 	private NPCScheduleController _scheduleController;
 	public string[] CurrentSpeechBubble => GetSpeechBubbleForCurrentState();
-
-	private void Awake()
-	{
-		_npcController = GetComponent<NPCController>();
-		_scheduleController = GetComponent<NPCScheduleController>();
-	}
-
-	private void Start()
-	{
-		// Evaluate daily dialogue immediately on spawn
-		EvaluateDailyDialogue(this, TimeSpan.Zero);
-	}
-
-	private void OnEnable()
-	{
-		EventBus.OnDayChanged += EvaluateDailyDialogue;
-	}
-
-	private void OnDisable()
-	{
-		EventBus.OnDayChanged -= EvaluateDailyDialogue;
-	}
-
 	public ItemDataSo[] ShopList => shopList;
+
 	public string DialogueName => dialogueName;
 	public Sprite DialoguePortrait => dialoguePortrait;
 	public DialogueGroup CurrentDialogueGroup => GetDialogueForCurrentState();
 
 	#region SPEECH_BUBBLES
 
-	/// <summary>
-	/// Retrieves passive speech bubble strings appropriate for the NPC's active override state or current schedule state.
-	/// </summary>
 	private string[] GetSpeechBubbleForCurrentState()
 	{
 		// 1. Prioritize override state speech bubbles when an override is active and has lines configured
@@ -88,6 +60,22 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 
 	#endregion
 
+	#region UNITY_LIFECYCLE
+
+	private void Awake()
+	{
+		_npcController = GetComponent<NPCController>();
+		_scheduleController = GetComponent<NPCScheduleController>();
+	}
+
+	private void OnEnable() => EventBus.OnDayChanged += HandleDayChanged;
+
+	private void Start() => EvaluateDailyDialogue();
+
+	private void OnDisable() => EventBus.OnDayChanged -= HandleDayChanged;
+
+	#endregion
+
 	#region INTERACTION_AND_IDENTITY
 
 	/// <summary>
@@ -102,6 +90,9 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 			dialoguePortrait = portrait;
 	}
 
+	/// <summary>
+	/// Returns true when the player is currently allowed to interact with this NPC.
+	/// </summary>
 	public bool CanInteract()
 	{
 		if (_npcController != null)
@@ -110,6 +101,9 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 		return true;
 	}
 
+	/// <summary>
+	/// Starts a dialogue session with this NPC if interaction is currently allowed.
+	/// </summary>
 	public void Interact(ControllerPlayer controllerPlayer)
 	{
 		if (!CanInteract())
@@ -122,10 +116,9 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 
 	#region DIALOGUE
 
-	/// <summary>
-	/// Selects and caches today's dialogue group for each schedule state when the day changes.
-	/// </summary>
-	private void EvaluateDailyDialogue(object sender, TimeSpan time)
+	private void HandleDayChanged(object sender, TimeSpan time) => EvaluateDailyDialogue();
+
+	private void EvaluateDailyDialogue()
 	{
 		if (npcDialogueData == null)
 			return;
@@ -137,10 +130,6 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 		_dailyWorkGroup = SelectGroup(npcDialogueData.WorkDialogueNode);
 	}
 
-	/// <summary>
-	/// Checks requirements and selects a single valid DialogueGroup from an array of options.
-	/// Prioritizes 'important' nodes, then selects among remaining valid options using weighted probabilities.
-	/// </summary>
 	private DialogueGroup SelectGroup(DialogueGroup[] nodeGroup)
 	{
 		if (nodeGroup == null || nodeGroup.Length == 0) return null;
@@ -176,9 +165,6 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 		return validGroups[0];
 	}
 
-	/// <summary>
-	/// Determines the appropriate dialogue group to load right now based on global priority, override state, or schedule.
-	/// </summary>
 	private DialogueGroup GetDialogueForCurrentState()
 	{
 		if (npcDialogueData == null) return null;

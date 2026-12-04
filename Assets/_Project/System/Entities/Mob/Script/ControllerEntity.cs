@@ -1,8 +1,15 @@
-using Pathfinding;
+﻿using Pathfinding;
 using System.Collections.Generic;
 using UnityEngine;
-
-public enum MobType { Passive, Neutral, Aggressive }
+/// <summary>
+/// Behavioral aggro classification for AI entities.
+/// </summary>
+public enum MobType
+{
+	Passive,
+	Neutral,
+	Aggressive
+}
 
 /// <summary>
 /// Central AI controller for non-player combat entities (mobs).
@@ -11,12 +18,15 @@ public enum MobType { Passive, Neutral, Aggressive }
 /// </summary>
 public class ControllerEntity : ControllerBase
 {
+	private const float AlertedDuration = 1f;
+	private const int GizmoCircleSegments = 32;
+
 	[Header("References")]
 	[HideInInspector] public SkillControllerEntity SkillController;
 	[HideInInspector] public Rigidbody2D _rigidBody2D;
+	[HideInInspector] public AILerp AILerp;
 
 	[Header("Movement Settings")]
-	[HideInInspector] public AILerp AILerp;
 	[field: SerializeField] public float WanderRadius { get; private set; } = 5f;
 
 	[Header("Mob Type")]
@@ -38,13 +48,24 @@ public class ControllerEntity : ControllerBase
 	[SerializeReference, SubclassSelector] public EntityChaseStateBase ChaseState;
 	[SerializeReference, SubclassSelector] public EntityKiteStateBase KiteState;
 
-	private readonly float _alertedTime = 1f;
 	private readonly Collider2D[] _targetingResults = new Collider2D[10]; // Pre-allocated buffer for non-alloc overlap queries
 	private float _alertedTimer;
 	private ContactFilter2D _targetingFilter;
 
 	public IStatProvider StatProvider { get; private set; }
 	public Vector2 SpawnPosition { get; private set; }
+
+	#region TARGETING
+
+	/// <summary>
+	/// Returns true if <see cref="CurrentTarget"/> is assigned and within the specified distance.
+	/// </summary>
+	public bool IsTargetInRange(float range) =>
+		CurrentTarget != null && Vector2.Distance(transform.position, CurrentTarget.transform.position) <= range;
+
+	#endregion
+
+	#region LIFECYCLE
 
 	protected override void Awake()
 	{
@@ -95,7 +116,29 @@ public class ControllerEntity : ControllerBase
 			_alertIcon.SetActive(false);
 	}
 
-	#region TARGETING
+#if UNITY_EDITOR
+	private void OnDrawGizmosSelected()
+	{
+		// 1. Draw target acquisition range
+		Gizmos.color = Color.yellow;
+		DrawGizmoCircle(transform.position, TargetRange);
+
+		// 2. Draw target leash/lost range
+		Gizmos.color = Color.red;
+		DrawGizmoCircle(transform.position, TargetLostRange);
+
+		// 3. Draw wander radius around spawn anchor (skipped before Awake caches SpawnPosition)
+		if (SpawnPosition != Vector2.zero)
+		{
+			Gizmos.color = Color.green;
+			DrawGizmoCircle(SpawnPosition, WanderRadius);
+		}
+	}
+#endif
+
+	#endregion
+
+	#region PRIVATE_HELPERS
 
 	private void UpdateTargeting()
 	{
@@ -122,7 +165,7 @@ public class ControllerEntity : ControllerBase
 			CurrentTarget = hit.transform;
 
 			// 3. Trigger the alert icon indicator if configured
-			_alertedTimer = _alertedTime;
+			_alertedTimer = AlertedDuration;
 			if (_alertIcon != null)
 				_alertIcon.SetActive(true);
 
@@ -130,47 +173,21 @@ public class ControllerEntity : ControllerBase
 		}
 	}
 
-	/// <summary>
-	/// Returns true if <see cref="CurrentTarget"/> is assigned and within the specified distance.
-	/// </summary>
-	public bool IsTargetInRange(float range) =>
-		CurrentTarget != null && Vector2.Distance(transform.position, CurrentTarget.transform.position) <= range;
-
-	#endregion
-
-	#region DEBUG_GIZMOS
-
-	private void OnDrawGizmosSelected()
-	{
-		// 1. Draw target acquisition range
-		Gizmos.color = Color.yellow;
-		DrawGizmoCircle(transform.position, TargetRange);
-
-		// 2. Draw target leash/lost range
-		Gizmos.color = Color.red;
-		DrawGizmoCircle(transform.position, TargetLostRange);
-
-		// 3. Draw wander radius around spawn anchor (skipped before Awake caches SpawnPosition)
-		if (SpawnPosition != Vector2.zero)
-		{
-			Gizmos.color = Color.green;
-			DrawGizmoCircle(SpawnPosition, WanderRadius);
-		}
-	}
-
+#if UNITY_EDITOR
 	private void DrawGizmoCircle(Vector2 center, float radius)
 	{
 		float angle = 0f;
 		Vector2 lastPoint = center + new Vector2(Mathf.Cos(0f)*radius, Mathf.Sin(0f)*radius);
 
-		for (int i = 1; i <= 32; i++)
+		for (int i = 1; i <= GizmoCircleSegments; i++)
 		{
-			angle += (2f*Mathf.PI)/32f;
+			angle += (2f*Mathf.PI)/GizmoCircleSegments;
 			Vector2 nextPoint = center + new Vector2(Mathf.Cos(angle)*radius, Mathf.Sin(angle)*radius);
 			Gizmos.DrawLine(lastPoint, nextPoint);
 			lastPoint = nextPoint;
 		}
 	}
+#endif
 
 	#endregion
 }

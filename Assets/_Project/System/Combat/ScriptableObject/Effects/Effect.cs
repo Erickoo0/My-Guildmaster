@@ -8,6 +8,9 @@ using UnityEngine;
 [Serializable]
 public abstract class Effect
 {
+	/// <summary>
+	/// Executes this effect using the provided payload and returns whether it succeeded.
+	/// </summary>
 	public abstract bool Execute(EffectPayload payload);
 
 	/// <summary>

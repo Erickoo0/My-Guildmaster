@@ -6,12 +6,16 @@ using UnityEngine.UI;
 /// </summary>
 public class ItemPopup : MonoBehaviour
 {
-	public ItemInstance itemInstance;
+	[Header("References")]
 	public Image itemIconDisplay;
 	public TextMeshProUGUI itemName;
 	public TextMeshProUGUI itemStackSize;
 
+	[Header("Settings")]
 	[SerializeField] private float lifetime = 3f;
+
+	[Header("Runtime Data")]
+	public ItemInstance itemInstance;
 
 	private void Update()
 	{

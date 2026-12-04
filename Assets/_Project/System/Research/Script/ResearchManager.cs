@@ -16,6 +16,8 @@ public class ResearchManager : MonoBehaviour
 	public ResearchLedger ResearchLedger => _researchLedger;
 	public ResearchNode ActiveResearchNode { get; private set; }
 
+	#region LIFECYCLE
+
 	private void Awake()
 	{
 		if (Instance != null && Instance != this)
@@ -23,8 +25,8 @@ public class ResearchManager : MonoBehaviour
 			Destroy(gameObject);
 			return;
 		}
-		Instance = this;
 
+		Instance = this;
 		SetupLedger();
 	}
 
@@ -37,7 +39,8 @@ public class ResearchManager : MonoBehaviour
 
 	private void Update()
 	{
-		if (PauseManager.IsGamePaused) return;
+		if (PauseManager.IsGamePaused)
+			return;
 
 		// 1. Check if we are actively researching a node
 		if (_researchLedger == null || !_researchLedger.IsResearching || ActiveResearchNode == null)
@@ -60,31 +63,9 @@ public class ResearchManager : MonoBehaviour
 			Instance = null;
 	}
 
-	#region RESEARCH_MANAGEMENT
+	#endregion
 
-	private void SetupLedger()
-	{
-		if (_researchTree == null)
-		{
-			Debug.LogWarning("ResearchManager: No ResearchTree assigned.");
-			return;
-		}
-
-		_researchLedger = new ResearchLedger(_researchTree.ID);
-	}
-
-	private void SyncActiveResearchNode()
-	{
-		if (_researchTree == null || _researchLedger == null || !_researchLedger.IsResearching)
-		{
-			ActiveResearchNode = null;
-			return;
-		}
-
-		ActiveResearchNode = _researchTree.GetResearchNodeByID(_researchLedger.ActiveResearchNodeID);
-		if (ActiveResearchNode == null)
-			_researchLedger.ClearActiveResearch();
-	}
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Checks if a ResearchNode meets all prerequisites and can be started.
@@ -147,6 +128,34 @@ public class ResearchManager : MonoBehaviour
 					reward.ApplyReward();
 			}
 		}
+	}
+
+	#endregion
+
+	#region HELPERS
+
+	private void SetupLedger()
+	{
+		if (_researchTree == null)
+		{
+			Debug.LogWarning("ResearchManager: No ResearchTree assigned.");
+			return;
+		}
+
+		_researchLedger = new ResearchLedger(_researchTree.ID);
+	}
+
+	private void SyncActiveResearchNode()
+	{
+		if (_researchTree == null || _researchLedger == null || !_researchLedger.IsResearching)
+		{
+			ActiveResearchNode = null;
+			return;
+		}
+
+		ActiveResearchNode = _researchTree.GetResearchNodeByID(_researchLedger.ActiveResearchNodeID);
+		if (ActiveResearchNode == null)
+			_researchLedger.ClearActiveResearch();
 	}
 
 	private void CompleteResearch(ResearchNode researchNode)

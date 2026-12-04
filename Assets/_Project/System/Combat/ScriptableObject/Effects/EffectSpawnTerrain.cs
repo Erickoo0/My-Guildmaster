@@ -8,10 +8,16 @@ using Object = UnityEngine.Object;
 [Serializable]
 public class EffectSpawnTerrain : Effect
 {
+	[Header("References")]
 	[field: SerializeField] public GameObject Prefab { get; private set; }
+
+	[Header("Terrain Settings")]
 	[field: SerializeField] public float Duration { get; private set; } = 5f;
 	[field: SerializeField] public float HpMax { get; private set; } = 50f;
 
+	/// <summary>
+	/// Instantiates and configures the temporary terrain prefab at the payload's TargetPosition.
+	/// </summary>
 	public override bool Execute(EffectPayload payload)
 	{
 		if (Prefab == null) return false;
@@ -32,6 +38,9 @@ public class EffectSpawnTerrain : Effect
 		return false;
 	}
 
+	/// <summary>
+	/// Returns a clone of this terrain spawn effect.
+	/// </summary>
 	public override Effect Clone()
 	{
 		return new EffectSpawnTerrain

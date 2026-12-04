@@ -5,7 +5,6 @@ using UnityEngine;
 /// </summary>
 public class Projectile : MonoBehaviour
 {
-
 	[Header("References")]
 	[SerializeField] private Transform _projectileVisual;
 
@@ -14,20 +13,14 @@ public class Projectile : MonoBehaviour
 	private bool _hasExpired;
 	private HitBox _hitBox;
 	private bool _isInitialized;
-
 	private Vector3 _linearDirection;
 	private MovementType _movementType;
 	private ProjectileFlightData _projectileFlightData;
 	private float _projectileMaxRelativeHeight;
 	private Vector3 _projectileStartPosition;
 	private float _totalDuration;
-	private enum MovementType
-	{
-		Linear,
-		Curved
-	}
 
-	#region LIFECYCLE_AND_SETUP
+	#region LIFECYCLE
 
 	private void Update()
 	{
@@ -38,6 +31,10 @@ public class Projectile : MonoBehaviour
 		else if (_movementType == MovementType.Curved)
 			UpdateCurvedMovement();
 	}
+
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Initializes the projectile's combat context, hitbox settings, and flight trajectory.
@@ -85,6 +82,15 @@ public class Projectile : MonoBehaviour
 	}
 
 	#endregion
+
+	/// <summary>
+	/// Flight trajectory mode for a projectile instance.
+	/// </summary>
+	private enum MovementType
+	{
+		Linear,
+		Curved
+	}
 
 	#region MOVEMENT
 

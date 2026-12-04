@@ -13,7 +13,7 @@ public class ItemObject : MonoBehaviour
 	private const string GoldItemID = "Item_Resource_Gold";
 
 	[Header("Settings")]
-	[SerializeField] private ItemDataSo startingItemDataSo; // Used ONLY when placing items manually via the editor
+	[SerializeField] private ItemDataSo startingItemDataSo; // Used only when placing items manually in the Editor
 
 	[Header("Spawn Animation")]
 	[SerializeField] private float bounceDuration = 0.5f;
@@ -32,46 +32,7 @@ public class ItemObject : MonoBehaviour
 	private ItemInstance _itemInstance;
 	private SpriteRenderer _spriteRenderer;
 
-	#region LIFECYCLE
-
-	private void Awake()
-	{
-		_spriteRenderer = GetComponent<SpriteRenderer>();
-		_defaultScale = transform.localScale;
-
-		if (startingItemDataSo != null)
-			SetItemObject(new ItemInstance(startingItemDataSo));
-	}
-
-	private void Update()
-	{
-		if (PauseManager.IsGamePaused) return;
-		if (_spriteRenderer == null || _itemInstance?.DataSo == null || !_itemInstance.DataSo.IsAnimated) return;
-
-		_spriteRenderer.sprite = GlobalHelper.GetAnimatedSprite(_itemInstance.DataSo);
-	}
-
-	private void OnDestroy()
-	{
-		_activeSequence?.Kill();
-		transform.DOKill();
-	}
-
-	private void OnTriggerEnter2D(Collider2D collision)
-	{
-		if (!_canBePickedUp || PauseManager.IsGamePaused) return;
-		TryPickup(collision);
-	}
-
-	private void OnTriggerStay2D(Collider2D collision)
-	{
-		if (!_canBePickedUp || PauseManager.IsGamePaused) return;
-		TryPickup(collision);
-	}
-
-	#endregion
-
-	#region SETUP_AND_ANIMATION
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Binds an ItemInstance to this world object and optionally plays the drop/bounce spawn animation.
@@ -101,6 +62,56 @@ public class ItemObject : MonoBehaviour
 
 		PlaySpawnAnimation(dropTarget);
 	}
+
+	#endregion
+
+	#region UNITY_LIFECYCLE
+
+	private void Awake()
+	{
+		_spriteRenderer = GetComponent<SpriteRenderer>();
+		_defaultScale = transform.localScale;
+
+		if (startingItemDataSo != null)
+			SetItemObject(new ItemInstance(startingItemDataSo));
+	}
+
+	private void Update()
+	{
+		if (PauseManager.IsGamePaused)
+			return;
+
+		if (_spriteRenderer == null || _itemInstance?.DataSo == null || !_itemInstance.DataSo.IsAnimated)
+			return;
+
+		_spriteRenderer.sprite = GlobalHelper.GetAnimatedSprite(_itemInstance.DataSo);
+	}
+
+	private void OnTriggerEnter2D(Collider2D collision)
+	{
+		if (!_canBePickedUp || PauseManager.IsGamePaused)
+			return;
+
+		TryPickup(collision);
+	}
+
+	private void OnTriggerStay2D(Collider2D collision)
+	{
+		if (!_canBePickedUp || PauseManager.IsGamePaused)
+			return;
+
+		TryPickup(collision);
+	}
+
+	private void OnDestroy()
+	{
+		_activeSequence?.Kill();
+		transform.DOKill();
+	}
+
+	#endregion
+
+	#region ANIMATION_AND_PICKUP
 
 	private void PlaySpawnAnimation(Vector3? dropTarget)
 	{
@@ -147,13 +158,10 @@ public class ItemObject : MonoBehaviour
 		});
 	}
 
-	#endregion
-
-	#region PICKUP
-
 	private async void TryPickup(Collider2D collision)
 	{
-		if (collision == null || !collision.CompareTag("Player") || _itemInstance?.DataSo == null) return;
+		if (collision == null || !collision.CompareTag("Player") || _itemInstance?.DataSo == null)
+			return;
 
 		Vector3 originalPosition = transform.position;
 		bool isGold = _itemInstance.DataSo.ItemID == GoldItemID;
@@ -171,7 +179,8 @@ public class ItemObject : MonoBehaviour
 			await transform.DOMove(collision.transform.position, pullSpeed).SetEase(pullEase).AsyncWaitForCompletion();
 
 			// Guard against scene unload or destruction mid-animation
-			if (this == null || gameObject == null) return;
+			if (this == null || gameObject == null)
+				return;
 
 			// 3. Deliver gold or inventory items to the player
 			if (isGold)

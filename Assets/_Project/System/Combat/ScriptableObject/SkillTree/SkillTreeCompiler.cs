@@ -6,6 +6,10 @@ using UnityEngine;
 /// </summary>
 public static class SkillTreeCompiler
 {
+
+	/// <summary>
+	/// Pairs a modifier with its compilation phase priority and blueprint order index for stable sorting.
+	/// </summary>
 	private readonly struct ScheduledModifier
 	{
 		public readonly ModifierSkillBase Modifier;
@@ -19,7 +23,6 @@ public static class SkillTreeCompiler
 			OrderIndex = orderIndex;
 		}
 	}
-
 	#region PUBLIC_API
 
 	/// <summary>
@@ -75,6 +78,25 @@ public static class SkillTreeCompiler
 		if (skillTreeLedger?.Allocations == null || skillTree.SkillNodes == null) return;
 
 		// 1. Warn about any stale allocation IDs that no longer exist in the SkillTree asset
+		WarnMissingAllocatedNodes(skillTree, skillTreeLedger);
+
+		// 2. Gather all active modifiers in deterministic SkillTree blueprint order
+		List<ScheduledModifier> scheduledModifiers = CollectScheduledModifiers(skillTree, skillTreeLedger);
+
+		// 3. Sort stably by compilation phase (Behaviors -> Set -> Add -> Multiply) then blueprint order
+		scheduledModifiers.Sort((a, b) =>
+		{
+			int priorityComparison = a.Priority.CompareTo(b.Priority);
+			return priorityComparison != 0 ? priorityComparison : a.OrderIndex.CompareTo(b.OrderIndex);
+		});
+
+		// 4. Execute each modifier in deterministic order
+		foreach (ScheduledModifier entry in scheduledModifiers)
+			entry.Modifier.ApplyModifier(compiledInstance);
+	}
+
+	private static void WarnMissingAllocatedNodes(SkillTree skillTree, SkillTreeLedger skillTreeLedger)
+	{
 		foreach (SkillNodeAllocation allocation in skillTreeLedger.Allocations)
 		{
 			if (allocation == null || allocation.AllocatedSkillPoints <= 0) continue;
@@ -82,8 +104,10 @@ public static class SkillTreeCompiler
 			if (!skillTree.ContainsNode(allocation.SkillNodeID))
 				Debug.LogWarning($"[SkillTreeCompiler] Ledger for '{skillTreeLedger.SkillDataID}' references missing node '{allocation.SkillNodeID}'.", skillTree);
 		}
+	}
 
-		// 2. Gather all active modifiers in deterministic SkillTree blueprint order (independent of click order)
+	private static List<ScheduledModifier> CollectScheduledModifiers(SkillTree skillTree, SkillTreeLedger skillTreeLedger)
+	{
 		List<ScheduledModifier> scheduledModifiers = new List<ScheduledModifier>();
 		int orderIndex = 0;
 
@@ -104,16 +128,7 @@ public static class SkillTreeCompiler
 			}
 		}
 
-		// 3. Sort stably by compilation phase (Behaviors -> Set -> Add -> Multiply) then blueprint order
-		scheduledModifiers.Sort((a, b) =>
-		{
-			int priorityComparison = a.Priority.CompareTo(b.Priority);
-			return priorityComparison != 0 ? priorityComparison : a.OrderIndex.CompareTo(b.OrderIndex);
-		});
-
-		// 4. Execute each modifier in deterministic order
-		foreach (ScheduledModifier entry in scheduledModifiers)
-			entry.Modifier.ApplyModifier(compiledInstance);
+		return scheduledModifiers;
 	}
 
 	#endregion

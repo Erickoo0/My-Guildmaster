@@ -5,6 +5,7 @@ using UnityEngine;
 /// </summary>
 public class EntityStats : MonoBehaviour
 {
+
 	[Header("Movement")]
 	[SerializeField] private float moveSpeedMultiplier = 1f;
 
@@ -61,8 +62,9 @@ public class EntityStats : MonoBehaviour
 	public float AttackPowerAir { get; private set; }
 	public float AttackPowerHoly { get; private set; }
 	public float AttackPowerDark { get; private set; }
-
 	public event Action OnStatsRecalculated;
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Recalculates defense, attack power, and elemental stats from the entity's current level.
@@ -84,4 +86,6 @@ public class EntityStats : MonoBehaviour
 
 		OnStatsRecalculated?.Invoke();
 	}
+
+	#endregion
 }

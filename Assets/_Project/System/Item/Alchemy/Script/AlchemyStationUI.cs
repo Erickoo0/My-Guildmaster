@@ -29,22 +29,23 @@ public class AlchemyStationUI : MonoBehaviour
 
 	private readonly List<GameObject> _activeResourceSlotsList = new List<GameObject>();
 	private readonly List<AlchemyRecipeSlotUI> _recipeSlotsList = new List<AlchemyRecipeSlotUI>();
-
 	private AlchemyStationManager _currentAlchemyStation;
 	private ItemDataSo _selectedRecipe;
+
+	#region UNITY_LIFECYCLE
 
 	private void Start()
 	{
 		// 1. Subscribe to EventBus, inventory, and button events
 		EventBus.OnAlchemyStationOpenRequested += HandleStationOpened;
 		EventBus.OnMenuClosed += HandleMenuClosed;
-		EventBus.OnAlchemyRecipeUnlocked += CreateRecipeSlotUI;
+		EventBus.OnAlchemyRecipeUnlocked += HandleRecipeUnlocked;
 
 		if (ItemStoragePlayer.Instance != null)
 			ItemStoragePlayer.Instance.OnSlotUpdated += HandleInventoryUpdated;
 
 		if (_brewButton != null)
-			_brewButton.onClick.AddListener(OnBrewButtonClicked);
+			_brewButton.onClick.AddListener(HandleBrewButtonClicked);
 
 		// 2. Populate initially unlocked alchemy recipes
 		if (AlchemyRecipeManager.Instance != null)
@@ -59,11 +60,9 @@ public class AlchemyStationUI : MonoBehaviour
 
 	private void Update()
 	{
-		// 1. Only update progress bar while the menu is open and bound to a station
 		if (_menuPanel == null || !_menuPanel.activeSelf || _currentAlchemyStation == null)
 			return;
 
-		// 2. Sync brewing progress bar and disable brew button while brewing
 		if (_currentAlchemyStation.IsBrewing)
 		{
 			_brewingProgressBarFill.fillAmount = _currentAlchemyStation.BrewProgress;
@@ -76,13 +75,13 @@ public class AlchemyStationUI : MonoBehaviour
 		// 1. Unsubscribe from global and inventory events safely
 		EventBus.OnAlchemyStationOpenRequested -= HandleStationOpened;
 		EventBus.OnMenuClosed -= HandleMenuClosed;
-		EventBus.OnAlchemyRecipeUnlocked -= CreateRecipeSlotUI;
+		EventBus.OnAlchemyRecipeUnlocked -= HandleRecipeUnlocked;
 
 		if (ItemStoragePlayer.Instance != null)
 			ItemStoragePlayer.Instance.OnSlotUpdated -= HandleInventoryUpdated;
 
 		if (_brewButton != null)
-			_brewButton.onClick.RemoveListener(OnBrewButtonClicked);
+			_brewButton.onClick.RemoveListener(HandleBrewButtonClicked);
 
 		// 2. Unsubscribe from recipe slots and any currently bound station
 		foreach (AlchemyRecipeSlotUI slotUI in _recipeSlotsList)
@@ -94,6 +93,79 @@ public class AlchemyStationUI : MonoBehaviour
 		if (_currentAlchemyStation != null)
 			_currentAlchemyStation.OnSlotUpdated -= HandleStationUpdated;
 	}
+
+	#endregion
+
+	#region EVENT_HANDLERS
+
+	private void HandleRecipeUnlocked(ItemDataSo newRecipe) => CreateRecipeSlotUI(newRecipe);
+
+	private void HandleInventoryUpdated(int _) => RefreshItemDetails();
+
+	private void HandleStationUpdated(int _)
+	{
+		_itemSlotUI.RefreshSlotUI();
+		RefreshItemDetails();
+	}
+
+	private void HandleRecipeSelected(AlchemyRecipeSlotUI selectedSlot, ItemDataSo selectedRecipe)
+	{
+		// 1. Display selected recipe metadata
+		_selectedRecipe = selectedRecipe;
+		_itemName.text = selectedRecipe.ItemName;
+		_itemDescription.text = selectedRecipe.ItemDescription;
+		_itemIcon.sprite = selectedRecipe.ItemIcon[0];
+
+		// 2. Refresh ingredient counts and brew button interactability
+		RefreshItemDetails();
+	}
+
+	private void HandleStationOpened(AlchemyStationManager station)
+	{
+		if (station == null)
+			return;
+
+		// 1. Toggle menu closed if the player interacted with the already-open station
+		if (_menuPanel.activeSelf && _currentAlchemyStation == station)
+		{
+			EventBus.RequestCloseMenu(_menuPanel);
+			UnbindCurrentStation();
+			return;
+		}
+
+		// 2. Unsubscribe from any previously opened alchemy station
+		if (_currentAlchemyStation != null)
+			_currentAlchemyStation.OnSlotUpdated -= HandleStationUpdated;
+
+		// 3. Bind to the newly accessed local alchemy station
+		_currentAlchemyStation = station;
+		_currentAlchemyStation.OnSlotUpdated += HandleStationUpdated;
+		_itemSlotUI.Setup(_currentAlchemyStation, 0);
+
+		// 4. Bind the assigned workers panel to this specific station's WorkerStationProp
+		if (_workerAssignedPanelUI != null)
+			_workerAssignedPanelUI.BindStation(_currentAlchemyStation.WorkerStation);
+
+		// 5. Open the menu and refresh recipe details
+		if (!_menuPanel.activeSelf)
+			EventBus.RequestOpenMenu(_menuPanel);
+
+		RefreshItemDetails();
+	}
+
+	private void HandleMenuClosed(GameObject closedMenu)
+	{
+		if (closedMenu == _menuPanel)
+			UnbindCurrentStation();
+	}
+
+	private void HandleBrewButtonClicked()
+	{
+		if (_selectedRecipe != null && _currentAlchemyStation != null)
+			_currentAlchemyStation.TryBrew(_selectedRecipe);
+	}
+
+	#endregion
 
 	#region UI_CONSTRUCTION
 
@@ -168,9 +240,9 @@ public class AlchemyStationUI : MonoBehaviour
 
 		// 7. Evaluate whether brewing can start on this station
 		bool hasResources = _currentAlchemyStation.HasResources(recipe);
-		bool itemSlotEmpty = _currentAlchemyStation.GetItem(0) == null;
+		bool isItemSlotEmpty = _currentAlchemyStation.GetItem(0) == null;
 		bool isBrewing = _currentAlchemyStation.IsBrewing;
-		_brewButton.interactable = hasResources && itemSlotEmpty && !isBrewing;
+		_brewButton.interactable = hasResources && isItemSlotEmpty && !isBrewing;
 
 		// 8. Sync progress bar with the currently opened station's brew progress
 		_brewingProgressBarFill.fillAmount = isBrewing ? _currentAlchemyStation.BrewProgress : 0f;
@@ -197,75 +269,6 @@ public class AlchemyStationUI : MonoBehaviour
 			_workerAssignedPanelUI.UnbindStation();
 
 		ClearItemDetails();
-	}
-
-	#endregion
-
-	#region EVENT_HANDLERS
-
-	private void HandleInventoryUpdated(int _) => RefreshItemDetails();
-
-	private void HandleStationUpdated(int _)
-	{
-		_itemSlotUI.RefreshSlotUI();
-		RefreshItemDetails();
-	}
-
-	private void HandleRecipeSelected(AlchemyRecipeSlotUI selectedSlot, ItemDataSo selectedRecipe)
-	{
-		// 1. Display selected recipe metadata
-		_selectedRecipe = selectedRecipe;
-		_itemName.text = selectedRecipe.ItemName;
-		_itemDescription.text = selectedRecipe.ItemDescription;
-		_itemIcon.sprite = selectedRecipe.ItemIcon[0];
-
-		// 2. Refresh ingredient counts and brew button interactability
-		RefreshItemDetails();
-	}
-
-	private void HandleStationOpened(AlchemyStationManager station)
-	{
-		if (station == null)
-			return;
-
-		// 1. Toggle menu closed if the player interacted with the already-open station
-		if (_menuPanel.activeSelf && _currentAlchemyStation == station)
-		{
-			EventBus.RequestCloseMenu(_menuPanel);
-			UnbindCurrentStation();
-			return;
-		}
-
-		// 2. Unsubscribe from any previously opened alchemy station
-		if (_currentAlchemyStation != null)
-			_currentAlchemyStation.OnSlotUpdated -= HandleStationUpdated;
-
-		// 3. Bind to the newly accessed local alchemy station
-		_currentAlchemyStation = station;
-		_currentAlchemyStation.OnSlotUpdated += HandleStationUpdated;
-		_itemSlotUI.Setup(_currentAlchemyStation, 0);
-
-		// 4. Bind the assigned workers panel to this specific station's WorkerStationProp
-		if (_workerAssignedPanelUI != null)
-			_workerAssignedPanelUI.BindStation(_currentAlchemyStation.WorkerStation);
-
-		// 5. Open the menu and refresh recipe details
-		if (!_menuPanel.activeSelf)
-			EventBus.RequestOpenMenu(_menuPanel);
-
-		RefreshItemDetails();
-	}
-
-	private void HandleMenuClosed(GameObject closedMenu)
-	{
-		if (closedMenu == _menuPanel)
-			UnbindCurrentStation();
-	}
-
-	private void OnBrewButtonClicked()
-	{
-		if (_selectedRecipe != null && _currentAlchemyStation != null)
-			_currentAlchemyStation.TryBrew(_selectedRecipe);
 	}
 
 	#endregion

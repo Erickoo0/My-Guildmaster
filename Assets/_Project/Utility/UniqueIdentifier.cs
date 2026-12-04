@@ -1,49 +1,59 @@
+using System;
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
+/// <summary>
+/// Assigns and validates a persistent GUID on scene objects for reliable save/load identification.
+/// </summary>
 [DisallowMultipleComponent]
 public class UniqueIdentifier : MonoBehaviour
 {
-    [SerializeField] private string id;
-    public string ID => id;
+	[Header("Identifier")]
+	[SerializeField] private string id;
 
-    private void Awake()
-    {
-        if (string.IsNullOrEmpty(id))
-        {
-            Debug.LogError($"Missing UniqueIdentifier ID on {name}. This object will not save/load consistently.", this);
-        }
-    }
+	public string ID => id;
+
+	private void Awake()
+	{
+		if (string.IsNullOrEmpty(id))
+		{
+			Debug.LogError($"Missing UniqueIdentifier ID on {name}. This object will not save/load consistently.", this);
+		}
+	}
 
 #if UNITY_EDITOR
-    private void OnValidate()
-    {
-        if (Application.isPlaying) return;
+	private void OnValidate()
+	{
+		if (Application.isPlaying)
+			return;
 
-        if (string.IsNullOrEmpty(id))
-        {
-            id = System.Guid.NewGuid().ToString();
-            UnityEditor.EditorUtility.SetDirty(this);
-            return;
-        }
+		if (string.IsNullOrEmpty(id))
+		{
+			id = Guid.NewGuid().ToString();
+			EditorUtility.SetDirty(this);
+			return;
+		}
 
-        // Check for duplicate ids
-        UniqueIdentifier[] otherIds = FindObjectsByType<UniqueIdentifier>(FindObjectsSortMode.None);
-        foreach (UniqueIdentifier otherId in otherIds)
-        {
-            if (otherId != this && otherId.ID == id)
-            {
-                id = System.Guid.NewGuid().ToString();
-                UnityEditor.EditorUtility.SetDirty(this);
-                break;
-            }
-        }
-    }
+		// Regenerate ID if another object in the scene shares the same value (e.g., after duplication)
+		UniqueIdentifier[] otherIds = FindObjectsByType<UniqueIdentifier>(FindObjectsSortMode.None);
+		foreach (UniqueIdentifier otherId in otherIds)
+		{
+			if (otherId != this && otherId.ID == id)
+			{
+				id = Guid.NewGuid().ToString();
+				EditorUtility.SetDirty(this);
+				break;
+			}
+		}
+	}
 
-    [ContextMenu("Force Regenerate ID")]
-    private void RegenerateId()
-    {
-        id = System.Guid.NewGuid().ToString();
-        UnityEditor.EditorUtility.SetDirty(this);
-    }
+	[ContextMenu("Force Regenerate ID")]
+	private void RegenerateId()
+	{
+		id = Guid.NewGuid().ToString();
+		EditorUtility.SetDirty(this);
+	}
 #endif
 }

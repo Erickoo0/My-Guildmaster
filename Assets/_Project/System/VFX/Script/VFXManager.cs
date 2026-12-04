@@ -49,7 +49,6 @@ public class VFXManager : MonoBehaviour
 		if (entity == null || defaultDeathVFX == null || _deathVFXPool == null)
 			return;
 
-		// 1. Acquire a pooled VFX instance and play it cleanly at the entity's death position
 		VFX deathVFX = _deathVFXPool.Get();
 		if (deathVFX != null)
 			deathVFX.PlayAt(entity.transform.position);

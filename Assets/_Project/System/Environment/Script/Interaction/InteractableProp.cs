@@ -5,14 +5,20 @@ using UnityEngine.Events;
 /// </summary>
 public class InteractableProp : MonoBehaviour, IInteractable, IInteractionPointProvider
 {
-	[SerializeField] private bool isInteractable = true;
+	[Header("References")]
 	[Tooltip("Optional. If null, will use the object's transform position.")]
 	[SerializeField] private Transform interactionPoint;
+
+	[Header("Settings")]
+	[SerializeField] private bool isInteractable = true;
 	[Tooltip("The method to call when the object is interacted with.")]
 	[SerializeField] private UnityEvent onInteract;
 
 	public bool CanInteract() => isInteractable;
 
+	/// <summary>
+	/// Invokes the configured interaction event when interaction is allowed.
+	/// </summary>
 	public void Interact(ControllerPlayer controllerPlayer)
 	{
 		if (!CanInteract()) return;

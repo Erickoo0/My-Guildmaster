@@ -9,14 +9,12 @@ public abstract class ControllerBase : MonoBehaviour, ITargetable
 	[Header("ID")]
 	[SerializeField] private string entityID;
 
-	[Header("References")]
-	protected internal StateMachine StateMachine { get; private set; }
 	public EntityMover EntityMover { get; private set; }
 	public EntityAnimator EntityAnimator { get; private set; }
+	protected internal StateMachine StateMachine { get; private set; }
 
 	protected virtual void Awake()
 	{
-		// Cache core entity components required by states
 		StateMachine = GetComponent<StateMachine>();
 		EntityMover = GetComponent<EntityMover>();
 		EntityAnimator = GetComponentInChildren<EntityAnimator>();

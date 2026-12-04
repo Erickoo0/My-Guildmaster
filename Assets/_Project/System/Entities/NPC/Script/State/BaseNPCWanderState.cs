@@ -6,37 +6,31 @@ using UnityEngine;
 /// </summary>
 public abstract class BaseNPCWanderState : State<NPCController>
 {
+
 	protected readonly float _positionCheckInterval = 0.5f;
 	protected readonly float _stuckThreshold = 0.1f;
 	protected readonly float _stuckTimerMax = 5f;
-	protected bool _IsMovingToTransit = false;
 	protected int _currentPOIIndex = 0;
+	protected bool _isMovingToTransit = false;
 	protected Vector2 _lastPosition;
-
-	[Header("Location Settings")]
 	protected List<PointOfInterest> _poiList = new List<PointOfInterest>();
 	protected float _positionCheckTimer;
 	protected PointOfInterest _selectedPOI;
-
-	[Header("Anti-Stuck Variables")]
 	protected float _stuckTimer;
-	public string stateName;
-
 	[Header("Pathing Logic")]
+	public string stateName;
 	[SerializeField] protected bool walkInSequence = false;
-
-	/// <summary>
-	/// Returns the list of POI IDs this wander state should target. Overridden by concrete schedule/override states.
-	/// </summary>
-	protected virtual List<string> GetPOITargetIDs() => new List<string>();
 
 	#region STATE_LIFECYCLE
 
+	/// <summary>
+	/// Resets navigation state, resolves target POIs, and begins pathfinding toward the first destination.
+	/// </summary>
 	public override void Enter()
 	{
 		// 1. Reset state flags and cached destination
 		_selectedPOI = null;
-		_IsMovingToTransit = false;
+		_isMovingToTransit = false;
 		_stuckTimer = 0f;
 		_positionCheckTimer = _positionCheckInterval;
 		_lastPosition = controller.transform.position;
@@ -66,6 +60,9 @@ public abstract class BaseNPCWanderState : State<NPCController>
 		}
 	}
 
+	/// <summary>
+	/// Drives movement animations, checks for destination arrival, and monitors for stuck movement.
+	/// </summary>
 	public override void Update()
 	{
 		if (controller.aiLerp == null) return;
@@ -86,6 +83,9 @@ public abstract class BaseNPCWanderState : State<NPCController>
 		CheckForStuck();
 	}
 
+	/// <summary>
+	/// Stops pathfinding, resets movement animation to idle, and records this state as the previous state.
+	/// </summary>
 	public override void Exit()
 	{
 		// 1. Stop pathfinding and anchor destination to current position
@@ -108,7 +108,12 @@ public abstract class BaseNPCWanderState : State<NPCController>
 	#region PATHFINDING_AND_ARRIVAL
 
 	/// <summary>
-	/// Selects the next target POI, routes through a transit doorway if in a different GameLocation,
+	/// Returns the list of POI IDs this wander state should target. Overridden by concrete schedule/override states.
+	/// </summary>
+	protected virtual List<string> GetPOITargetIDs() => new List<string>();
+
+	/// <summary>
+	/// Selects the next target POI, routes through a transit doorway if in a different <see cref="GameLocationSo"/>,
 	/// and dispatches the destination to A* pathfinding.
 	/// </summary>
 	protected virtual void SetNewDestination()
@@ -128,12 +133,12 @@ public abstract class BaseNPCWanderState : State<NPCController>
 		}
 
 		// 2. Route through the next transit node if the destination is in another location
-		if (controller.currentLocation != ultimateDestination.Location)
+		if (controller.currentLocation != null && ultimateDestination.Location != null && controller.currentLocation != ultimateDestination.Location)
 		{
 			PointOfInterest transitNode = LocationRouter.GetNextTransitNode(controller.currentLocation, ultimateDestination.Location);
 			if (transitNode != null)
 			{
-				_IsMovingToTransit = true;
+				_isMovingToTransit = true;
 				_selectedPOI = transitNode;
 			} else
 			{
@@ -143,7 +148,7 @@ public abstract class BaseNPCWanderState : State<NPCController>
 		} else
 		{
 			// Already in the destination location; walk directly to the target POI
-			_IsMovingToTransit = false;
+			_isMovingToTransit = false;
 			_selectedPOI = ultimateDestination;
 		}
 
@@ -172,7 +177,8 @@ public abstract class BaseNPCWanderState : State<NPCController>
 				if (controller._rigidbody2D != null)
 					controller._rigidbody2D.linearVelocity = Vector2.zero;
 
-				controller.currentLocation = teleportTarget.Location;
+				if (teleportTarget.Location != null)
+					controller.currentLocation = teleportTarget.Location;
 				controller.EntityAnimator?.FaceDirection(teleportTarget.lookDirection);
 			} else
 			{
@@ -181,7 +187,8 @@ public abstract class BaseNPCWanderState : State<NPCController>
 		} else
 		{
 			// 2. For standard non-teleporter POIs, update location and face the configured direction
-			controller.currentLocation = _selectedPOI.Location;
+			if (_selectedPOI.Location != null)
+				controller.currentLocation = _selectedPOI.Location;
 			controller.EntityAnimator?.FaceDirection(_selectedPOI.lookDirection);
 		}
 	}
@@ -197,9 +204,9 @@ public abstract class BaseNPCWanderState : State<NPCController>
 		ProcessPOIArrival();
 
 		// 2. Skip the idle wait if we only reached an intermediate transit doorway
-		if (_IsMovingToTransit)
+		if (_isMovingToTransit)
 		{
-			_IsMovingToTransit = false;
+			_isMovingToTransit = false;
 
 			if (controller.IdleState is NPCIdleState idleState)
 				idleState.SkipNextIdle();

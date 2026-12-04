@@ -6,15 +6,33 @@ using UnityEngine;
 [Serializable]
 public class EffectConditionMp : EffectCondition
 {
-	public enum MpContext { User, Target }
+	/// <summary>
+	/// Selects whose Mana component is evaluated by this condition.
+	/// </summary>
+	public enum MpContext
+	{
+		User,
+		Target
+	}
 
-	public enum MpValueMode { Flat, Percentage }
+	/// <summary>
+	/// Selects whether MP is compared as a flat amount or normalized percentage.
+	/// </summary>
+	public enum MpValueMode
+	{
+		Flat,
+		Percentage
+	}
 
+	[Header("Condition Settings")]
 	[field: SerializeField] public MpContext Context { get; private set; } = MpContext.Target;
 	[field: SerializeField] public MpValueMode ValueMode { get; private set; } = MpValueMode.Percentage;
 	[field: SerializeField] public ComparisonOperation Operation { get; private set; } = ComparisonOperation.LessThan;
 	[field: SerializeField] public float Value { get; private set; } = 0.5f;
 
+	/// <summary>
+	/// Evaluates the subject's current MP against the configured threshold.
+	/// </summary>
 	public override bool Evaluate(EffectPayload payload)
 	{
 		// 1. Resolve the subject GameObject based on context
@@ -41,6 +59,9 @@ public class EffectConditionMp : EffectCondition
 		return Compare(currentValue, Value, Operation);
 	}
 
+	/// <summary>
+	/// Returns a clone of this MP condition.
+	/// </summary>
 	public override EffectCondition Clone()
 	{
 		return new EffectConditionMp

@@ -10,6 +10,23 @@ public class UIManager : MonoBehaviour
 	private Stack<GameObject> _panelStack = new Stack<GameObject>();
 	private Coroutine _switchActionMapRoutine;
 
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Handles the UI close-menu input (e.g., ESC) by closing the top-most open menu.
+	/// </summary>
+	public void OnCloseMenuInput(InputAction.CallbackContext context)
+	{
+		if (!context.performed)
+			return;
+
+		PruneDestroyedPanels();
+		if (_panelStack.Count > 0)
+			HandleMenuCloseRequest();
+	}
+
+	#endregion
+
 	#region LIFECYCLE
 
 	private void OnEnable()
@@ -28,20 +45,22 @@ public class UIManager : MonoBehaviour
 
 	#endregion
 
-	#region MENU_MANAGEMENT
+	#region EVENT_HANDLERS
 
 	private void HandleMenuOpenRequest(GameObject menu)
 	{
 		PruneDestroyedPanels();
 
 		// 1. Ignore null or already-open menus
-		if (menu == null || _panelStack.Contains(menu)) return;
+		if (menu == null || _panelStack.Contains(menu))
+			return;
 
 		GameObject pauseMenuPanel = PauseManager.Instance != null ? PauseManager.Instance.PauseMenuPanel : null;
 		bool isPauseMenu = pauseMenuPanel != null && menu == pauseMenuPanel;
 
 		// 2. Do not allow other menus to open while the Pause Menu is active
-		if (pauseMenuPanel != null && _panelStack.Contains(pauseMenuPanel) && !isPauseMenu) return;
+		if (pauseMenuPanel != null && _panelStack.Contains(pauseMenuPanel) && !isPauseMenu)
+			return;
 
 		// 3. Cancel any pending return to Player action map from a menu closed earlier this frame
 		CancelPendingActionMapSwitch();
@@ -62,21 +81,11 @@ public class UIManager : MonoBehaviour
 		_panelStack.Push(menu);
 	}
 
-	/// <summary>
-	/// Handles the UI close-menu input (e.g., ESC) by closing the top-most open menu.
-	/// </summary>
-	public void OnCloseMenuInput(InputAction.CallbackContext context)
-	{
-		if (!context.performed) return;
-
-		PruneDestroyedPanels();
-		if (_panelStack.Count > 0) HandleMenuCloseRequest();
-	}
-
 	private void HandleMenuCloseRequest(GameObject menu = null)
 	{
 		PruneDestroyedPanels();
-		if (_panelStack.Count <= 0) return;
+		if (_panelStack.Count <= 0)
+			return;
 
 		GameObject closedMenu;
 
@@ -134,7 +143,8 @@ public class UIManager : MonoBehaviour
 
 	private void PruneDestroyedPanels()
 	{
-		if (_panelStack.Count == 0) return;
+		if (_panelStack.Count == 0)
+			return;
 
 		bool hasNull = false;
 		foreach (GameObject panel in _panelStack)
@@ -146,7 +156,8 @@ public class UIManager : MonoBehaviour
 			}
 		}
 
-		if (!hasNull) return;
+		if (!hasNull)
+			return;
 
 		List<GameObject> validPanels = new List<GameObject>(_panelStack.Count);
 		foreach (GameObject panel in _panelStack)
@@ -154,6 +165,7 @@ public class UIManager : MonoBehaviour
 			if (panel != null)
 				validPanels.Add(panel);
 		}
+
 		validPanels.Reverse();
 		_panelStack = new Stack<GameObject>(validPanels);
 	}

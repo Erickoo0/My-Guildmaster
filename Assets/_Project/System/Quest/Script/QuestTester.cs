@@ -7,6 +7,9 @@ public class QuestTester : MonoBehaviour
 {
 	public QuestSo testQuest;
 
+	/// <summary>
+	/// Accepts <see cref="testQuest"/> when the debug input action is performed.
+	/// </summary>
 	public void GiveQuest(InputAction.CallbackContext context)
 	{
 		if (!context.performed || testQuest == null || QuestManager.Instance == null)
@@ -15,6 +18,9 @@ public class QuestTester : MonoBehaviour
 		QuestManager.Instance.AcceptQuest(testQuest);
 	}
 
+	/// <summary>
+	/// Advances the first objective of <see cref="testQuest"/> by one when the debug input action is performed.
+	/// </summary>
 	public void ProgressQuest(InputAction.CallbackContext context)
 	{
 		if (!context.performed || testQuest?.QuestObjectives == null || testQuest.QuestObjectives.Count == 0)

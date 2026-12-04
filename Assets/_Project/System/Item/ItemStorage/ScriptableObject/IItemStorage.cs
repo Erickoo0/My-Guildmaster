@@ -5,10 +5,9 @@ using UnityEngine;
 /// </summary>
 public interface IItemStorage
 {
+
 	int StorageCapacity { get; }
-
 	bool CanDropToWorld { get; }
-
 	event Action<int> OnSlotUpdated;
 
 	/// <summary>

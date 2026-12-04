@@ -9,33 +9,7 @@ public class SpawnFX : MonoBehaviour
 	private bool _isInitialized;
 	private ParticleSystem[] _particleSystems;
 
-	private void Awake()
-	{
-		_particleSystems = GetComponentsInChildren<ParticleSystem>(true);
-		_animators = GetComponentsInChildren<Animator>(true);
-	}
-
-	private void Update()
-	{
-		if (!_isInitialized || PauseManager.IsGamePaused)
-			return;
-
-		_despawnTime -= Time.deltaTime;
-		if (_despawnTime <= 0f)
-			Destroy(gameObject);
-	}
-
-	private void OnEnable()
-	{
-		PauseManager.OnPauseStateChanged += HandlePauseStateChanged;
-		if (PauseManager.IsGamePaused)
-			HandlePauseStateChanged(true);
-	}
-
-	private void OnDisable()
-	{
-		PauseManager.OnPauseStateChanged -= HandlePauseStateChanged;
-	}
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Configures how long this spawn effect remains active before destroying itself.
@@ -46,15 +20,23 @@ public class SpawnFX : MonoBehaviour
 		_isInitialized = true;
 	}
 
+	#endregion
+
+	#region EVENT_HANDLERS
+
 	private void HandlePauseStateChanged(bool isPaused)
 	{
 		if (_particleSystems != null)
 		{
 			for (int i = 0; i < _particleSystems.Length; i++)
 			{
-				if (_particleSystems[i] == null) continue;
-				if (isPaused) _particleSystems[i].Pause(false);
-				else _particleSystems[i].Play(false);
+				if (_particleSystems[i] == null)
+					continue;
+
+				if (isPaused)
+					_particleSystems[i].Pause(false);
+				else
+					_particleSystems[i].Play(false);
 			}
 		}
 
@@ -67,4 +49,38 @@ public class SpawnFX : MonoBehaviour
 			}
 		}
 	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		_particleSystems = GetComponentsInChildren<ParticleSystem>(true);
+		_animators = GetComponentsInChildren<Animator>(true);
+	}
+
+	private void OnEnable()
+	{
+		PauseManager.OnPauseStateChanged += HandlePauseStateChanged;
+		if (PauseManager.IsGamePaused)
+			HandlePauseStateChanged(true);
+	}
+
+	private void Update()
+	{
+		if (!_isInitialized || PauseManager.IsGamePaused)
+			return;
+
+		_despawnTime -= Time.deltaTime;
+		if (_despawnTime <= 0f)
+			Destroy(gameObject);
+	}
+
+	private void OnDisable()
+	{
+		PauseManager.OnPauseStateChanged -= HandlePauseStateChanged;
+	}
+
+	#endregion
 }

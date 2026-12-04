@@ -5,6 +5,7 @@ using UnityEngine;
 /// </summary>
 public class ItemStorageContainerUI : MonoBehaviour
 {
+	[Header("References")]
 	[SerializeField] private GameObject _itemContainerMenu;
 	[SerializeField] private GameObject _storageSlotUIPrefab;
 	[SerializeField] private Transform _storageSlotContainer;
@@ -12,7 +13,7 @@ public class ItemStorageContainerUI : MonoBehaviour
 	private readonly List<IItemSlotUI> _storageSlotList = new List<IItemSlotUI>();
 	private IItemStorage _currentContainer;
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void OnEnable()
 	{
@@ -30,7 +31,7 @@ public class ItemStorageContainerUI : MonoBehaviour
 
 	#endregion
 
-	#region CONTAINER_UI
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Binds the container UI to <paramref name="storage"/> and opens the container menu.
@@ -65,6 +66,18 @@ public class ItemStorageContainerUI : MonoBehaviour
 		_storageSlotList[index].RefreshSlotUI();
 	}
 
+	#endregion
+
+	#region EVENT_HANDLERS_AND_HELPERS
+
+	private void HandleMenuClosed(GameObject closedMenu)
+	{
+		if (closedMenu != _itemContainerMenu)
+			return;
+
+		UnsubscribeCurrentContainer();
+	}
+
 	private void BuildAndBindSlots()
 	{
 		if (_currentContainer == null || _storageSlotContainer == null || _storageSlotUIPrefab == null)
@@ -90,14 +103,6 @@ public class ItemStorageContainerUI : MonoBehaviour
 		int bindCount = Mathf.Min(_storageSlotList.Count, _currentContainer.StorageCapacity);
 		for (int i = 0; i < bindCount; i++)
 			_storageSlotList[i].Setup(_currentContainer, i);
-	}
-
-	private void HandleMenuClosed(GameObject closedMenu)
-	{
-		if (closedMenu != _itemContainerMenu)
-			return;
-
-		UnsubscribeCurrentContainer();
 	}
 
 	private void UnsubscribeCurrentContainer()

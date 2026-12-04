@@ -1,28 +1,47 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Identifies toggleable gameplay UI menus requested through <see cref="EventBus"/>.
+/// </summary>
 public enum MenuType
 {
-	None, Inventory, Quest, SkillTree, Crafting, Worker, Alchemy, Research
+	None,
+	Inventory,
+	Quest,
+	SkillTree,
+	Crafting,
+	Worker,
+	Alchemy,
+	Research
 }
 
+/// <summary>
+/// Central static event dispatcher decoupling gameplay, UI, progression, and simulation systems.
+/// </summary>
 public static class EventBus
 {
+	#region TIME_EVENTS
 
-	//-----------------------Time Events--------------------------
 	public static event EventHandler<TimeSpan> OnWorldTimeChanged;
 	public static void RequestUpdateWorldTime(object sender, TimeSpan time) => OnWorldTimeChanged?.Invoke(sender, time);
 
 	public static event EventHandler<TimeSpan> OnDayChanged;
 	public static void NotifyDayChanged(object sender, TimeSpan time) => OnDayChanged?.Invoke(sender, time);
 
-	//-----------------------Stat/Flag Events--------------------------
+	#endregion
+
+	#region STAT_AND_FLAG_EVENTS
+
 	public static event Action<GameFlagSo, bool> OnGameFlagChanged;
 	public static void NotifyGameFlagChanged(GameFlagSo flag, bool state) => OnGameFlagChanged?.Invoke(flag, state);
 
 	public static event Action<GameStatSo, int> OnGameStatChanged;
 	public static void NotifyGameStatChanged(GameStatSo stat, int value) => OnGameStatChanged?.Invoke(stat, value);
 
-	//-----------------------UI Events--------------------------
+	#endregion
+
+	#region UI_EVENTS
+
 	public static event Action<GameObject> OnMenuOpenRequested;
 	public static void RequestOpenMenu(GameObject menu) => OnMenuOpenRequested?.Invoke(menu);
 
@@ -48,7 +67,10 @@ public static class EventBus
 	public static event Action OnAnnouncementClearRequested;
 	public static void RequestClearAnnouncement() => OnAnnouncementClearRequested?.Invoke();
 
-	//--------------------------Quest Events-------------------------
+	#endregion
+
+	#region QUEST_EVENTS
+
 	public static event Action<string, int> OnUpdateQuestObjectiveRequested;
 	public static void RequestUpdateQuestObjective(string targetID, int number) => OnUpdateQuestObjectiveRequested?.Invoke(targetID, number);
 
@@ -58,18 +80,27 @@ public static class EventBus
 	public static event Action<string> OnQuestProgressCompleted;
 	public static void RequestQuestProgressCompleted(string questID) => OnQuestProgressCompleted?.Invoke(questID);
 
-	//--------------------------Combat Events-------------------------
+	#endregion
+
+	#region COMBAT_EVENTS
+
 	public static event Action<int, Vector3> OnFloatingTextRequested;
 	public static void RequestFloatingText(int amount, Vector3 position) => OnFloatingTextRequested?.Invoke(amount, position);
 
 	public static event Action<GameObject> OnEntityDeathRequested;
 	public static void RequestEntityDeathUpdate(GameObject entity) => OnEntityDeathRequested?.Invoke(entity);
 
-	//-------------------------Skill Tree Events-------------------------
+	#endregion
+
+	#region SKILL_TREE_EVENTS
+
 	public static event Action<string> OnSkillTreeLedgerChanged;
 	public static void RequestSkillTreeLedgerChanged(string skillDataID) => OnSkillTreeLedgerChanged?.Invoke(skillDataID);
 
-	//-------------------------Worker/Sustenance Events-------------------------
+	#endregion
+
+	#region WORKER_AND_SUSTENANCE_EVENTS
+
 	public static event Action<int> OnTotalSustenanceChanged;
 	public static void NotifyTotalSustenanceChanged(int newTotal) => OnTotalSustenanceChanged?.Invoke(newTotal);
 
@@ -88,25 +119,39 @@ public static class EventBus
 	public static event Action<WorkerHired, IWorkerStation> OnWorkerAssignRequested;
 	public static void RequestWorkerAssign(WorkerHired workerHired, IWorkerStation station) => OnWorkerAssignRequested?.Invoke(workerHired, station);
 
-	//-------------------------Research Events-------------------------
+	#endregion
+
+	#region RESEARCH_EVENTS
+
 	public static event Action OnResearchChanged;
 	public static void NotifyResearchChanged() => OnResearchChanged?.Invoke();
 
-	//-------------------------Crafting Events-------------------------
+	#endregion
+
+	#region CRAFTING_EVENTS
+
 	public static event Action<ItemDataSo> OnCraftItemRequested;
 	public static void RequestCraftItem(ItemDataSo itemToCraft) => OnCraftItemRequested?.Invoke(itemToCraft);
 
 	public static event Action<ItemDataSo> OnCraftingRecipeUnlocked;
 	public static void RequestCraftingRecipeUnlocked(ItemDataSo unlockedRecipe) => OnCraftingRecipeUnlocked?.Invoke(unlockedRecipe);
 
-	//-------------------------Alchemy Events-------------------------------
+	#endregion
+
+	#region ALCHEMY_EVENTS
+
 	public static event Action<AlchemyStationManager> OnAlchemyStationOpenRequested;
 	public static void RequestOpenAlchemyStation(AlchemyStationManager station) => OnAlchemyStationOpenRequested?.Invoke(station);
 
 	public static event Action<ItemDataSo> OnAlchemyRecipeUnlocked;
 	public static void RequestAlchemyRecipeUnlocked(ItemDataSo unlockedRecipe) => OnAlchemyRecipeUnlocked?.Invoke(unlockedRecipe);
 
-	//-------------------------Currency Events------------------------------
+	#endregion
+
+	#region CURRENCY_EVENTS
+
 	public static event Action<int> OnGoldChanged;
 	public static void NotifyGoldChanged(int currentGold) => OnGoldChanged?.Invoke(currentGold);
+
+	#endregion
 }

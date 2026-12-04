@@ -8,6 +8,9 @@ public class EffectHpHeal : Effect
 {
 	[field: SerializeField] public float HpHealBase { get; private set; }
 
+	/// <summary>
+	/// Restores or drains HP on the resolved target's Health component.
+	/// </summary>
 	public override bool Execute(EffectPayload payload)
 	{
 		// 1. Resolve the heal target and its Health component
@@ -37,6 +40,9 @@ public class EffectHpHeal : Effect
 		return false;
 	}
 
+	/// <summary>
+	/// Returns a clone of this HP heal effect.
+	/// </summary>
 	public override Effect Clone()
 	{
 		return new EffectHpHeal

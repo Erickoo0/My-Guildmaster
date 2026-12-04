@@ -9,19 +9,21 @@ using UnityEngine.InputSystem;
 /// </summary>
 public class DialogueManager : MonoBehaviour
 {
+	private const float OptionSelectionBuffer = 0.5f;
 	private DialogueGroup _currentDialogueGroup;
 	private DialogueNode _currentDialogueNode;
 	private int _currentLineIndex;
 	private ISpeaker _currentSpeaker;
 	private DialogueOptionController _dialogueOptionController;
-	private DialogueUI _dialogueUI;
 
+	private DialogueUI _dialogueUI;
 	private bool _isWaitingChoice;
-	private float _optionSelectionBuffer = 0.5f;
 	private float _optionSelectionBufferTimer;
 
 	public static DialogueManager Instance { get; private set; }
 	public ISpeaker CurrentSpeaker => _currentSpeaker;
+
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -39,6 +41,8 @@ public class DialogueManager : MonoBehaviour
 		_dialogueOptionController = GetComponent<DialogueOptionController>();
 	}
 
+	private void OnEnable() => EventBus.OnMenuClosed += HandleForcedClose;
+
 	private void Update()
 	{
 		// Keep keyboard/gamepad focus locked onto an option button while waiting for a choice
@@ -50,10 +54,11 @@ public class DialogueManager : MonoBehaviour
 		}
 	}
 
-	private void OnEnable() => EventBus.OnMenuClosed += HandleForcedClose;
 	private void OnDisable() => EventBus.OnMenuClosed -= HandleForcedClose;
 
-	#region DIALOGUE_FLOW
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Begins a new dialogue session for the given speaker if no dialogue is currently active.
@@ -107,6 +112,10 @@ public class DialogueManager : MonoBehaviour
 		}
 	}
 
+	#endregion
+
+	#region DIALOGUE_FLOW
+
 	private void ContinueDialogue()
 	{
 		_currentLineIndex++;
@@ -155,17 +164,17 @@ public class DialogueManager : MonoBehaviour
 
 		// 1. Enter choice-wait mode with a short input buffer to prevent accidental instant clicks
 		_isWaitingChoice = true;
-		_optionSelectionBufferTimer = Time.unscaledTime + _optionSelectionBuffer;
+		_optionSelectionBufferTimer = Time.unscaledTime + OptionSelectionBuffer;
 
 		// 2. Spawn option buttons and focus the first one for keyboard/gamepad navigation
-		_dialogueOptionController.CreateButtons(_currentDialogueNode.dialogueOptions, OnOptionSelected);
+		_dialogueOptionController.CreateButtons(_currentDialogueNode.dialogueOptions, HandleOptionSelected);
 
 		GameObject firstButton = _dialogueOptionController.GetFirstButton();
 		if (firstButton != null && EventSystem.current != null)
 			EventSystem.current.SetSelectedGameObject(firstButton);
 	}
 
-	private void OnOptionSelected(DialogueOption selectedOption)
+	private void HandleOptionSelected(DialogueOption selectedOption)
 	{
 		if (selectedOption == null || Time.unscaledTime < _optionSelectionBufferTimer) return;
 
@@ -203,18 +212,18 @@ public class DialogueManager : MonoBehaviour
 
 	#region CLEANUP
 
+	private void HandleForcedClose(GameObject closedMenu)
+	{
+		if (_dialogueUI != null && closedMenu == _dialogueUI.DialoguePanel)
+			ResetDialogueState();
+	}
+
 	private void CloseDialogue()
 	{
 		if (_dialogueUI != null)
 			EventBus.RequestCloseMenu(_dialogueUI.DialoguePanel);
 
 		ResetDialogueState();
-	}
-
-	private void HandleForcedClose(GameObject closedMenu)
-	{
-		if (_dialogueUI != null && closedMenu == _dialogueUI.DialoguePanel)
-			ResetDialogueState();
 	}
 
 	private void ResetDialogueState()

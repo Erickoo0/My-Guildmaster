@@ -35,7 +35,6 @@ public class WorkerHired
 	[field: SerializeField] public bool IsHungry { get; private set; }
 	[field: SerializeField] public bool IsUnpaid { get; private set; }
 
-	// Constructor
 	public WorkerHired(
 		string workerID, string workerName, Sprite workerPortrait,
 		int skillLevel, int maintenanceLevel, int hireCost, int salary, int sustenanceRequiredPerDay,
@@ -169,7 +168,7 @@ public class WorkerHired
 		if (Mathf.Approximately(delta, 0f))
 			return;
 
-		// 1. Scale down morale loss based on MaintenanceLevel (higher level = stronger resistance)
+		// Scale down morale loss based on MaintenanceLevel (higher level = stronger resistance)
 		float effectiveDelta = delta;
 		if (delta < 0f)
 		{
@@ -177,7 +176,6 @@ public class WorkerHired
 			effectiveDelta = delta/resistance;
 		}
 
-		// 2. Apply change and clamp within valid morale bounds
 		Morale = Mathf.Clamp(Morale + effectiveDelta, 0f, MaxMorale);
 	}
 

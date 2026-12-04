@@ -8,6 +8,7 @@ using UnityEngine;
 [Serializable]
 public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOverrider
 {
+	[Header("Requirements")]
 	[SerializeReference, SubclassSelector]
 	public List<Requirement> requirements = new List<Requirement>();
 
@@ -24,15 +25,16 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 	[Header("Arrival Event Logic")]
 	[SerializeField] private bool setFlagOnArrival = false;
 	[SerializeField] private GameFlagSo arrivalFlag;
-	private bool isStateFinished = false; // Optional flag to permanently disable this override after completion
 
-	public DialogueGroup GetDialogueGroup() => dialogueGroup;
-	public string[] GetSpeechBubbles() => speechBubbleDialogue;
+	private bool _isStateFinished = false;
+
 	public int Priority => priority;
 
-	protected override List<string> GetPOITargetIDs() => targetPOIList;
+	#region PUBLIC_API
 
-	#region OVERRIDE_LOGIC
+	public DialogueGroup GetDialogueGroup() => dialogueGroup;
+
+	public string[] GetSpeechBubbles() => speechBubbleDialogue;
 
 	/// <summary>
 	/// Returns true when all configured requirements are met and this override has not been permanently finished.
@@ -40,7 +42,7 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 	public virtual bool EvaluateRequirements()
 	{
 		// 1. Keep the override dormant if no requirements are configured or it has finished permanently
-		if (isStateFinished || requirements == null || requirements.Count == 0)
+		if (_isStateFinished || requirements == null || requirements.Count == 0)
 			return false;
 
 		// 2. Verify every configured requirement is satisfied
@@ -54,20 +56,8 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 	}
 
 	/// <summary>
-	/// Exits this override state and returns the NPC to their scheduled state.
+	/// Enters the override state and optionally disables interaction while traveling to the target POI.
 	/// </summary>
-	protected void FinishOverride(bool disablePermanently = false)
-	{
-		if (disablePermanently)
-			isStateFinished = true;
-
-		controller.ClearOverrideState();
-	}
-
-	#endregion
-
-	#region STATE_LIFECYCLE
-
 	public override void Enter()
 	{
 		base.Enter();
@@ -76,6 +66,23 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 		if (disableInteractionWhileMoving)
 			controller.IsInteractable = false;
 	}
+
+	/// <summary>
+	/// Exits the override state and restores player interaction.
+	/// </summary>
+	public override void Exit()
+	{
+		base.Exit();
+
+		// Guarantee interaction is restored if the override is interrupted before arrival
+		controller.IsInteractable = true;
+	}
+
+	#endregion
+
+	#region PROTECTED_OVERRIDES
+
+	protected override List<string> GetPOITargetIDs() => targetPOIList;
 
 	/// <summary>
 	/// Continues across transit doorways until reaching the final override POI, then holds position instead of entering IdleState.
@@ -88,9 +95,9 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 		ProcessPOIArrival();
 
 		// 2. If we arrived at an intermediate transit door, continue walking toward the final destination
-		if (_IsMovingToTransit)
+		if (_isMovingToTransit)
 		{
-			_IsMovingToTransit = false;
+			_isMovingToTransit = false;
 			SetNewDestination();
 			return;
 		}
@@ -115,12 +122,15 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 			GameFlagManager.Instance.SetGameFlag(arrivalFlag, true);
 	}
 
-	public override void Exit()
+	/// <summary>
+	/// Exits this override state and returns the NPC to their scheduled state.
+	/// </summary>
+	protected void FinishOverride(bool disablePermanently = false)
 	{
-		base.Exit();
+		if (disablePermanently)
+			_isStateFinished = true;
 
-		// Guarantee interaction is restored if the override is interrupted before arrival
-		controller.IsInteractable = true;
+		controller.ClearOverrideState();
 	}
 
 	#endregion

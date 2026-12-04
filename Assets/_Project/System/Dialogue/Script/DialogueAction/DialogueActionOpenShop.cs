@@ -5,6 +5,9 @@ using System;
 [Serializable]
 public class DialogueActionOpenShop : DialogueAction
 {
+	/// <summary>
+	/// Opens the shop UI using the current speaker's shop inventory.
+	/// </summary>
 	public override void Execute()
 	{
 		if (DialogueManager.Instance == null || ShopManager.Instance == null) return;

@@ -8,11 +8,14 @@ using UnityEngine.UI;
 /// </summary>
 public class ItemStoragePlayerUI : MonoBehaviour
 {
+	[Header("References")]
 	[SerializeField] private GameObject _storageSlotUIPrefab;
 	[SerializeField] private GameObject _inventoryMenuPanel;
 	[SerializeField] private GameObject _inventorySlotContainer;
 	[SerializeField] private Image _inventoryPortrait;
 	[SerializeField] private GameObject _hotbarSlotContainer;
+
+	[Header("Hotbar Settings")]
 	[SerializeField] private int _hotbarSize = 10;
 
 	[Header("Selection Frame Settings")]
@@ -21,49 +24,29 @@ public class ItemStoragePlayerUI : MonoBehaviour
 
 	private readonly List<IItemSlotUI> _storageSlotsList = new List<IItemSlotUI>();
 	private bool _hasSelectionTarget;
-
 	private SpriteRenderer _playerSpriteRenderer;
 	private Vector3 _targetPosition;
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Start()
 	{
 		if (ItemStoragePlayer.Instance == null)
 			return;
 
-		// 1. Spawn hotbar and main inventory slots
+		// 1. Spawn hotbar and inventory slots and cache the player portrait sprite source
 		SetupUI();
+		CachePlayerSpriteRenderer();
 
-		// 2. Cache the player's sprite renderer for the inventory portrait
-		GameObject player = GameObject.FindGameObjectWithTag("Player");
-		if (player != null)
-		{
-			Transform visualComponent = player.transform.Find("Visual");
-			if (visualComponent != null)
-				_playerSpriteRenderer = visualComponent.GetComponent<SpriteRenderer>();
-		}
-
-		// 3. Subscribe to inventory slot and hotbar selection events
-		ItemStoragePlayer.Instance.OnSlotUpdated += RefreshSlotUI;
+		// 2. Subscribe to inventory slot and hotbar selection events
+		ItemStoragePlayer.Instance.OnSlotUpdated += HandleSlotUpdated;
 		ItemStoragePlayer.Instance.OnActiveSlotIndexChanged += MoveSelectionFrame;
 
-		// 4. Sync initial slot visuals with existing or loaded inventory data
+		// 3. Sync initial slot visuals and snap the selection frame to the active hotbar slot
 		for (int i = 0; i < ItemStoragePlayer.Instance.StorageCapacity; i++)
 			RefreshSlotUI(i);
 
-		// 5. Force layout rebuild so the selection frame snaps to the active hotbar slot immediately
-		if (_hotbarSlotContainer != null && _hotbarSlotContainer.TryGetComponent(out RectTransform hotbarRect))
-			LayoutRebuilder.ForceRebuildLayoutImmediate(hotbarRect);
-
-		MoveSelectionFrame(ItemStoragePlayer.Instance.ActiveSlotIndex);
-		if (_slotSelectionFrame != null)
-		{
-			if (_hasSelectionTarget)
-				_slotSelectionFrame.position = _targetPosition;
-
-			_slotSelectionFrame.gameObject.SetActive(true);
-		}
+		InitializeSelectionFrame();
 	}
 
 	private void Update()
@@ -88,14 +71,14 @@ public class ItemStoragePlayerUI : MonoBehaviour
 	{
 		if (ItemStoragePlayer.Instance != null)
 		{
-			ItemStoragePlayer.Instance.OnSlotUpdated -= RefreshSlotUI;
+			ItemStoragePlayer.Instance.OnSlotUpdated -= HandleSlotUpdated;
 			ItemStoragePlayer.Instance.OnActiveSlotIndexChanged -= MoveSelectionFrame;
 		}
 	}
 
 	#endregion
 
-	#region UI_SETUP
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Opens or closes the player inventory menu in response to input.
@@ -110,6 +93,27 @@ public class ItemStoragePlayerUI : MonoBehaviour
 		else
 			EventBus.RequestCloseMenu(_inventoryMenuPanel);
 	}
+
+	/// <summary>
+	/// Updates the target position of the hotbar selection frame to match the specified slot index.
+	/// </summary>
+	public void MoveSelectionFrame(int index)
+	{
+		if (index < 0 || index >= _storageSlotsList.Count)
+			return;
+
+		if (_storageSlotsList[index] is ItemSlotUI slotBase)
+		{
+			_targetPosition = slotBase.transform.position;
+			_hasSelectionTarget = true;
+		}
+	}
+
+	#endregion
+
+	#region EVENT_HANDLERS_AND_HELPERS
+
+	private void HandleSlotUpdated(int index) => RefreshSlotUI(index);
 
 	private void SetupUI()
 	{
@@ -132,29 +136,36 @@ public class ItemStoragePlayerUI : MonoBehaviour
 		}
 	}
 
-	#endregion
+	private void CachePlayerSpriteRenderer()
+	{
+		GameObject player = GameObject.FindGameObjectWithTag("Player");
+		if (player == null)
+			return;
 
-	#region UI_UPDATES
+		Transform visualComponent = player.transform.Find("Visual");
+		if (visualComponent != null)
+			_playerSpriteRenderer = visualComponent.GetComponent<SpriteRenderer>();
+	}
+
+	private void InitializeSelectionFrame()
+	{
+		if (_hotbarSlotContainer != null && _hotbarSlotContainer.TryGetComponent(out RectTransform hotbarRect))
+			LayoutRebuilder.ForceRebuildLayoutImmediate(hotbarRect);
+
+		MoveSelectionFrame(ItemStoragePlayer.Instance.ActiveSlotIndex);
+		if (_slotSelectionFrame != null)
+		{
+			if (_hasSelectionTarget)
+				_slotSelectionFrame.position = _targetPosition;
+
+			_slotSelectionFrame.gameObject.SetActive(true);
+		}
+	}
 
 	private void RefreshSlotUI(int index)
 	{
 		if (index >= 0 && index < _storageSlotsList.Count)
 			_storageSlotsList[index].RefreshSlotUI();
-	}
-
-	/// <summary>
-	/// Updates the target position of the hotbar selection frame to match the specified slot index.
-	/// </summary>
-	public void MoveSelectionFrame(int index)
-	{
-		if (index < 0 || index >= _storageSlotsList.Count)
-			return;
-
-		if (_storageSlotsList[index] is ItemSlotUI slotBase)
-		{
-			_targetPosition = slotBase.transform.position;
-			_hasSelectionTarget = true;
-		}
 	}
 
 	#endregion

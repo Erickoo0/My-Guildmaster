@@ -21,13 +21,18 @@ public class EffectDealDamage : Effect
 	[field: SerializeField] public float KnockbackDuration { get; private set; } = 0.2f;
 	[field: SerializeField] public float KnockbackHeight { get; private set; } = 0.1f;
 
+	/// <summary>
+	/// Resolves the target's IDamagable component and delivers the computed DamageData packet.
+	/// </summary>
 	public override bool Execute(EffectPayload effectPayload)
 	{
+		// 1. Validate the target and resolve its IDamagable receiver
 		if (effectPayload.Target == null) return false;
 
 		IDamagable target = effectPayload.Target.GetComponentInParent<IDamagable>();
 		if (target == null) return false;
 
+		// 2. Compute raw damage and construct the damage payload
 		float rawDamage = UseSkillBaseDamage
 			? effectPayload.SkillDamageBase*SkillDamageMultiplier
 			: Amount;
@@ -46,10 +51,14 @@ public class EffectDealDamage : Effect
 			InvulnerableTimer = InvulnerableTimer
 		};
 
+		// 3. Deliver damage to the target
 		target.TakeDamage(data);
 		return true;
 	}
 
+	/// <summary>
+	/// Returns a clone of this damage effect.
+	/// </summary>
 	public override Effect Clone()
 	{
 		return new EffectDealDamage

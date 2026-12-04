@@ -13,6 +13,9 @@ public class ModifierSkillStat : ModifierSkillBase
 
 	public override int CompilationPriority => GetOperationPriority(_operation);
 
+	/// <summary>
+	/// Applies the configured stat modification operation to the skill instance.
+	/// </summary>
 	public override void ApplyModifier(SkillDataInstance skillDataInstance)
 	{
 		if (skillDataInstance == null)
@@ -39,6 +42,9 @@ public class ModifierSkillStat : ModifierSkillBase
 	}
 }
 
+/// <summary>
+/// Arithmetic operation used when applying a numeric skill or effect modifier.
+/// </summary>
 public enum StatModificationOperation
 {
 	Set,

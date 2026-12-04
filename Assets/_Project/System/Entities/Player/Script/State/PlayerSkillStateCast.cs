@@ -13,31 +13,7 @@ public class PlayerSkillStateCast : PlayerSkillStateBase
 {
 	private Vector2 AimDirection => (controller.WorldMousePosition - controller.transform.position).normalized;
 
-	public override void Enter()
-	{
-		// Face the cursor before base.Enter() triggers the directional cast animation
-		controller.EntityAnimator.FaceDirection(AimDirection);
-		controller.EntityAnimator.animator.Update(0f);
-
-		base.Enter();
-	}
-
-	public override void Update()
-	{
-		base.Update();
-
-		// Continuously track the cursor while winding up before the skill fires
-		if (!HasTriggered)
-			controller.EntityAnimator.FaceDirection(AimDirection);
-	}
-
-	public override void Exit()
-	{
-		base.Exit();
-
-		controller.EntityAnimator.FaceDirection(AimDirection);
-		controller.EntityAnimator.animator.Update(0f);
-	}
+	#region CAST_LOGIC
 
 	protected override void HandleAnimationEvent()
 	{
@@ -91,4 +67,36 @@ public class PlayerSkillStateCast : PlayerSkillStateBase
 		HasTriggered = true;
 		controller.SkillController.TriggerSkillCooldown(SkillDataInstance.ID);
 	}
+
+	#endregion
+
+	#region STATE_LIFECYCLE
+
+	public override void Enter()
+	{
+		// Face the cursor before base.Enter() triggers the directional cast animation
+		controller.EntityAnimator.FaceDirection(AimDirection);
+		controller.EntityAnimator.animator.Update(0f);
+
+		base.Enter();
+	}
+
+	public override void Update()
+	{
+		base.Update();
+
+		// Continuously track the cursor while winding up before the skill fires
+		if (!HasTriggered)
+			controller.EntityAnimator.FaceDirection(AimDirection);
+	}
+
+	public override void Exit()
+	{
+		base.Exit();
+
+		controller.EntityAnimator.FaceDirection(AimDirection);
+		controller.EntityAnimator.animator.Update(0f);
+	}
+
+	#endregion
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
@@ -10,6 +10,8 @@ using Random = UnityEngine.Random;
 public class EntityIdleState : EntityIdleStateBase
 {
 	private float _idleTime;
+
+	#region STATE_LIFECYCLE
 
 	public override void Enter()
 	{
@@ -50,4 +52,6 @@ public class EntityIdleState : EntityIdleStateBase
 	{
 		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 	}
+
+	#endregion
 }

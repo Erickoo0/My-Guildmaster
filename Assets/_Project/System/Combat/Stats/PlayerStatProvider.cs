@@ -7,6 +7,21 @@ public class PlayerStatProvider : MonoBehaviour, IStatProvider
 {
 	private Level _subscribedLevel;
 
+	public Health EntityHealth => PlayerStatsManager.Instance != null ? PlayerStatsManager.Instance.HealthComponent : null;
+	public Mana EntityMana => PlayerStatsManager.Instance != null ? PlayerStatsManager.Instance.ManaComponent : null;
+	public Level EntityLevel => PlayerStatsManager.Instance != null ? PlayerStatsManager.Instance.LevelComponent : null;
+	public EntityStats EntityStats => PlayerStatsManager.Instance != null ? PlayerStatsManager.Instance.EntityStatsComponent : null;
+
+	#region EVENT_HANDLERS
+
+	private void HandleLevelUpdated() => UpdateGameStat();
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void OnEnable() => TrySubscribeToLevel();
+
 	private void Start()
 	{
 		// Retry subscription in Start in case PlayerStatsManager initialized after this object's OnEnable
@@ -14,21 +29,18 @@ public class PlayerStatProvider : MonoBehaviour, IStatProvider
 		UpdateGameStat();
 	}
 
-	private void OnEnable() => TrySubscribeToLevel();
-
 	private void OnDisable()
 	{
 		if (_subscribedLevel != null)
 		{
-			_subscribedLevel.OnLevelUpdated -= UpdateGameStat;
+			_subscribedLevel.OnLevelUpdated -= HandleLevelUpdated;
 			_subscribedLevel = null;
 		}
 	}
 
-	public Health EntityHealth => PlayerStatsManager.Instance != null ? PlayerStatsManager.Instance.HealthComponent : null;
-	public Mana EntityMana => PlayerStatsManager.Instance != null ? PlayerStatsManager.Instance.ManaComponent : null;
-	public Level EntityLevel => PlayerStatsManager.Instance != null ? PlayerStatsManager.Instance.LevelComponent : null;
-	public EntityStats EntityStats => PlayerStatsManager.Instance != null ? PlayerStatsManager.Instance.EntityStatsComponent : null;
+	#endregion
+
+	#region HELPERS
 
 	private void TrySubscribeToLevel()
 	{
@@ -38,7 +50,7 @@ public class PlayerStatProvider : MonoBehaviour, IStatProvider
 		if (level == null) return;
 
 		_subscribedLevel = level;
-		_subscribedLevel.OnLevelUpdated += UpdateGameStat;
+		_subscribedLevel.OnLevelUpdated += HandleLevelUpdated;
 	}
 
 	private void UpdateGameStat()
@@ -48,4 +60,6 @@ public class PlayerStatProvider : MonoBehaviour, IStatProvider
 
 		GameFlagManager.Instance.SetGameStat(GameFlagManager.Instance.PlayerCurrentLevelStat, level.LvlCurrent);
 	}
+
+	#endregion
 }

@@ -14,6 +14,24 @@ public class QuestMenuUI : MonoBehaviour
 	private readonly List<GameObject> _spawnedUIElements = new List<GameObject>();
 	private bool _isDirty = true;
 
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Opens or closes the quest menu panel in response to player input.
+	/// </summary>
+	public void ToggleMenu(InputAction.CallbackContext context)
+	{
+		if (!context.performed || questMenuPanel == null)
+			return;
+
+		if (!questMenuPanel.activeSelf)
+			EventBus.RequestOpenMenu(questMenuPanel);
+		else
+			EventBus.RequestCloseMenu(questMenuPanel);
+	}
+
+	#endregion
+
 	#region LIFECYCLE
 
 	private void OnEnable()
@@ -82,17 +100,6 @@ public class QuestMenuUI : MonoBehaviour
 
 			_spawnedUIElements.Add(newQuestVisual);
 		}
-	}
-
-	public void ToggleMenu(InputAction.CallbackContext context)
-	{
-		if (!context.performed || questMenuPanel == null)
-			return;
-
-		if (!questMenuPanel.activeSelf)
-			EventBus.RequestOpenMenu(questMenuPanel);
-		else
-			EventBus.RequestCloseMenu(questMenuPanel);
 	}
 
 	#endregion

@@ -18,13 +18,12 @@ public class EntitySkillStateMelee : EntitySkillStateBase
 
 	private float _currentLungeDelay;
 	private float _deactivateTimer;
-
 	private Collider2D _entityCollider;
 	private bool _hasLunged;
 	private bool _hasModifiedExcludeLayers;
+	private bool _hasReachedTarget;
 	private HitBox _meleeHitbox;
 	private LayerMask _originalExcludeLayers;
-	private bool _reachedTarget;
 
 	#region MELEE_LOGIC
 
@@ -81,7 +80,7 @@ public class EntitySkillStateMelee : EntitySkillStateBase
 		_currentLungeDelay = _lungeDelay;
 		_hasLunged = false;
 		_hasModifiedExcludeLayers = false;
-		_reachedTarget = false;
+		_hasReachedTarget = false;
 
 		// Abort safely if required melee components are missing
 		if (_meleeHitbox == null || _entityCollider == null)
@@ -111,16 +110,15 @@ public class EntitySkillStateMelee : EntitySkillStateBase
 					_hasModifiedExcludeLayers = true;
 				}
 			}
-		}
-		// 2. Stop lunging once within melee stopping distance of the target
-		else if (!HasTriggered && !_reachedTarget && controller.CurrentTarget != null)
+		} else if (!HasTriggered && !_hasReachedTarget && controller.CurrentTarget != null)
 		{
+			// 2. Stop lunging once within melee stopping distance of the target
 			float distanceToTarget = Vector2.Distance(controller.transform.position, controller.CurrentTarget.position);
 
 			if (distanceToTarget <= _lungeStoppingDistance)
 			{
 				controller.EntityMover?.StopMeleeLunge();
-				_reachedTarget = true;
+				_hasReachedTarget = true;
 			} else
 			{
 				controller.EntityMover?.SetMoveDirection(SkillDirection);

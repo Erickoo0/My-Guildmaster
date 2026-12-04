@@ -6,16 +6,15 @@ using UnityEngine.UI;
 /// </summary>
 public class AlchemyRecipeSlotUI : MonoBehaviour, ITooltipTarget
 {
+
 	[Header("References")]
 	[SerializeField] private Image _itemIcon;
 	[SerializeField] private Button _recipeButton;
 
 	public ItemDataSo RecipeData { get; private set; }
-
 	public bool HasTooltipData => RecipeData != null;
 	public string TooltipTitle => RecipeData != null ? RecipeData.ItemName : string.Empty;
 	public string TooltipDescription => RecipeData != null ? RecipeData.ItemDescription : string.Empty;
-
 	public event Action<AlchemyRecipeSlotUI, ItemDataSo> OnRecipeSelected;
 
 	/// <summary>

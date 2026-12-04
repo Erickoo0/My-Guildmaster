@@ -11,7 +11,6 @@ public class WorkerRecruitGenerator
 {
 	private readonly WorkerGenerationProfile _workerGenerationProfile;
 
-	// Constructor
 	public WorkerRecruitGenerator(WorkerGenerationProfile workerGenerationProfile)
 	{
 		_workerGenerationProfile = workerGenerationProfile;

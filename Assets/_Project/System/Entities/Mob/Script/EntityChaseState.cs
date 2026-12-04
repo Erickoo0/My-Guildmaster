@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 /// <summary>
 /// AI entity pursuit state. Pathfinds toward <see cref="ControllerEntity.CurrentTarget"/>,
@@ -8,6 +8,8 @@ using UnityEngine;
 [Serializable]
 public class EntityChaseState : EntityChaseStateBase
 {
+	#region STATE_LIFECYCLE
+
 	public override void Enter()
 	{
 		if (controller.AILerp == null) return;
@@ -85,4 +87,6 @@ public class EntityChaseState : EntityChaseStateBase
 		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
 	}
+
+	#endregion
 }

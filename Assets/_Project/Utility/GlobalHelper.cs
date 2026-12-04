@@ -1,25 +1,32 @@
 using UnityEngine;
-
+/// <summary>
+/// Provides shared stateless helper functions for scene-based object IDs and animated item sprites.
+/// </summary>
 public static class GlobalHelper
 {
-    public static float _animationFPS = 10f; // Adjust to change how fast all items animate
-    
-    public static string GenerateUniqueID(GameObject obj)
-    {
-        // Generates a Unique ID using the objects name and game objects position combined
-        return ($"{obj.scene.name}_{obj.transform.position.x}_{obj.transform.position.y}");
-    }
-    
-    public static Sprite GetAnimatedSprite(ItemDataSo itemDataSo)
-    {
-        // Safety Check
-        if (itemDataSo == null || itemDataSo.ItemIcon == null || itemDataSo.ItemIcon.Length == 0) return null;
+	// Controls global frame rate for multi-frame item icon animations
+	public static float _animationFPS = 10f;
 
-        // If there is only 1 sprite, simply return the sprite
-        if (itemDataSo.ItemIcon.Length == 1) return itemDataSo.ItemIcon[0];
-        
-        // If more than 1 sprite, animate it
-        int frameIndex = Mathf.FloorToInt(Time.time * _animationFPS) % itemDataSo.ItemIcon.Length;
-        return itemDataSo.ItemIcon[frameIndex];
-    }
+	/// <summary>
+	/// Builds a deterministic identifier from the object's scene name and world XY position.
+	/// </summary>
+	public static string GenerateUniqueID(GameObject obj)
+	{
+		return $"{obj.scene.name}_{obj.transform.position.x}_{obj.transform.position.y}";
+	}
+
+	/// <summary>
+	/// Returns the current animation frame sprite for <paramref name="itemDataSo"/>, or null if no icons are assigned.
+	/// </summary>
+	public static Sprite GetAnimatedSprite(ItemDataSo itemDataSo)
+	{
+		if (itemDataSo == null || itemDataSo.ItemIcon == null || itemDataSo.ItemIcon.Length == 0)
+			return null;
+
+		if (itemDataSo.ItemIcon.Length == 1)
+			return itemDataSo.ItemIcon[0];
+
+		int frameIndex = Mathf.FloorToInt(Time.time*_animationFPS)%itemDataSo.ItemIcon.Length;
+		return itemDataSo.ItemIcon[frameIndex];
+	}
 }

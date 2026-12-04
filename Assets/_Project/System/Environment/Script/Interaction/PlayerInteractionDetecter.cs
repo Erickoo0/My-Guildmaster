@@ -10,6 +10,7 @@ using Object = UnityEngine.Object;
 /// </summary>
 public class PlayerInteractionDetecter : MonoBehaviour
 {
+	[Header("References")]
 	[SerializeField] private GameObject interactIcon;
 
 	// Maps each overlapping interactable to the number of its colliders currently inside the trigger
@@ -18,6 +19,29 @@ public class PlayerInteractionDetecter : MonoBehaviour
 
 	private ControllerPlayer _controllerPlayer;
 	private IInteractable _interactableTarget;
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Handles player interact input, prioritizing the closest valid interactable
+	/// and falling back to using the active equipped item when none is in range.
+	/// </summary>
+	public void OnInteract(InputAction.CallbackContext context)
+	{
+		if (!context.performed) return;
+
+		if (_interactableTarget != null && _interactableTarget.CanInteract())
+		{
+			_interactableTarget.Interact(_controllerPlayer);
+		} else if (PlayerEquipmentManager.Instance != null)
+		{
+			PlayerEquipmentManager.Instance.TryUseActiveItem();
+		}
+	}
+
+	#endregion
+
+	#region LIFECYCLE
 
 	private void Awake()
 	{
@@ -30,8 +54,6 @@ public class PlayerInteractionDetecter : MonoBehaviour
 
 		UpdateTarget();
 	}
-
-	#region TRIGGER_TRACKING
 
 	private void OnTriggerEnter2D(Collider2D other)
 	{
@@ -57,48 +79,10 @@ public class PlayerInteractionDetecter : MonoBehaviour
 			_interactablesInRange[interactable] = overlapCount;
 	}
 
-	/// <summary>
-	/// Attempts to resolve an <see cref="IInteractable"/> on the collider, its parents, or its children.
-	/// </summary>
-	private static bool TryGetInteractable(Collider2D other, out IInteractable interactable)
-	{
-		if (other.TryGetComponent(out interactable)) return true;
-
-		interactable = other.GetComponentInParent<IInteractable>();
-		if (interactable != null) return true;
-
-		interactable = other.GetComponentInChildren<IInteractable>();
-		return interactable != null;
-	}
-
 	#endregion
 
-	#region TARGET_AND_INTERACTION
+	#region PRIVATE_HELPERS
 
-	/// <summary>
-	/// Handles player interact input, prioritizing the closest valid interactable
-	/// and falling back to using the active equipped item when none is in range.
-	/// </summary>
-	public void OnInteract(InputAction.CallbackContext context)
-	{
-		if (!context.performed) return;
-
-		// 1. Trigger interaction with the closest valid target if available
-		if (_interactableTarget != null && _interactableTarget.CanInteract())
-		{
-			_interactableTarget.Interact(_controllerPlayer);
-		}
-		// 2. Fall back to activating the player's currently equipped item
-		else if (PlayerEquipmentManager.Instance != null)
-		{
-			PlayerEquipmentManager.Instance.TryUseActiveItem();
-		}
-	}
-
-	/// <summary>
-	/// Evaluates tracked interactables without heap allocations, prunes destroyed references,
-	/// and highlights the closest currently interactable target.
-	/// </summary>
 	private void UpdateTarget()
 	{
 		// 1. Early-out when nothing is overlapping the interaction trigger
@@ -147,10 +131,17 @@ public class PlayerInteractionDetecter : MonoBehaviour
 			interactIcon.SetActive(_interactableTarget != null);
 	}
 
-	/// <summary>
-	/// Resolves the spatial anchor used for proximity sorting, preferring
-	/// <see cref="IInteractionPointProvider"/> when implemented.
-	/// </summary>
+	private static bool TryGetInteractable(Collider2D other, out IInteractable interactable)
+	{
+		if (other.TryGetComponent(out interactable)) return true;
+
+		interactable = other.GetComponentInParent<IInteractable>();
+		if (interactable != null) return true;
+
+		interactable = other.GetComponentInChildren<IInteractable>();
+		return interactable != null;
+	}
+
 	private static Vector2 GetInteractablePosition(IInteractable interactable)
 	{
 		if (interactable is IInteractionPointProvider interactionPointProvider)

@@ -6,6 +6,11 @@ using UnityEngine;
 [Serializable]
 public class QuestActive
 {
+	public QuestSo QuestData { get; private set; }
+	public int[] ObjectiveProgress { get; private set; }
+	public bool IsCompleted { get; private set; }
+
+	#region CONSTRUCTORS
 
 	/// <summary>
 	/// Creates a new active quest instance with all objective counters initialized to zero.
@@ -40,9 +45,10 @@ public class QuestActive
 
 		IsCompleted = isCompleted;
 	}
-	public QuestSo QuestData { get; private set; }
-	public int[] ObjectiveProgress { get; private set; }
-	public bool IsCompleted { get; private set; }
+
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Returns a defensive copy of the objective progress array for save serialization.
@@ -62,7 +68,7 @@ public class QuestActive
 		int objectiveCount = QuestData.QuestObjectives.Count;
 		int validObjectiveCount = 0;
 		int completedCount = 0;
-		bool anyChanged = false;
+		bool hasAnyChanged = false;
 
 		// 1. Evaluate every configured objective and sync state-based progress markers
 		for (int i = 0; i < objectiveCount; i++)
@@ -79,7 +85,7 @@ public class QuestActive
 				if (ObjectiveProgress[i] != newProgress)
 				{
 					ObjectiveProgress[i] = newProgress;
-					anyChanged = true;
+					hasAnyChanged = true;
 				}
 			}
 
@@ -88,19 +94,19 @@ public class QuestActive
 		}
 
 		// 2. Require at least one valid objective to prevent empty quests from auto-completing
-		bool wasCompleted = IsCompleted;
-		bool nowCompleted = validObjectiveCount > 0 && completedCount >= validObjectiveCount;
+		bool isPreviouslyCompleted = IsCompleted;
+		bool isNowCompleted = validObjectiveCount > 0 && completedCount >= validObjectiveCount;
 
-		if (nowCompleted != wasCompleted)
+		if (isNowCompleted != isPreviouslyCompleted)
 		{
-			IsCompleted = nowCompleted;
-			anyChanged = true;
+			IsCompleted = isNowCompleted;
+			hasAnyChanged = true;
 
 			if (IsCompleted)
 				EventBus.RequestQuestProgressCompleted(QuestData.QuestID);
 		}
 
-		return anyChanged;
+		return hasAnyChanged;
 	}
 
 	/// <summary>
@@ -122,12 +128,14 @@ public class QuestActive
 		// 1. Apply and clamp count progress so displays never exceed RequiredAmount or go negative
 		int previousProgress = ObjectiveProgress[objectiveIndex];
 		int newProgress = Mathf.Clamp(previousProgress + progress, 0, objective.RequiredAmount);
-		bool progressChanged = newProgress != previousProgress;
+		bool hasProgressChanged = newProgress != previousProgress;
 
 		ObjectiveProgress[objectiveIndex] = newProgress;
 
 		// 2. Re-evaluate overall quest completion
-		bool completionChanged = CheckQuestCompletion();
-		return progressChanged || completionChanged;
+		bool hasCompletionChanged = CheckQuestCompletion();
+		return hasProgressChanged || hasCompletionChanged;
 	}
+
+	#endregion
 }

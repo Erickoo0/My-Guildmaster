@@ -1,4 +1,7 @@
 using UnityEngine;
+/// <summary>
+/// Identifies which offensive stat scales a skill's base damage.
+/// </summary>
 public enum DamageScalingStat
 {
 	AttackPower,
@@ -17,6 +20,8 @@ public enum DamageScalingStat
 /// </summary>
 public static class DamageCalculator
 {
+	#region PUBLIC_API
+
 	/// <summary>
 	/// Returns the value of the requested scaling stat from the given stat provider.
 	/// </summary>
@@ -112,4 +117,6 @@ public static class DamageCalculator
 
 		return rawDamage;
 	}
+
+	#endregion
 }

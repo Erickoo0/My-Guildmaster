@@ -52,6 +52,7 @@ public class WorkerGenerationProfile : ScriptableObject
 	[field: SerializeField] public float StartingMorale { get; private set; } = 100f;
 	[field: SerializeField] public float MaxMorale { get; private set; } = 100f;
 
+#if UNITY_EDITOR
 	private void OnValidate()
 	{
 		// Clamp recruitment, stat, upkeep, and morale bounds so min values never exceed max values
@@ -84,4 +85,5 @@ public class WorkerGenerationProfile : ScriptableObject
 		MaxMorale = Mathf.Max(1f, MaxMorale);
 		StartingMorale = Mathf.Clamp(StartingMorale, 0f, MaxMorale);
 	}
+#endif
 }

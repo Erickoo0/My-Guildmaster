@@ -6,11 +6,12 @@ using UnityEngine;
 /// </summary>
 public class WorkerStationRegistry : MonoBehaviour
 {
-
 	private readonly List<IWorkerStation> _activeStationsList = new List<IWorkerStation>();
-	public static WorkerStationRegistry Instance { get; private set; }
 
+	public static WorkerStationRegistry Instance { get; private set; }
 	public IReadOnlyList<IWorkerStation> ActiveStationsList => _activeStationsList;
+
+	#region LIFECYCLE
 
 	private void Awake()
 	{
@@ -21,6 +22,8 @@ public class WorkerStationRegistry : MonoBehaviour
 		}
 		Instance = this;
 	}
+
+	#endregion
 
 	#region STATION_REGISTRY
 

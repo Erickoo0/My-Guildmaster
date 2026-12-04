@@ -30,15 +30,36 @@ public class SkillTreeUI : MonoBehaviour
 	[Header("Layout")]
 	[SerializeField] private float _positionScale = 1f;
 
-	// UI caches
 	private readonly List<RectTransform> _connectionLinesList = new List<RectTransform>();
 	private readonly Dictionary<string, Vector2> _nodePositions = new Dictionary<string, Vector2>();
 	private readonly List<SkillNodeUI> _skillNodesUIList = new List<SkillNodeUI>();
 
-	// Runtime state
 	private SkillTree _currentSkillTree;
 	private int _currentSlotIndex;
 	private SkillTreeLedger _skillTreeLedger;
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Input callback that toggles the skill tree panel and opens on the first equipped skill with a tree.
+	/// </summary>
+	public void ToggleMenu(InputAction.CallbackContext context)
+	{
+		if (!context.performed || _skillTreePanel == null) return;
+
+		if (!_skillTreePanel.activeSelf)
+		{
+			EventBus.RequestOpenMenu(_skillTreePanel);
+
+			_currentSlotIndex = GetFirstValidSlotIndex();
+			LoadAndBuildSkillTree(_currentSlotIndex);
+		} else
+		{
+			EventBus.RequestCloseMenu(_skillTreePanel);
+		}
+	}
+
+	#endregion
 
 	#region LIFECYCLE
 
@@ -66,28 +87,10 @@ public class SkillTreeUI : MonoBehaviour
 
 	#endregion
 
-	#region MENU_AND_NAVIGATION
-
-	/// <summary>
-	/// Input callback that toggles the skill tree panel and opens on the first equipped skill with a tree.
-	/// </summary>
-	public void ToggleMenu(InputAction.CallbackContext context)
-	{
-		if (!context.performed || _skillTreePanel == null) return;
-
-		if (!_skillTreePanel.activeSelf)
-		{
-			EventBus.RequestOpenMenu(_skillTreePanel);
-
-			_currentSlotIndex = GetFirstValidSlotIndex();
-			LoadAndBuildSkillTree(_currentSlotIndex);
-		} else
-		{
-			EventBus.RequestCloseMenu(_skillTreePanel);
-		}
-	}
+	#region EVENT_HANDLERS_AND_NAVIGATION
 
 	private void HandleNextClicked() => CycleSkillSlot(1);
+
 	private void HandlePrevClicked() => CycleSkillSlot(-1);
 
 	/// <summary>
@@ -147,35 +150,48 @@ public class SkillTreeUI : MonoBehaviour
 
 		PlayerSkillStateBase activeSkillState = _playerSkillController.SkillSlots[slotIndex];
 
-		// 2. Handle empty slots or skills without a SkillTree
+		// 2. Display placeholder header if the slot is empty or lacks a SkillTree
 		if (activeSkillState == null || activeSkillState.SkillTreeInstance == null)
 		{
-			_currentSkillTree = null;
-			_skillTreeLedger = null;
-
-			if (_skillNameText != null)
-			{
-				_skillNameText.text = activeSkillState == null
-					? "Empty Slot"
-					: $"{activeSkillState.SkillDataInstance?.Name ?? "Unknown"} (No Tree)";
-			}
-
-			if (_skillIcon != null)
-			{
-				_skillIcon.sprite = null;
-				_skillIcon.enabled = false;
-			}
-
-			if (_totalSkillPointsText != null)
-				_totalSkillPointsText.text = string.Empty;
-
+			DisplayEmptySlotHeader(activeSkillState);
 			return;
 		}
 
 		// 3. Cache active tree and player ledger, then update header UI
 		_currentSkillTree = activeSkillState.SkillTreeInstance;
 		_skillTreeLedger = SkillTreeCompiler.GetOrCreateSkillTreeLedger(_currentSkillTree);
+		UpdateActiveSkillHeader();
 
+		// 4. Spawn node buttons, draw prerequisite connections, and refresh states
+		SpawnSkillNodes();
+		DrawPrerequisiteConnections();
+		RefreshAllNodesUI();
+	}
+
+	private void DisplayEmptySlotHeader(PlayerSkillStateBase activeSkillState)
+	{
+		_currentSkillTree = null;
+		_skillTreeLedger = null;
+
+		if (_skillNameText != null)
+		{
+			_skillNameText.text = activeSkillState == null
+				? "Empty Slot"
+				: $"{activeSkillState.SkillDataInstance?.Name ?? "Unknown"} (No Tree)";
+		}
+
+		if (_skillIcon != null)
+		{
+			_skillIcon.sprite = null;
+			_skillIcon.enabled = false;
+		}
+
+		if (_totalSkillPointsText != null)
+			_totalSkillPointsText.text = string.Empty;
+	}
+
+	private void UpdateActiveSkillHeader()
+	{
 		if (_skillNameText != null)
 			_skillNameText.text = _currentSkillTree.SkillData != null ? _currentSkillTree.SkillData.Name : _currentSkillTree.name;
 
@@ -184,38 +200,35 @@ public class SkillTreeUI : MonoBehaviour
 			_skillIcon.sprite = _currentSkillTree.SkillData != null ? _currentSkillTree.SkillData.Icon : null;
 			_skillIcon.enabled = _skillIcon.sprite != null;
 		}
+	}
 
-		// 4. Instantiate and position SkillNodeUI entries
-		if (_skillNodeUIPrefab != null && _skillNodeContainer != null)
+	private void SpawnSkillNodes()
+	{
+		if (_skillNodeUIPrefab == null || _skillNodeContainer == null) return;
+
+		foreach (SkillNode node in _currentSkillTree.SkillNodes)
 		{
-			foreach (SkillNode node in _currentSkillTree.SkillNodes)
+			if (node == null) continue;
+
+			GameObject nodeObject = Instantiate(_skillNodeUIPrefab, _skillNodeContainer);
+			Vector2 nodePosition = node.UIPosition*_positionScale;
+
+			if (nodeObject.TryGetComponent(out RectTransform nodeRectTransform))
+				nodeRectTransform.anchoredPosition = nodePosition;
+
+			if (!string.IsNullOrWhiteSpace(node.ID))
+				_nodePositions[node.ID] = nodePosition;
+
+			if (nodeObject.TryGetComponent(out SkillNodeUI nodeUI))
 			{
-				if (node == null) continue;
-
-				GameObject go = Instantiate(_skillNodeUIPrefab, _skillNodeContainer);
-				Vector2 nodePos = node.UIPosition*_positionScale;
-
-				if (go.TryGetComponent(out RectTransform rt))
-					rt.anchoredPosition = nodePos;
-
-				if (!string.IsNullOrWhiteSpace(node.ID))
-					_nodePositions[node.ID] = nodePos;
-
-				if (go.TryGetComponent(out SkillNodeUI nodeUI))
-				{
-					nodeUI.Setup(node, _currentSkillTree, _skillTreeLedger, RefreshAllNodesUI);
-					_skillNodesUIList.Add(nodeUI);
-				} else
-				{
-					Debug.LogError($"[SkillTreeUI] Prefab '{_skillNodeUIPrefab.name}' does not have a SkillNodeUI component.");
-					Destroy(go);
-				}
+				nodeUI.Setup(node, _currentSkillTree, _skillTreeLedger, RefreshAllNodesUI);
+				_skillNodesUIList.Add(nodeUI);
+			} else
+			{
+				Debug.LogError($"[SkillTreeUI] Prefab '{_skillNodeUIPrefab.name}' does not have a SkillNodeUI component.");
+				Destroy(nodeObject);
 			}
 		}
-
-		// 5. Draw prerequisite connections and refresh node states
-		DrawPrerequisiteConnections();
-		RefreshAllNodesUI();
 	}
 
 	private void DrawPrerequisiteConnections()
@@ -227,21 +240,21 @@ public class SkillTreeUI : MonoBehaviour
 		{
 			if (node?.Prerequisites == null || string.IsNullOrWhiteSpace(node.ID)) continue;
 
-			foreach (SkillNodePrerequisite prereq in node.Prerequisites)
+			foreach (SkillNodePrerequisite prerequisite in node.Prerequisites)
 			{
-				if (prereq == null || string.IsNullOrWhiteSpace(prereq.RequiredSkillNodeID))
+				if (prerequisite == null || string.IsNullOrWhiteSpace(prerequisite.RequiredSkillNodeID))
 					continue;
 
-				if (!_nodePositions.TryGetValue(node.ID, out Vector2 toPos) ||
-					!_nodePositions.TryGetValue(prereq.RequiredSkillNodeID, out Vector2 fromPos))
+				if (!_nodePositions.TryGetValue(node.ID, out Vector2 toPosition) ||
+					!_nodePositions.TryGetValue(prerequisite.RequiredSkillNodeID, out Vector2 fromPosition))
 					continue;
 
 				RectTransform line = Instantiate(_connectionLinePrefab, _skillNodeContainer);
 				line.SetAsFirstSibling(); // Render behind node buttons
 
-				Vector2 delta = toPos - fromPos;
+				Vector2 delta = toPosition - fromPosition;
 				line.sizeDelta = new Vector2(delta.magnitude, line.sizeDelta.y);
-				line.anchoredPosition = fromPos;
+				line.anchoredPosition = fromPosition;
 				line.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x)*Mathf.Rad2Deg);
 
 				_connectionLinesList.Add(line);

@@ -6,24 +6,34 @@ using UnityEngine;
 /// </summary>
 public class InteractableSeat : MonoBehaviour, IInteractable, IInteractionPointProvider
 {
-	[SerializeField] private bool _isInteractable = true;
+	[Header("References")]
 	[SerializeField] private Transform _seatPosition;
-
-	public int SortingOrderOffset = 1;
 	public Collider2D[] SeatColliders;
 
-	private ControllerBase _sittingEntity; // Tracks whoever is currently occupying this seat
+	[Header("Settings")]
+	[SerializeField] private bool _isInteractable = true;
+	public int SortingOrderOffset = 1;
+
+	private ControllerBase _sittingEntity;
+
+	#region LIFECYCLE
 
 	private void Awake() => SeatColliders = GetComponents<Collider2D>();
+
+	#endregion
+
+	#region PUBLIC_API
 
 	// Remains interactable while occupied so the seated player can press Interact again to stand up
 	public bool CanInteract() => _isInteractable;
 
+	/// <summary>
+	/// Seats the player if the seat is empty, or stands them back up if they are currently seated.
+	/// </summary>
 	public void Interact(ControllerPlayer player)
 	{
 		if (!_isInteractable || player == null) return;
 
-		// 1. Seat the player if the seat is empty and the player is idle or moving
 		if (_sittingEntity == null)
 		{
 			State currentState = player.StateMachine.CurrentState;
@@ -36,9 +46,7 @@ public class InteractableSeat : MonoBehaviour, IInteractable, IInteractionPointP
 				sitState.Setup(this, GetInteractionPoint());
 				player.StateMachine.ChangeState(sitState);
 			}
-		}
-		// 2. Stand up if the player interacting is the one currently seated
-		else if (_sittingEntity == player)
+		} else if (_sittingEntity == player)
 		{
 			player.StateMachine.ChangeState(player.IdleState);
 		}
@@ -58,4 +66,6 @@ public class InteractableSeat : MonoBehaviour, IInteractable, IInteractionPointP
 	/// Enables or disables player interaction with this seat.
 	/// </summary>
 	public void SetInteractable(bool value) => _isInteractable = value;
+
+	#endregion
 }

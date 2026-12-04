@@ -16,6 +16,44 @@ public class SkillTree : ScriptableObject
 	public SkillData SkillData => _skillData;
 	public IReadOnlyList<SkillNode> SkillNodes => _skillNodes;
 
+	#region LIFECYCLE
+
+#if UNITY_EDITOR
+	private void OnValidate() => ValidateNodeIDs();
+#endif
+
+	#endregion
+
+	#region VALIDATION
+
+#if UNITY_EDITOR
+	/// <summary>
+	/// Editor safety check for missing or duplicate SkillNode IDs.
+	/// </summary>
+	private void ValidateNodeIDs()
+	{
+		if (_skillNodes == null) return;
+
+		HashSet<string> seenIDs = new HashSet<string>();
+
+		foreach (SkillNode node in _skillNodes)
+		{
+			if (node == null) continue;
+
+			if (string.IsNullOrWhiteSpace(node.ID))
+			{
+				Debug.LogWarning($"[SkillTree] '{name}' contains a skill node with an empty ID.", this);
+				continue;
+			}
+
+			if (!seenIDs.Add(node.ID))
+				Debug.LogWarning($"[SkillTree] '{name}' contains a duplicate skill node ID: '{node.ID}'.", this);
+		}
+	}
+#endif
+
+	#endregion
+
 	#region NODE_QUERIES
 
 	/// <summary>
@@ -129,38 +167,6 @@ public class SkillTree : ScriptableObject
 		EventBus.RequestSkillTreeLedgerChanged(skillTreeLedger.SkillDataID);
 		return true;
 	}
-
-	#endregion
-
-	#region VALIDATION
-
-#if UNITY_EDITOR
-	private void OnValidate() => ValidateNodeIDs();
-
-	/// <summary>
-	/// Editor safety check for missing or duplicate SkillNode IDs.
-	/// </summary>
-	private void ValidateNodeIDs()
-	{
-		if (_skillNodes == null) return;
-
-		HashSet<string> seenIDs = new HashSet<string>();
-
-		foreach (SkillNode node in _skillNodes)
-		{
-			if (node == null) continue;
-
-			if (string.IsNullOrWhiteSpace(node.ID))
-			{
-				Debug.LogWarning($"[SkillTree] '{name}' contains a skill node with an empty ID.", this);
-				continue;
-			}
-
-			if (!seenIDs.Add(node.ID))
-				Debug.LogWarning($"[SkillTree] '{name}' contains a duplicate skill node ID: '{node.ID}'.", this);
-		}
-	}
-#endif
 
 	#endregion
 }

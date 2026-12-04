@@ -10,13 +10,12 @@ using Random = UnityEngine.Random;
 [Serializable]
 public class EntityWanderState : EntityWanderStateBase
 {
-	private readonly float _positionCheckInterval = 0.5f;
-	private readonly float _stuckThreshold = 0.1f;
-	private readonly float _stuckTimerMax = 5f;
+	private const float PositionCheckInterval = 0.5f;
+	private const float StuckThreshold = 0.1f;
+	private const float StuckTimerMax = 5f;
+
 	private Vector2 _lastPosition;
 	private float _positionCheckTimer;
-
-	[Header("Anti-Stuck Variables")]
 	private float _stuckTimer;
 	private Vector2 _targetDestination;
 
@@ -33,7 +32,7 @@ public class EntityWanderState : EntityWanderStateBase
 
 		// 2. Reset anti-stuck tracking timers and pick an initial destination
 		_stuckTimer = 0f;
-		_positionCheckTimer = _positionCheckInterval;
+		_positionCheckTimer = PositionCheckInterval;
 		_lastPosition = controller.transform.position;
 
 		SetNewDestination();
@@ -104,13 +103,13 @@ public class EntityWanderState : EntityWanderStateBase
 		if (_positionCheckTimer > 0f) return;
 
 		// 1. Accumulate stuck time if the entity moved less than the threshold since the last check
-		if (Vector2.Distance(_lastPosition, controller.transform.position) < _stuckThreshold)
-			_stuckTimer += _positionCheckInterval;
+		if (Vector2.Distance(_lastPosition, controller.transform.position) < StuckThreshold)
+			_stuckTimer += PositionCheckInterval;
 		else
 			_stuckTimer = 0f;
 
 		// 2. Pick a fresh wander point if stuck for longer than the maximum tolerance
-		if (_stuckTimer > _stuckTimerMax)
+		if (_stuckTimer > StuckTimerMax)
 		{
 			Debug.Log($"[{controller.gameObject.name}] stuck while wandering! Resetting path.");
 			_stuckTimer = 0f;
@@ -118,7 +117,7 @@ public class EntityWanderState : EntityWanderStateBase
 		}
 
 		_lastPosition = controller.transform.position;
-		_positionCheckTimer = _positionCheckInterval;
+		_positionCheckTimer = PositionCheckInterval;
 	}
 
 	#endregion

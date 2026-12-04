@@ -6,7 +6,9 @@ using System;
 [Obsolete("Migrated to GameFlagSo and GameStatSo ScriptableObjects. Safe to delete once assets are re-wired.")]
 public static class FlagKeys
 {
-	// Returns true or false
+	/// <summary>
+	/// Legacy boolean world and progression flag keys.
+	/// </summary>
 	public enum GameFlag
 	{
 		// NPC & DIALOGUE
@@ -27,7 +29,9 @@ public static class FlagKeys
 		Season_First_Winter_Reached,
 	}
 
-	// Returns an int
+	/// <summary>
+	/// Legacy integer progression and world stat keys.
+	/// </summary>
 	public enum GameStat
 	{
 		// NPC & DIALOGUE

@@ -1,49 +1,54 @@
 using System.Collections;
 using UnityEngine;
-
+/// <summary>
+/// Animates a child SpriteRenderer's local scale along X and Y curves for a squash-and-stretch impact effect.
+/// </summary>
 public class SquashAndStretch : MonoBehaviour
 {
-    [Header("References")] 
-    private SpriteRenderer _spriteRenderer;
-    [SerializeField] AnimationCurve xCurve;
-    [SerializeField] AnimationCurve yCurve;
-    private Coroutine activeRoutine;
-    
-    private float elapsedTime;
-    private float totalDuration = 0.2f;
+	private const float TotalDuration = 0.2f;
 
-    private void Awake()
-    {
-        _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
-    }
+	[Header("Curve Settings")]
+	[SerializeField] private AnimationCurve xCurve;
+	[SerializeField] private AnimationCurve yCurve;
+	private Coroutine _activeRoutine;
+	private float _elapsedTime;
 
-    public void SquishAndSquash()
-    {
-        // Stop existing coroutine if it's running
-        if (activeRoutine != null) StopCoroutine(SquishAndSquashRoutine());
-        
-        activeRoutine = StartCoroutine(SquishAndSquashRoutine());
-    } 
-    
-    
-    private IEnumerator SquishAndSquashRoutine()
-    {
-        Vector3 originalScale = _spriteRenderer.transform.localScale;
-        elapsedTime = 0f;
+	private SpriteRenderer _spriteRenderer;
 
-        while (elapsedTime < totalDuration)
-        {
-            elapsedTime += Time.deltaTime;
-            float progress = elapsedTime / totalDuration;
-            float xScale = xCurve.Evaluate(progress);
-            float yScale = yCurve.Evaluate(progress);
-            
-            _spriteRenderer.transform.localScale = new Vector3(originalScale.x * xScale, originalScale.y * yScale, originalScale.z);
+	private void Awake()
+	{
+		_spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+	}
 
-            yield return null;
-        }
-        
-        _spriteRenderer.transform.localScale = originalScale;
-        activeRoutine = null;
-    }
+	/// <summary>
+	/// Plays the squash-and-stretch scale animation on the child sprite renderer.
+	/// </summary>
+	public void SquishAndSquash()
+	{
+		if (_activeRoutine != null)
+			StopCoroutine(SquishAndSquashRoutine());
+
+		_activeRoutine = StartCoroutine(SquishAndSquashRoutine());
+	}
+
+	private IEnumerator SquishAndSquashRoutine()
+	{
+		Vector3 originalScale = _spriteRenderer.transform.localScale;
+		_elapsedTime = 0f;
+
+		while (_elapsedTime < TotalDuration)
+		{
+			_elapsedTime += Time.deltaTime;
+			float progress = _elapsedTime/TotalDuration;
+			float xScale = xCurve.Evaluate(progress);
+			float yScale = yCurve.Evaluate(progress);
+
+			_spriteRenderer.transform.localScale = new Vector3(originalScale.x*xScale, originalScale.y*yScale, originalScale.z);
+
+			yield return null;
+		}
+
+		_spriteRenderer.transform.localScale = originalScale;
+		_activeRoutine = null;
+	}
 }

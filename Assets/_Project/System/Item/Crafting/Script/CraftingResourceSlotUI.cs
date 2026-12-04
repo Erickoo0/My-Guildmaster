@@ -12,7 +12,6 @@ public class CraftingResourceSlotUI : MonoBehaviour, ITooltipTarget
 	[SerializeField] private TextMeshProUGUI _amount;
 
 	public ItemDataSo ResourceData { get; private set; }
-
 	public bool HasTooltipData => ResourceData != null;
 	public string TooltipTitle => ResourceData != null ? ResourceData.ItemName : string.Empty;
 	public string TooltipDescription => ResourceData != null ? ResourceData.ItemDescription : string.Empty;

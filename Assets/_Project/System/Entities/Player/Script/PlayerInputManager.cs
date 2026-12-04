@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 /// <summary>
-/// Manager for syncing other components and other scripts to the Action Map
+/// Singleton accessor that exposes the active <see cref="PlayerInput"/> component for syncing Action Maps across systems.
 /// </summary>
 [RequireComponent(typeof(PlayerInput))]
 public class PlayerInputManager : MonoBehaviour
@@ -12,17 +12,13 @@ public class PlayerInputManager : MonoBehaviour
 
 	private void Awake()
 	{
-		// Destroy duplicates if they accidentally get created
 		if (Instance != null && Instance != this)
 		{
 			Destroy(gameObject);
 			return;
 		}
 
-		// Set the static instance to this specific object
 		Instance = this;
-
-		// Grab the component
 		PlayerInput = GetComponent<PlayerInput>();
 	}
 }

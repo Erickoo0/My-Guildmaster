@@ -12,7 +12,7 @@ public class PlayerStatsManager : MonoBehaviour
 	[SerializeField] private SpriteRenderer _playerSpriteRenderer;
 	[SerializeField] private GameObject playerStatsPanel;
 
-	[Header("Core Stats")]
+	[Header("Core Stats UI")]
 	[SerializeField] private Image playerPortrait;
 	[SerializeField] private TextMeshProUGUI playerHpText;
 	[SerializeField] private TextMeshProUGUI playerMpText;
@@ -33,153 +33,7 @@ public class PlayerStatsManager : MonoBehaviour
 	public Level LevelComponent { get; private set; }
 	public EntityStats EntityStatsComponent { get; private set; }
 
-	#region LIFECYCLE
-
-	private void Awake()
-	{
-		// 1. Enforce singleton uniqueness
-		if (Instance != null && Instance != this)
-		{
-			Debug.LogWarning("[PlayerStatsManager] Multiple PlayerStatsManagers detected. Destroying duplicate.");
-			Destroy(gameObject);
-			return;
-		}
-
-		Instance = this;
-
-		// 2. Cache local stat components
-		HealthComponent = GetComponent<Health>();
-		ManaComponent = GetComponent<Mana>();
-		LevelComponent = GetComponent<Level>();
-		EntityStatsComponent = GetComponent<EntityStats>();
-
-		// 3. Locate player reference and portrait sprite renderer if not assigned in Inspector
-		_player = GameObject.FindGameObjectWithTag("Player");
-		if (_playerSpriteRenderer == null && _player != null)
-		{
-			Transform visualComponent = _player.transform.Find("Visual");
-			if (visualComponent != null)
-				_playerSpriteRenderer = visualComponent.GetComponent<SpriteRenderer>();
-		}
-
-		UpdateStatsMenu();
-	}
-
-	private void Start()
-	{
-		SyncStatsToLevel(refillToMax: true);
-		UpdateStatsMenu();
-	}
-
-	private void LateUpdate()
-	{
-		if (_player != null)
-			transform.position = _player.transform.position;
-	}
-
-	private void OnEnable()
-	{
-		if (Instance != this) return;
-
-		if (HealthComponent != null)
-			HealthComponent.OnHpUpdated += UpdateStatsMenu;
-
-		if (ManaComponent != null)
-			ManaComponent.OnMpUpdated += UpdateStatsMenu;
-
-		if (LevelComponent != null)
-		{
-			LevelComponent.OnLevelUpdated += HandleLevelUp;
-			LevelComponent.OnLevelUpdated += UpdateStatsMenu;
-			LevelComponent.OnExperienceGained += UpdateStatsMenu;
-		}
-
-		if (EntityStatsComponent != null)
-			EntityStatsComponent.OnStatsRecalculated += UpdateStatsMenu;
-
-		EventBus.OnEntityDeathRequested += HandleEntityDeath;
-	}
-
-	private void OnDisable()
-	{
-		if (HealthComponent != null)
-			HealthComponent.OnHpUpdated -= UpdateStatsMenu;
-
-		if (ManaComponent != null)
-			ManaComponent.OnMpUpdated -= UpdateStatsMenu;
-
-		if (LevelComponent != null)
-		{
-			LevelComponent.OnLevelUpdated -= HandleLevelUp;
-			LevelComponent.OnLevelUpdated -= UpdateStatsMenu;
-			LevelComponent.OnExperienceGained -= UpdateStatsMenu;
-		}
-
-		if (EntityStatsComponent != null)
-			EntityStatsComponent.OnStatsRecalculated -= UpdateStatsMenu;
-
-		EventBus.OnEntityDeathRequested -= HandleEntityDeath;
-	}
-
-	private void OnDestroy()
-	{
-		if (Instance == this)
-			Instance = null;
-	}
-
-	#endregion
-
-	#region STAT_SYNC_AND_EVENTS
-
-	/// <summary>
-	/// Recalculates player max HP, max MP, and combat stats for the current level.
-	/// </summary>
-	public void SyncStatsToLevel(bool refillToMax = true)
-	{
-		if (LevelComponent == null) return;
-
-		int currentLvl = LevelComponent.LvlCurrent;
-
-		if (HealthComponent != null)
-			HealthComponent.RecalculateMaxHp(currentLvl, refillToMax);
-
-		if (ManaComponent != null)
-			ManaComponent.RecalculateMaxMp(currentLvl, refillToMax);
-
-		if (EntityStatsComponent != null)
-			EntityStatsComponent.RecalculateStats(currentLvl);
-	}
-
-	private void HandleLevelUp() => SyncStatsToLevel(refillToMax: true);
-
-	private void HandleEntityDeath(GameObject entity)
-	{
-		if (entity == null || entity == _player || entity == gameObject || LevelComponent == null) return;
-
-		// Award the defeated entity's EXP yield to the player
-		if (entity.TryGetComponent(out Level entityLevelComponent))
-			LevelComponent.AddExperience(entityLevelComponent.ExpYield);
-	}
-
-	#endregion
-
-	#region UI
-
-	/// <summary>
-	/// Opens or closes the player stats menu panel in response to input.
-	/// </summary>
-	public void ToggleMenu(InputAction.CallbackContext context)
-	{
-		if (!context.performed || playerStatsPanel == null) return;
-
-		if (!playerStatsPanel.activeSelf)
-			EventBus.RequestOpenMenu(playerStatsPanel);
-		else
-			EventBus.RequestCloseMenu(playerStatsPanel);
-
-		if (playerPortrait != null && _playerSpriteRenderer != null)
-			playerPortrait.sprite = _playerSpriteRenderer.sprite;
-	}
+	#region HELPERS
 
 	private void UpdateStatsMenu()
 	{
@@ -216,6 +70,158 @@ public class PlayerStatsManager : MonoBehaviour
 				$"Holy Power: {EntityStatsComponent.AttackPowerHoly:F0}\n" +
 				$"Dark Power: {EntityStatsComponent.AttackPowerDark:F0}";
 		}
+	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		// 1. Enforce singleton uniqueness
+		if (Instance != null && Instance != this)
+		{
+			Debug.LogWarning("[PlayerStatsManager] Multiple PlayerStatsManagers detected. Destroying duplicate.");
+			Destroy(gameObject);
+			return;
+		}
+
+		Instance = this;
+
+		// 2. Cache local stat components
+		HealthComponent = GetComponent<Health>();
+		ManaComponent = GetComponent<Mana>();
+		LevelComponent = GetComponent<Level>();
+		EntityStatsComponent = GetComponent<EntityStats>();
+
+		// 3. Locate player reference and portrait sprite renderer if not assigned in Inspector
+		_player = GameObject.FindGameObjectWithTag("Player");
+		if (_playerSpriteRenderer == null && _player != null)
+		{
+			Transform visualComponent = _player.transform.Find("Visual");
+			if (visualComponent != null)
+				_playerSpriteRenderer = visualComponent.GetComponent<SpriteRenderer>();
+		}
+
+		UpdateStatsMenu();
+	}
+
+	private void OnEnable()
+	{
+		if (Instance != this) return;
+
+		if (HealthComponent != null)
+			HealthComponent.OnHpUpdated += HandleStatsChanged;
+
+		if (ManaComponent != null)
+			ManaComponent.OnMpUpdated += HandleStatsChanged;
+
+		if (LevelComponent != null)
+		{
+			LevelComponent.OnLevelUpdated += HandleLevelUp;
+			LevelComponent.OnLevelUpdated += HandleStatsChanged;
+			LevelComponent.OnExperienceGained += HandleStatsChanged;
+		}
+
+		if (EntityStatsComponent != null)
+			EntityStatsComponent.OnStatsRecalculated += HandleStatsChanged;
+
+		EventBus.OnEntityDeathRequested += HandleEntityDeath;
+	}
+
+	private void Start()
+	{
+		SyncStatsToLevel(refillToMax: true);
+		UpdateStatsMenu();
+	}
+
+	private void LateUpdate()
+	{
+		if (_player != null)
+			transform.position = _player.transform.position;
+	}
+
+	private void OnDisable()
+	{
+		if (HealthComponent != null)
+			HealthComponent.OnHpUpdated -= HandleStatsChanged;
+
+		if (ManaComponent != null)
+			ManaComponent.OnMpUpdated -= HandleStatsChanged;
+
+		if (LevelComponent != null)
+		{
+			LevelComponent.OnLevelUpdated -= HandleLevelUp;
+			LevelComponent.OnLevelUpdated -= HandleStatsChanged;
+			LevelComponent.OnExperienceGained -= HandleStatsChanged;
+		}
+
+		if (EntityStatsComponent != null)
+			EntityStatsComponent.OnStatsRecalculated -= HandleStatsChanged;
+
+		EventBus.OnEntityDeathRequested -= HandleEntityDeath;
+	}
+
+	private void OnDestroy()
+	{
+		if (Instance == this)
+			Instance = null;
+	}
+
+	#endregion
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Recalculates player max HP, max MP, and combat stats for the current level.
+	/// </summary>
+	public void SyncStatsToLevel(bool refillToMax = true)
+	{
+		if (LevelComponent == null) return;
+
+		int currentLvl = LevelComponent.LvlCurrent;
+
+		if (HealthComponent != null)
+			HealthComponent.RecalculateMaxHp(currentLvl, refillToMax);
+
+		if (ManaComponent != null)
+			ManaComponent.RecalculateMaxMp(currentLvl, refillToMax);
+
+		if (EntityStatsComponent != null)
+			EntityStatsComponent.RecalculateStats(currentLvl);
+	}
+
+	/// <summary>
+	/// Opens or closes the player stats menu panel in response to input.
+	/// </summary>
+	public void ToggleMenu(InputAction.CallbackContext context)
+	{
+		if (!context.performed || playerStatsPanel == null) return;
+
+		if (!playerStatsPanel.activeSelf)
+			EventBus.RequestOpenMenu(playerStatsPanel);
+		else
+			EventBus.RequestCloseMenu(playerStatsPanel);
+
+		if (playerPortrait != null && _playerSpriteRenderer != null)
+			playerPortrait.sprite = _playerSpriteRenderer.sprite;
+	}
+
+	#endregion
+
+	#region EVENT_HANDLERS
+
+	private void HandleLevelUp() => SyncStatsToLevel(refillToMax: true);
+
+	private void HandleStatsChanged() => UpdateStatsMenu();
+
+	private void HandleEntityDeath(GameObject entity)
+	{
+		if (entity == null || entity == _player || entity == gameObject || LevelComponent == null) return;
+
+		// Award the defeated entity's EXP yield to the player
+		if (entity.TryGetComponent(out Level entityLevelComponent))
+			LevelComponent.AddExperience(entityLevelComponent.ExpYield);
 	}
 
 	#endregion

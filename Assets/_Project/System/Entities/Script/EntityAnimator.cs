@@ -8,18 +8,17 @@ using UnityEngine;
 public class EntityAnimator : MonoBehaviour, IFaceable
 {
 	private const string AnimationEventMethodName = nameof(RequestAnimationEvent);
+	private const float MoveThreshold = 0.25f;
 
-	// Cached animator parameter hashes for performance
-	private static readonly int IsRunningHash = Animator.StringToHash("IsRunning");
-	private static readonly int IsSittingHash = Animator.StringToHash("IsSitting");
-	private static readonly int InputXHash = Animator.StringToHash("InputX");
-	private static readonly int InputYHash = Animator.StringToHash("InputY");
-	private static readonly int LastInputXHash = Animator.StringToHash("LastInputX");
-	private static readonly int LastInputYHash = Animator.StringToHash("LastInputY");
-
-	private static readonly int IdleMultiHash = Animator.StringToHash("IdleMulti");
-	private static readonly int RunMultiHash = Animator.StringToHash("RunMulti");
-	private static readonly int AttackMultiHash = Animator.StringToHash("AttackMulti");
+	private static readonly int _isRunningHash = Animator.StringToHash("IsRunning");
+	private static readonly int _isSittingHash = Animator.StringToHash("IsSitting");
+	private static readonly int _inputXHash = Animator.StringToHash("InputX");
+	private static readonly int _inputYHash = Animator.StringToHash("InputY");
+	private static readonly int _lastInputXHash = Animator.StringToHash("LastInputX");
+	private static readonly int _lastInputYHash = Animator.StringToHash("LastInputY");
+	private static readonly int _idleMultiHash = Animator.StringToHash("IdleMulti");
+	private static readonly int _runMultiHash = Animator.StringToHash("RunMulti");
+	private static readonly int _attackMultiHash = Animator.StringToHash("AttackMulti");
 
 	[HideInInspector] public Animator animator;
 
@@ -28,11 +27,16 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	[SerializeField] private float RunSpeedMultiplier = 1f;
 	[SerializeField] private float AttackSpeedMultiplier = 1f;
 
-	private readonly float _moveThreshold = 0.25f;
 	private int _currentActionBoolHash;
 	private bool _isAnimatorPaused;
+	private bool _isEventRequested;
 	private float _prePauseAnimatorSpeed = 1f;
-	private bool isEventRequested = false;
+
+	public event Action OnAnimationEventRequested;
+	public event Action OnAnimationFinished;
+	public event Action OnAnimationCanceled;
+
+	#region LIFECYCLE
 
 	private void Awake()
 	{
@@ -56,25 +60,7 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 			HandlePauseStateChanged(false);
 	}
 
-	private void HandlePauseStateChanged(bool isPaused)
-	{
-		if (animator == null) return;
-
-		if (isPaused && !_isAnimatorPaused)
-		{
-			_prePauseAnimatorSpeed = animator.speed;
-			animator.speed = 0f;
-			_isAnimatorPaused = true;
-		} else if (!isPaused && _isAnimatorPaused)
-		{
-			animator.speed = _prePauseAnimatorSpeed;
-			_isAnimatorPaused = false;
-		}
-	}
-
-	public event Action OnAnimationEventRequested;
-	public event Action OnAnimationFinished;
-	public event Action OnAnimationCanceled;
+	#endregion
 
 	#region SPEED_SETTINGS
 
@@ -85,9 +71,9 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	{
 		if (animator == null) return;
 
-		animator.SetFloat(IdleMultiHash, IdleSpeedMultiplier);
-		animator.SetFloat(RunMultiHash, RunSpeedMultiplier);
-		animator.SetFloat(AttackMultiHash, AttackSpeedMultiplier);
+		animator.SetFloat(_idleMultiHash, IdleSpeedMultiplier);
+		animator.SetFloat(_runMultiHash, RunSpeedMultiplier);
+		animator.SetFloat(_attackMultiHash, AttackSpeedMultiplier);
 	}
 
 	/// <summary>
@@ -112,15 +98,15 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	{
 		if (animator == null) return;
 
-		bool isRunning = moveDirection.sqrMagnitude > (_moveThreshold*_moveThreshold);
-		animator.SetBool(IsRunningHash, isRunning);
+		bool isRunning = moveDirection.sqrMagnitude > (MoveThreshold*MoveThreshold);
+		animator.SetBool(_isRunningHash, isRunning);
 
 		if (isRunning)
 		{
-			animator.SetFloat(InputXHash, moveDirection.x);
-			animator.SetFloat(InputYHash, moveDirection.y);
-			animator.SetFloat(LastInputXHash, moveDirection.x);
-			animator.SetFloat(LastInputYHash, moveDirection.y);
+			animator.SetFloat(_inputXHash, moveDirection.x);
+			animator.SetFloat(_inputYHash, moveDirection.y);
+			animator.SetFloat(_lastInputXHash, moveDirection.x);
+			animator.SetFloat(_lastInputYHash, moveDirection.y);
 		}
 	}
 
@@ -141,21 +127,13 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 		if (animator == null || lookDirection == Vector2.zero) return;
 
 		// Forcing a direction represents a stationary orientation update
-		animator.SetBool(IsRunningHash, false);
+		animator.SetBool(_isRunningHash, false);
 
 		Vector2 snappedDirection = SnapToCardinal(lookDirection);
-		animator.SetFloat(InputXHash, snappedDirection.x);
-		animator.SetFloat(InputYHash, snappedDirection.y);
-		animator.SetFloat(LastInputXHash, snappedDirection.x);
-		animator.SetFloat(LastInputYHash, snappedDirection.y);
-	}
-
-	private Vector2 SnapToCardinal(Vector2 rawDirection)
-	{
-		// Strict > favors horizontal orientation when perfectly diagonal
-		return Mathf.Abs(rawDirection.x) > Mathf.Abs(rawDirection.y)
-			? new Vector2(Mathf.Sign(rawDirection.x), 0)
-			: new Vector2(0, Mathf.Sign(rawDirection.y));
+		animator.SetFloat(_inputXHash, snappedDirection.x);
+		animator.SetFloat(_inputYHash, snappedDirection.y);
+		animator.SetFloat(_lastInputXHash, snappedDirection.x);
+		animator.SetFloat(_lastInputYHash, snappedDirection.y);
 	}
 
 	#endregion
@@ -170,7 +148,7 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 		if (animator == null) return;
 
 		_currentActionBoolHash = boolHash;
-		isEventRequested = false;
+		_isEventRequested = false;
 		animator.SetBool(_currentActionBoolHash, true);
 	}
 
@@ -182,8 +160,9 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 		if (animator == null) return;
 
 		if (isSitting)
-			animator.SetBool(IsRunningHash, false);
-		animator.SetBool(IsSittingHash, isSitting);
+			animator.SetBool(_isRunningHash, false);
+
+		animator.SetBool(_isSittingHash, isSitting);
 	}
 
 	/// <summary>
@@ -221,7 +200,7 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 		if (animator != null && _currentActionBoolHash != 0)
 			animator.SetBool(_currentActionBoolHash, false);
 
-		isEventRequested = false;
+		_isEventRequested = false;
 		OnAnimationFinished?.Invoke();
 	}
 
@@ -230,8 +209,8 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	/// </summary>
 	public void RequestAnimationEvent()
 	{
-		if (isEventRequested) return;
-		isEventRequested = true;
+		if (_isEventRequested) return;
+		_isEventRequested = true;
 		OnAnimationEventRequested?.Invoke();
 	}
 
@@ -240,8 +219,36 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	/// </summary>
 	public void RequestAnimationCancel()
 	{
-		isEventRequested = false;
+		_isEventRequested = false;
 		OnAnimationCanceled?.Invoke();
+	}
+
+	#endregion
+
+	#region PRIVATE_HELPERS
+
+	private void HandlePauseStateChanged(bool isPaused)
+	{
+		if (animator == null) return;
+
+		if (isPaused && !_isAnimatorPaused)
+		{
+			_prePauseAnimatorSpeed = animator.speed;
+			animator.speed = 0f;
+			_isAnimatorPaused = true;
+		} else if (!isPaused && _isAnimatorPaused)
+		{
+			animator.speed = _prePauseAnimatorSpeed;
+			_isAnimatorPaused = false;
+		}
+	}
+
+	private Vector2 SnapToCardinal(Vector2 rawDirection)
+	{
+		// Strict > favors horizontal orientation when perfectly diagonal
+		return Mathf.Abs(rawDirection.x) > Mathf.Abs(rawDirection.y)
+			? new Vector2(Mathf.Sign(rawDirection.x), 0f)
+			: new Vector2(0f, Mathf.Sign(rawDirection.y));
 	}
 
 	#endregion

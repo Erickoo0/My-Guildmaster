@@ -21,16 +21,14 @@ public class MouseManager : MonoBehaviour
 	[SerializeField] private TMP_Text tooltipName;
 	[SerializeField] private TMP_Text tooltipDescription;
 
+	[Header("Tooltip Settings")]
 	[Tooltip("Resolution-independent gap (in Canvas reference units) between the cursor and the nearest tooltip edge.")]
 	[SerializeField] private Vector2 _tooltipCursorGap = new Vector2(24f, 16f);
-
 	[Tooltip("Minimum margin (in Canvas reference units) kept between the tooltip and the screen edges.")]
 	[SerializeField] private float _tooltipScreenPadding = 12f;
 
 	private readonly List<RaycastResult> _raycastResults = new List<RaycastResult>();
 	private Vector2 _currentMousePosition;
-
-	// Raycast & cached UI references
 	private PointerEventData _eventData;
 	private Image _ghostImage;
 	private IItemSlotUI _hoveredSlotUI;
@@ -80,7 +78,7 @@ public class MouseManager : MonoBehaviour
 		ScanForMouseTargets();
 
 		// 2. Update tooltip visibility and content based on hovered target
-		HandleTooltip();
+		UpdateTooltip();
 
 		// 3. Process drag-and-drop pointer transitions
 		if (Pointer.current.press.wasPressedThisFrame) StartDrag();
@@ -93,6 +91,10 @@ public class MouseManager : MonoBehaviour
 		if (Instance == this)
 			Instance = null;
 	}
+
+	#endregion
+
+	#region HOVER_AND_TOOLTIPS
 
 	private void CacheTooltipTransforms()
 	{
@@ -107,13 +109,6 @@ public class MouseManager : MonoBehaviour
 		_tooltipCanvas = parentCanvas != null ? parentCanvas.rootCanvas : null;
 	}
 
-	#endregion
-
-	#region HOVER_AND_TOOLTIPS
-
-	/// <summary>
-	/// Raycasts the UI canvas at the current cursor position to detect hovered slots and tooltip targets.
-	/// </summary>
 	private void ScanForMouseTargets()
 	{
 		// 1. Clear previous frame's hover targets
@@ -147,7 +142,7 @@ public class MouseManager : MonoBehaviour
 		}
 	}
 
-	private void HandleTooltip()
+	private void UpdateTooltip()
 	{
 		// Hide the tooltip while dragging an item or when nothing valid is hovered
 		if (_sourceSlotUI != null || _hoveredTooltipTarget == null || !_hoveredTooltipTarget.HasTooltipData)
@@ -159,9 +154,6 @@ public class MouseManager : MonoBehaviour
 		DisplayTooltip(_hoveredTooltipTarget.TooltipTitle, _hoveredTooltipTarget.TooltipDescription);
 	}
 
-	/// <summary>
-	/// Formats and positions the tooltip panel above all sibling UI elements.
-	/// </summary>
 	private void DisplayTooltip(string title, string description, Vector2? overrideScreenPosition = null)
 	{
 		if (tooltipPanel == null)
@@ -241,11 +233,11 @@ public class MouseManager : MonoBehaviour
 		_tooltipRect.localPosition = new Vector3(targetX, targetY, _tooltipRect.localPosition.z);
 	}
 
-	private void ToggleTooltip(bool toggle)
+	private void ToggleTooltip(bool isVisible)
 	{
-		if (tooltipPanel != null) tooltipPanel.SetActive(toggle);
-		if (tooltipName != null) tooltipName.enabled = toggle;
-		if (tooltipDescription != null) tooltipDescription.enabled = toggle;
+		if (tooltipPanel != null) tooltipPanel.SetActive(isVisible);
+		if (tooltipName != null) tooltipName.enabled = isVisible;
+		if (tooltipDescription != null) tooltipDescription.enabled = isVisible;
 	}
 
 	#endregion
@@ -339,14 +331,14 @@ public class MouseManager : MonoBehaviour
 		_sourceSlotUI = null;
 	}
 
-	private void ToggleGhost(bool toggle)
+	private void ToggleGhost(bool isVisible)
 	{
-		if (ghostPanel != null) ghostPanel.SetActive(toggle);
-		if (_ghostImage != null) _ghostImage.enabled = toggle;
-		if (ghostName != null) ghostName.enabled = toggle;
-		if (ghostStack != null) ghostStack.enabled = toggle;
+		if (ghostPanel != null) ghostPanel.SetActive(isVisible);
+		if (_ghostImage != null) _ghostImage.enabled = isVisible;
+		if (ghostName != null) ghostName.enabled = isVisible;
+		if (ghostStack != null) ghostStack.enabled = isVisible;
 
-		_sourceSlotUI?.SetDraggingState(toggle);
+		_sourceSlotUI?.SetDraggingState(isVisible);
 	}
 
 	#endregion

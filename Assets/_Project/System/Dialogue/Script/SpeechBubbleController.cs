@@ -18,6 +18,8 @@ public class SpeechBubbleController : MonoBehaviour
 	private Npc _npc;
 	private float _timer;
 
+	#region UNITY_LIFECYCLE
+
 	private void Start()
 	{
 		_npc = GetComponent<Npc>();
@@ -36,6 +38,10 @@ public class SpeechBubbleController : MonoBehaviour
 		else
 			SpawnBubble();
 	}
+
+	#endregion
+
+	#region SPEECH_BUBBLE_HANDLING
 
 	private void SpawnBubble()
 	{
@@ -67,4 +73,6 @@ public class SpeechBubbleController : MonoBehaviour
 	}
 
 	private void SetRandomWaitTime() => _timer = Random.Range(speechBubbleMinWaitTime, speechBubbleMaxWaitTime);
+
+	#endregion
 }

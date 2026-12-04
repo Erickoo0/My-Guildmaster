@@ -6,16 +6,27 @@ using UnityEngine;
 public class HealthUI : MonoBehaviour
 {
 	[Header("References")]
-	[SerializeField] private GameObject healthBarPrefab;
-	[SerializeField] private Vector3 offset = new Vector3(0f, 2f, 0f);
-
-	[Header("UI")]
 	[Tooltip("If blank, default to parent object")]
 	[SerializeField] private Health hpComponent;
+	[SerializeField] private GameObject healthBarPrefab;
+
+	[Header("Settings")]
+	[SerializeField] private Vector3 offset = new Vector3(0f, 2f, 0f);
+	[SerializeField] private bool showText;
+
+	[Header("UI")]
 	[SerializeField] private ProgressBar progressBarRef;
 	[SerializeField] private TextMeshProUGUI hpText;
-	[SerializeField] private bool showText;
+
 	private SpriteRenderer _spriteRenderer;
+
+	#region EVENT_HANDLERS
+
+	private void HandleHpUpdated() => UpdateHpUI();
+
+	#endregion
+
+	#region LIFECYCLE
 
 	private void Awake()
 	{
@@ -40,15 +51,19 @@ public class HealthUI : MonoBehaviour
 			return;
 		}
 
-		hpComponent.OnHpUpdated += UpdateHpUI;
+		hpComponent.OnHpUpdated += HandleHpUpdated;
 		UpdateHpUI();
 	}
 
 	private void OnDisable()
 	{
 		if (hpComponent != null)
-			hpComponent.OnHpUpdated -= UpdateHpUI;
+			hpComponent.OnHpUpdated -= HandleHpUpdated;
 	}
+
+	#endregion
+
+	#region HELPERS
 
 	private void SpawnHealthBar()
 	{
@@ -73,4 +88,6 @@ public class HealthUI : MonoBehaviour
 		if (hpText != null)
 			hpText.text = label;
 	}
+
+	#endregion
 }

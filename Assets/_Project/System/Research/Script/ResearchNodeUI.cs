@@ -7,7 +7,16 @@ using UnityEngine.UI;
 /// </summary>
 public class ResearchNodeUI : MonoBehaviour
 {
-	public enum NodeState { Locked, Available, Researching, Unlocked }
+	/// <summary>
+	/// Visual unlock progression state of a research node.
+	/// </summary>
+	public enum NodeState
+	{
+		Locked,
+		Available,
+		Researching,
+		Unlocked
+	}
 
 	[Header("References")]
 	[SerializeField] private Button _button;
@@ -25,11 +34,17 @@ public class ResearchNodeUI : MonoBehaviour
 	private ResearchManager _researchManager;
 	private ResearchNode _researchNode;
 
+	#region LIFECYCLE
+
 	private void OnDestroy()
 	{
 		if (_button != null)
-			_button.onClick.RemoveListener(OnResearchNodeSelected);
+			_button.onClick.RemoveListener(HandleResearchNodeSelected);
 	}
+
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Initializes the node UI with its data, manager reference, and selection callback.
@@ -46,8 +61,8 @@ public class ResearchNodeUI : MonoBehaviour
 		// 1. Wire up button click listener without clearing unrelated inspector listeners
 		if (_button != null)
 		{
-			_button.onClick.RemoveListener(OnResearchNodeSelected);
-			_button.onClick.AddListener(OnResearchNodeSelected);
+			_button.onClick.RemoveListener(HandleResearchNodeSelected);
+			_button.onClick.AddListener(HandleResearchNodeSelected);
 		}
 
 		// 2. Populate initial node visuals
@@ -77,6 +92,8 @@ public class ResearchNodeUI : MonoBehaviour
 		if (_displayName != null)
 			_displayName.text = _researchNode.DisplayName;
 	}
+
+	#endregion
 
 	#region HELPERS
 
@@ -128,7 +145,7 @@ public class ResearchNodeUI : MonoBehaviour
 			_icon.color = iconColor;
 	}
 
-	private void OnResearchNodeSelected()
+	private void HandleResearchNodeSelected()
 	{
 		if (_researchNode == null)
 			return;

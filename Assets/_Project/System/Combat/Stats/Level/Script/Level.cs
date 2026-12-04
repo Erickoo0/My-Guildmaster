@@ -5,6 +5,7 @@ using UnityEngine;
 /// </summary>
 public class Level : MonoBehaviour
 {
+
 	[Header("Level Settings")]
 	[SerializeField] private int lvlCurrent = 1;
 	[SerializeField] private int lvlMax = 99;
@@ -37,10 +38,11 @@ public class Level : MonoBehaviour
 
 	public int ExpToNextLvl => CalculateRequiredExp(lvlCurrent);
 	public int ExpYield => baseExpOnDeath*LvlCurrent;
-
 	public event Action OnLevelUpdated;
 	public event Action OnExperienceGained;
 	public event Action OnMaxLevelReached;
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Grants experience points and processes one or more level-ups if the threshold is reached.
@@ -112,4 +114,6 @@ public class Level : MonoBehaviour
 		// 2. Otherwise apply the default power scaling formula
 		return Mathf.Max(1, Mathf.RoundToInt(baseExpRequirement*Mathf.Pow(clampedLevel, expScalingFactor)));
 	}
+
+	#endregion
 }

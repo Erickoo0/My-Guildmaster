@@ -52,11 +52,14 @@ public class SkillDataInstance
 		}
 	}
 
-	public bool AreRequirementsMet(GameObject context) => _skillDataSource != null && _skillDataSource.AreRequirementsMet(context);
-
 	#endregion
 
-	#region STAT_ACCESSORS
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Returns true if all configured requirements on the source SkillData are met for the given context.
+	/// </summary>
+	public bool AreRequirementsMet(GameObject context) => _skillDataSource != null && _skillDataSource.AreRequirementsMet(context);
 
 	/// <summary>
 	/// Gets the value of a stat, returning the provided default if not present.

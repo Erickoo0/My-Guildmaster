@@ -17,6 +17,7 @@ public class HotbarManager : MonoBehaviour
 			Destroy(gameObject);
 			return;
 		}
+
 		Instance = this;
 	}
 

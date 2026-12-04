@@ -9,32 +9,18 @@ public class EntityStatProvider : MonoBehaviour, IStatProvider
 	private Level _level;
 	private Mana _mana;
 
-	private void Awake()
-	{
-		_health = GetComponent<Health>();
-		_mana = GetComponent<Mana>();
-		_level = GetComponent<Level>();
-		_entityStats = GetComponent<EntityStats>();
-	}
-
-	private void Start() => SyncStatsToLevel();
-
-	private void OnEnable()
-	{
-		if (_level != null)
-			_level.OnLevelUpdated += SyncStatsToLevel;
-	}
-
-	private void OnDisable()
-	{
-		if (_level != null)
-			_level.OnLevelUpdated -= SyncStatsToLevel;
-	}
-
 	public Health EntityHealth => _health;
 	public Mana EntityMana => _mana;
 	public Level EntityLevel => _level;
 	public EntityStats EntityStats => _entityStats;
+
+	#region EVENT_HANDLERS
+
+	private void HandleLevelUpdated() => SyncStatsToLevel();
+
+	#endregion
+
+	#region HELPERS
 
 	private void SyncStatsToLevel()
 	{
@@ -49,4 +35,32 @@ public class EntityStatProvider : MonoBehaviour, IStatProvider
 		if (_entityStats != null)
 			_entityStats.RecalculateStats(_level.LvlCurrent);
 	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		_health = GetComponent<Health>();
+		_mana = GetComponent<Mana>();
+		_level = GetComponent<Level>();
+		_entityStats = GetComponent<EntityStats>();
+	}
+
+	private void OnEnable()
+	{
+		if (_level != null)
+			_level.OnLevelUpdated += HandleLevelUpdated;
+	}
+
+	private void Start() => SyncStatsToLevel();
+
+	private void OnDisable()
+	{
+		if (_level != null)
+			_level.OnLevelUpdated -= HandleLevelUpdated;
+	}
+
+	#endregion
 }

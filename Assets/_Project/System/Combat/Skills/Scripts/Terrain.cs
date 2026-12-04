@@ -28,10 +28,10 @@ public class Terrain : MonoBehaviour
 			Destroy(gameObject, terrainLifetime);
 
 		// 3. Orient the terrain sprite along the cast direction
-		HandleRotationAndFlipping(lookDirection);
+		ApplyRotationAndFlipping(lookDirection);
 	}
 
-	private void HandleRotationAndFlipping(Vector2 direction)
+	private void ApplyRotationAndFlipping(Vector2 direction)
 	{
 		// 1. Rotate the transform to face the cast direction
 		float angle = Mathf.Atan2(direction.y, direction.x)*Mathf.Rad2Deg;

@@ -9,8 +9,8 @@ public class WorkerSpecialtySo : ScriptableObject
 	[Header("Identity")]
 	[field: SerializeField] public string SpecialtyID { get; private set; }
 	[field: SerializeField] public string DisplayName { get; private set; }
-	[field: SerializeField, TextArea(2, 4)]
-	public string Description { get; private set; }
+	[field: TextArea(2, 4)]
+	[field: SerializeField] public string Description { get; private set; }
 	[field: SerializeField] public Sprite Icon { get; private set; }
 
 	[Header("Station Bonus")]
@@ -18,6 +18,7 @@ public class WorkerSpecialtySo : ScriptableObject
 	[Tooltip("Additional work speed bonus added when assigned to TargetStationType (e.g., 0.25 = +25% speed).")]
 	[field: SerializeField] public float WorkBonus { get; private set; } = 0.25f;
 
+#if UNITY_EDITOR
 	private void OnValidate()
 	{
 		// Auto-populate ID from asset name if left blank
@@ -26,4 +27,5 @@ public class WorkerSpecialtySo : ScriptableObject
 
 		WorkBonus = Mathf.Max(0f, WorkBonus);
 	}
+#endif
 }

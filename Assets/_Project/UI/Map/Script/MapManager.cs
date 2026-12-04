@@ -7,16 +7,18 @@ using UnityEngine.UI;
 /// </summary>
 public class MapManager : MonoBehaviour
 {
-
+	[Header("References")]
 	[SerializeField] private GameObject mapMenuPanel;
 	[SerializeField] private GameObject mapTilePanel;
-	[SerializeField] private Color highlightColor = Color.yellow;
-	[SerializeField] private Color defaultColor = new Color(1f, 1f, 1f, 0.5f);
 	[SerializeField] private RectTransform playerIconTransform;
 
-	private readonly List<Image> _mapTiles = new List<Image>();
-	public static MapManager Instance { get; private set; }
+	[Header("Highlight Settings")]
+	[SerializeField] private Color highlightColor = Color.yellow;
+	[SerializeField] private Color defaultColor = new Color(1f, 1f, 1f, 0.5f);
 
+	private readonly List<Image> _mapTiles = new List<Image>();
+
+	public static MapManager Instance { get; private set; }
 	public string CurrentTileName { get; private set; }
 	public string CurrentLocationTag { get; private set; }
 
@@ -57,8 +59,8 @@ public class MapManager : MonoBehaviour
 			Destroy(gameObject);
 			return;
 		}
-		Instance = this;
 
+		Instance = this;
 		CacheMapTiles();
 	}
 
@@ -70,14 +72,15 @@ public class MapManager : MonoBehaviour
 
 	#endregion
 
-	#region MAP_CONTROL
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Opens or closes the map menu panel in response to player input.
 	/// </summary>
 	public void ToggleMenu(InputAction.CallbackContext context)
 	{
-		if (!context.performed || mapMenuPanel == null) return;
+		if (!context.performed || mapMenuPanel == null)
+			return;
 
 		if (!mapMenuPanel.activeSelf)
 			EventBus.RequestOpenMenu(mapMenuPanel);
@@ -98,7 +101,9 @@ public class MapManager : MonoBehaviour
 		Image currentTile = null;
 		foreach (Image tile in _mapTiles)
 		{
-			if (tile == null) continue;
+			if (tile == null)
+				continue;
+
 			tile.color = defaultColor;
 
 			if (tile.name == CurrentTileName)

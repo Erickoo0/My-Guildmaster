@@ -12,7 +12,6 @@ public class AlchemyResourceSlotUI : MonoBehaviour, ITooltipTarget
 	[SerializeField] private TextMeshProUGUI _amount;
 
 	public ItemDataSo ResourceData { get; private set; }
-
 	public bool HasTooltipData => ResourceData != null;
 	public string TooltipTitle => ResourceData != null ? ResourceData.ItemName : string.Empty;
 	public string TooltipDescription => ResourceData != null ? ResourceData.ItemDescription : string.Empty;
@@ -26,6 +25,7 @@ public class AlchemyResourceSlotUI : MonoBehaviour, ITooltipTarget
 		if (itemData == null)
 			return;
 
+		// 1. Apply the ingredient icon and display name
 		if (_icon != null)
 			_icon.sprite = itemData.PrimaryIcon;
 
@@ -36,12 +36,14 @@ public class AlchemyResourceSlotUI : MonoBehaviour, ITooltipTarget
 			_name.ForceMeshUpdate();
 		}
 
+		// 2. Format the owned versus required count with availability color coding
 		if (_amount != null)
 		{
 			string colorTag = currentAmount >= requiredAmount ? "<color=#ffffff>" : "<color=#ff4444>";
 			_amount.text = $"{colorTag}{currentAmount} / {requiredAmount}</color>";
 		}
 
+		// 3. Rebuild layout immediately so dynamic text bounds take effect
 		if (TryGetComponent(out RectTransform rectTransform))
 			LayoutRebuilder.ForceRebuildLayoutImmediate(rectTransform);
 	}

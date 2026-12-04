@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 /// <summary>
 /// Base class for all states managed by a StateMachine.
 /// Defines lifecycle hooks executed by the active StateMachine.
@@ -8,11 +8,20 @@ public abstract class State
 {
 	protected StateMachine stateMachine;
 
-	public virtual void Enter() {}
-	public virtual void Update() {}
-	public virtual void PhysicsUpdate() {}
-	public virtual void HandleInput() {}
-	public virtual void Exit() {}
+	public virtual void Enter()
+	{}
+
+	public virtual void Update()
+	{}
+
+	public virtual void PhysicsUpdate()
+	{}
+
+	public virtual void HandleInput()
+	{}
+
+	public virtual void Exit()
+	{}
 }
 
 /// <summary>

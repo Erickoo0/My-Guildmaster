@@ -7,7 +7,7 @@ using UnityEngine.UI;
 /// </summary>
 public class DialogueUI : MonoBehaviour
 {
-	[Header("Reference Data")]
+	[Header("References")]
 	[SerializeField] private GameObject dialoguePanel;
 	[SerializeField] private TextMeshProUGUI dialogueName;
 	[SerializeField] private TypeWriter dialogueBody;

@@ -11,7 +11,8 @@ public class SkillNode
 	[SerializeField] private string _id;
 	[SerializeField] private string _displayName;
 	[SerializeField] private Sprite _icon;
-	[SerializeField, TextArea] private string _description;
+	[TextArea]
+	[SerializeField] private string _description;
 
 	[Header("UI Layout")]
 	[SerializeField] private Vector2 _uiPosition;
@@ -35,6 +36,8 @@ public class SkillNode
 	public int SkillPointsMax => _skillPointsMax;
 	public IReadOnlyList<SkillNodePrerequisite> Prerequisites => _prerequisites;
 	public IReadOnlyList<ModifierSkillBase> Modifiers => _modifiers;
+
+	#region PREREQUISITES
 
 	/// <summary>
 	/// Returns true if every configured prerequisite for this node is satisfied in the given ledger.
@@ -76,4 +79,6 @@ public class SkillNode
 
 		return highestRequirement;
 	}
+
+	#endregion
 }

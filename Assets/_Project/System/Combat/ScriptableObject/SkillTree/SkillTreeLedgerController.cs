@@ -5,8 +5,9 @@ using UnityEngine;
 /// </summary>
 public class SkillTreeLedgerController : MonoBehaviour, ISaveable
 {
-
+	[Header("Ledger Data")]
 	[SerializeField] private List<SkillTreeLedger> _skillTreeLedgers = new List<SkillTreeLedger>();
+
 	public static SkillTreeLedgerController Instance { get; private set; }
 
 	public IReadOnlyList<SkillTreeLedger> SkillTreeLedgers => _skillTreeLedgers;
@@ -66,12 +67,18 @@ public class SkillTreeLedgerController : MonoBehaviour, ISaveable
 		return null;
 	}
 
+	/// <summary>
+	/// Returns the allocated point count for a specific node within a skill's ledger.
+	/// </summary>
 	public int GetAllocatedSkillPoints(string skillID, string skillNodeID)
 	{
 		SkillTreeLedger ledger = GetSkillTreeLedger(skillID);
 		return ledger != null ? ledger.GetAllocatedSkillPoints(skillNodeID) : 0;
 	}
 
+	/// <summary>
+	/// Sets the allocated points for a node in the given skill's ledger and notifies listeners.
+	/// </summary>
 	public void SetAllocatedPoints(string skillID, string skillNodeID, int skillPoints)
 	{
 		SkillTreeLedger ledger = GetOrCreateSkillTreeLedger(skillID);
@@ -85,12 +92,18 @@ public class SkillTreeLedgerController : MonoBehaviour, ISaveable
 
 	#region SAVE_LOAD
 
+	/// <summary>
+	/// Writes the current skill tree ledgers into the provided SaveData container.
+	/// </summary>
 	public void PopulateSaveData(SaveData saveData)
 	{
 		_skillTreeLedgers ??= new List<SkillTreeLedger>();
 		saveData.SkillTreeLedgers = _skillTreeLedgers;
 	}
 
+	/// <summary>
+	/// Restores skill tree ledgers from SaveData and notifies affected skills to recompile.
+	/// </summary>
 	public void LoadFromSaveData(SaveData saveData)
 	{
 		// 1. Collect all skill IDs from both old and newly loaded ledgers so cleared trees also recompile

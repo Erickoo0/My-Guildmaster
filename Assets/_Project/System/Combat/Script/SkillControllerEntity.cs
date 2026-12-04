@@ -5,36 +5,15 @@ using UnityEngine;
 /// </summary>
 public class SkillControllerEntity : SkillControllerBase
 {
-	[Header("SkillControllerEntity Skill Loadout")]
+	[Header("Entity Skill Loadout")]
 	[SerializeReference, SubclassSelector] private List<EntitySkillStateBase> _skillStatesList = new List<EntitySkillStateBase>();
-	private readonly List<EntitySkillStateBase> _validStatesBuffer = new List<EntitySkillStateBase>();
 
+	private readonly List<EntitySkillStateBase> _validStatesBuffer = new List<EntitySkillStateBase>();
 	private ControllerEntity _controllerEntity;
 
 	public IReadOnlyList<EntitySkillStateBase> SkillStatesList => _skillStatesList;
 
-	protected override void Awake()
-	{
-		base.Awake();
-		_controllerEntity = GetComponent<ControllerEntity>();
-	}
-
-	private void Start()
-	{
-		if (_controllerEntity == null || _skillStatesList == null) return;
-
-		// Set up skill states in Start so ControllerEntity.Awake has already created the StateMachine
-		foreach (EntitySkillStateBase skillState in _skillStatesList)
-			skillState?.Setup(_controllerEntity, _controllerEntity.StateMachine);
-	}
-
-	private void OnDestroy()
-	{
-		if (_skillStatesList == null) return;
-
-		foreach (EntitySkillStateBase skillState in _skillStatesList)
-			skillState?.OnDestroy();
-	}
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Selects a weighted random skill state whose cooldown and requirements are satisfied, or null if none are ready.
@@ -65,17 +44,46 @@ public class SkillControllerEntity : SkillControllerBase
 		if (_validStatesBuffer.Count == 0) return null;
 
 		// 2. Roll a weighted random value across the eligible skills
-		float randomVal = Random.Range(0f, totalWeight);
+		float randomValue = Random.Range(0f, totalWeight);
 		float currentWeight = 0f;
 
 		// 3. Return the winning skill state
 		foreach (EntitySkillStateBase state in _validStatesBuffer)
 		{
 			currentWeight += state.SelectionWeight;
-			if (randomVal <= currentWeight)
+			if (randomValue <= currentWeight)
 				return state;
 		}
 
 		return _validStatesBuffer[_validStatesBuffer.Count - 1];
 	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	protected override void Awake()
+	{
+		base.Awake();
+		_controllerEntity = GetComponent<ControllerEntity>();
+	}
+
+	private void Start()
+	{
+		if (_controllerEntity == null || _skillStatesList == null) return;
+
+		// Set up skill states in Start so ControllerEntity.Awake has already created the StateMachine
+		foreach (EntitySkillStateBase skillState in _skillStatesList)
+			skillState?.Setup(_controllerEntity, _controllerEntity.StateMachine);
+	}
+
+	private void OnDestroy()
+	{
+		if (_skillStatesList == null) return;
+
+		foreach (EntitySkillStateBase skillState in _skillStatesList)
+			skillState?.OnDestroy();
+	}
+
+	#endregion
 }

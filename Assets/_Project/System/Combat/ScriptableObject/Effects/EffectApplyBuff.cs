@@ -2,7 +2,17 @@ using System;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-public enum BuffType { Health, Mana, Damage, Shield, MoveSpeed }
+/// <summary>
+/// Stat or defensive buff category applied by combat effects.
+/// </summary>
+public enum BuffType
+{
+	Health,
+	Mana,
+	Damage,
+	Shield,
+	MoveSpeed
+}
 
 /// <summary>
 /// Applies a buff prefab to the target, or refreshes an existing buff of the same type.
@@ -10,11 +20,17 @@ public enum BuffType { Health, Mana, Damage, Shield, MoveSpeed }
 [Serializable]
 public class EffectApplyBuff : Effect
 {
+	[Header("References")]
 	[field: SerializeField] public GameObject Prefab { get; private set; }
+
+	[Header("Buff Settings")]
 	[field: SerializeField] public BuffType Type { get; private set; }
 	[field: SerializeField] public float Amount { get; private set; }
 	[field: SerializeField] public float Duration { get; private set; }
 
+	/// <summary>
+	/// Applies or refreshes the configured buff on the resolved target.
+	/// </summary>
 	public override bool Execute(EffectPayload payload)
 	{
 		// 1. Resolve the buff target
@@ -48,6 +64,9 @@ public class EffectApplyBuff : Effect
 		return false;
 	}
 
+	/// <summary>
+	/// Returns a clone of this buff effect.
+	/// </summary>
 	public override Effect Clone()
 	{
 		return new EffectApplyBuff
