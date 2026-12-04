@@ -9,7 +9,7 @@ using UnityEngine;
 public class ResearchLedger
 {
 	[SerializeField] private string _researchTreeID;
-	[SerializeField] private List<string> _unlockedResearchNodeIDs;
+	[SerializeField] private List<string> _unlockedResearchNodeIDs = new List<string>();
 
 	[SerializeField] private string _activeResearchNodeID;
 	[SerializeField] private float _currentResearchProgress;
@@ -31,11 +31,20 @@ public class ResearchLedger
 
 	public void SetActiveResearch(string researchNodeID)
 	{
+		if (string.IsNullOrWhiteSpace(researchNodeID))
+			return;
+
 		_activeResearchNodeID = researchNodeID;
 		_currentResearchProgress = 0f;
 	}
 
-	public void AddResearchProgress(float deltaTime) => _currentResearchProgress += deltaTime;
+	public void AddResearchProgress(float deltaTime)
+	{
+		if (!IsResearching || deltaTime <= 0f)
+			return;
+
+		_currentResearchProgress += deltaTime;
+	}
 
 	public void ClearActiveResearch()
 	{

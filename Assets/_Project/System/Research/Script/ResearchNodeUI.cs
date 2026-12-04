@@ -13,7 +13,6 @@ public class ResearchNodeUI : MonoBehaviour
 	[SerializeField] private Button _button;
 	[SerializeField] private Image _icon;
 	[SerializeField] private TextMeshProUGUI _displayName;
-	//[SerializeField] private TextMeshProUGUI _description;
 	[SerializeField] private Image _tint;
 
 	[Header("State Colors")]
@@ -26,45 +25,73 @@ public class ResearchNodeUI : MonoBehaviour
 	private ResearchManager _researchManager;
 	private ResearchNode _researchNode;
 
-	// ResearchUI will call this everytime it instantiates a ResearchNodeUI
+	private void OnDestroy()
+	{
+		if (_button != null)
+			_button.onClick.RemoveListener(OnResearchNodeSelected);
+	}
+
+	/// <summary>
+	/// Initializes the node UI with its data, manager reference, and selection callback.
+	/// </summary>
 	public void Setup(ResearchNode researchNode, ResearchManager researchManager, Action<ResearchNode> onResearchNodeSelected)
 	{
 		_researchNode = researchNode;
 		_researchManager = researchManager;
 		_onResearchNodeSelected = onResearchNodeSelected;
 
-		// Wire up the button click
-		_button.onClick.RemoveAllListeners();
-		_button.onClick.AddListener(OnResearchNodeSelected);
+		if (_researchNode == null)
+			return;
 
-		// Update display
-		_icon.sprite = _researchNode.Icon;
-		_icon.enabled = _researchNode.Icon != null;
-		_displayName.text = _researchNode.DisplayName;
+		// 1. Wire up button click listener without clearing unrelated inspector listeners
+		if (_button != null)
+		{
+			_button.onClick.RemoveListener(OnResearchNodeSelected);
+			_button.onClick.AddListener(OnResearchNodeSelected);
+		}
+
+		// 2. Populate initial node visuals
+		if (_icon != null)
+		{
+			_icon.sprite = _researchNode.Icon;
+			_icon.enabled = _researchNode.Icon != null;
+		}
+
+		if (_displayName != null)
+			_displayName.text = _researchNode.DisplayName;
 
 		RefreshUI();
 	}
 
+	/// <summary>
+	/// Updates node colors and label to reflect current unlock/research state.
+	/// </summary>
 	public void RefreshUI()
 	{
 		if (_researchNode == null || _researchManager == null)
 			return;
 
-		// 1. Apply state visuals
 		NodeState nodeState = GetCurrentState();
 		ApplyStateVisuals(nodeState);
 
-		_displayName.text = _researchNode.DisplayName;
+		if (_displayName != null)
+			_displayName.text = _researchNode.DisplayName;
 	}
 
-	//-----HELPER METHODS------
+	#region HELPERS
+
 	private NodeState GetCurrentState()
 	{
-		if (_researchManager.ResearchLedger != null && _researchManager.ResearchLedger.CheckResearchNodeUnlocked(_researchNode.ID))
-			return NodeState.Unlocked;
+		ResearchLedger ledger = _researchManager.ResearchLedger;
 
-		if (_researchManager.ResearchLedger.ActiveResearchNodeID == _researchNode.ID)
-			return NodeState.Researching;
+		if (ledger != null)
+		{
+			if (ledger.CheckResearchNodeUnlocked(_researchNode.ID))
+				return NodeState.Unlocked;
+
+			if (ledger.IsResearching && ledger.ActiveResearchNodeID == _researchNode.ID)
+				return NodeState.Researching;
+		}
 
 		if (_researchManager.CanUnlockResearchNode(_researchNode.ID))
 			return NodeState.Available;
@@ -74,25 +101,31 @@ public class ResearchNodeUI : MonoBehaviour
 
 	private void ApplyStateVisuals(NodeState nodeState)
 	{
+		Color tintColor = _colorLocked;
+		Color iconColor = Color.white;
+
 		switch (nodeState)
 		{
 		case NodeState.Unlocked:
-			_tint.color = _colorUnlocked;
-			_icon.color = Color.white;
+			tintColor = _colorUnlocked;
 			break;
 		case NodeState.Researching:
-			_tint.color = _colorResearching;
-			_icon.color = Color.white;
+			tintColor = _colorResearching;
 			break;
 		case NodeState.Available:
-			_tint.color = _colorAvailable;
-			_icon.color = Color.white;
+			tintColor = _colorAvailable;
 			break;
 		case NodeState.Locked:
-			_tint.color = _colorLocked;
-			_icon.color = new Color(1f, 1f, 1f, 0.4f);
+			tintColor = _colorLocked;
+			iconColor = new Color(1f, 1f, 1f, 0.4f);
 			break;
 		}
+
+		if (_tint != null)
+			_tint.color = tintColor;
+
+		if (_icon != null)
+			_icon.color = iconColor;
 	}
 
 	private void OnResearchNodeSelected()
@@ -102,4 +135,6 @@ public class ResearchNodeUI : MonoBehaviour
 
 		_onResearchNodeSelected?.Invoke(_researchNode);
 	}
+
+	#endregion
 }

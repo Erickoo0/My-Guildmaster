@@ -6,8 +6,8 @@ using UnityEngine;
 [Serializable]
 public abstract class ResearchReward
 {
-	[Tooltip("Whether the reward is a one-time reward or persistent")]
-	[SerializeField] private bool _isPersistent = true;
+	[Tooltip("Whether the reward is reapplied on load (persistent) or granted only once on completion.")]
+	[SerializeField] protected bool _isPersistent = true;
 	[SerializeField, TextArea(3, 10)] private string _rewardDescription;
 	public string RewardDescription => _rewardDescription;
 	public bool IsPersistent => _isPersistent;

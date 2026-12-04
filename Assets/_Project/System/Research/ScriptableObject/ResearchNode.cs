@@ -18,7 +18,7 @@ public class ResearchNode
 	[SerializeField] private Vector2 _position;
 
 	[Header("Prerequisites")]
-	[SerializeField] private float _researchTime = 10f;
+	[SerializeField, Min(0f)] private float _researchTime = 10f;
 	[SerializeField] private List<ResearchNodePrerequisite> _prerequisitesList = new List<ResearchNodePrerequisite>();
 
 	[Header("Rewards")]
@@ -42,11 +42,12 @@ public class ResearchNode
 		// 1. Check if all prerequisites are met
 		if (_prerequisitesList == null || _prerequisitesList.Count == 0)
 			return true;
+
 		foreach (ResearchNodePrerequisite prerequisite in _prerequisitesList)
 		{
 			if (prerequisite == null)
 				continue;
-			// If any prequisites are not met, return false
+
 			if (!prerequisite.CheckPrerequisites(researchLedger))
 				return false;
 		}
@@ -55,19 +56,16 @@ public class ResearchNode
 	}
 
 	/// <summary>
-	/// Checks if this node is a prequisite for another node of the given ResearchNodeID.
-	/// Useful for refund or dependency validation.
+	/// Checks if this node requires the specified ResearchNodeID as a prerequisite.
 	/// </summary>
-	public bool HasPrerequisites(string prequisiteNodeID)
+	public bool HasPrerequisites(string prerequisiteNodeID)
 	{
-		if (string.IsNullOrEmpty(prequisiteNodeID))
-			return false;
-		if (_prerequisitesList == null)
+		if (string.IsNullOrEmpty(prerequisiteNodeID) || _prerequisitesList == null)
 			return false;
 
 		foreach (ResearchNodePrerequisite prerequisite in _prerequisitesList)
 		{
-			if (prerequisite != null && prerequisite.RequiredResearchNodeID == prequisiteNodeID)
+			if (prerequisite != null && prerequisite.RequiredResearchNodeID == prerequisiteNodeID)
 				return true;
 		}
 

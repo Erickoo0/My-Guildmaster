@@ -1,57 +1,84 @@
 using UnityEngine;
 using UnityEngine.Pool;
-
+/// <summary>
+/// Manages pooled death VFX playback triggered via <see cref="EventBus.OnEntityDeathRequested"/>.
+/// </summary>
 public class VFXManager : MonoBehaviour
 {
-    [Header("References")]
-    [SerializeField] private VFX defaultDeathVFX;
+	[Header("References")]
+	[SerializeField] private VFX defaultDeathVFX;
 
-    [Header("Pool Settings")]
-    [SerializeField] private int defaultPoolSize = 15;
-    [SerializeField] private int maxSize = 50;
-    
-    // Global DeathVFX Particle System Pool
-    private IObjectPool<VFX> _deathVFXPool;
+	[Header("Pool Settings")]
+	[SerializeField, Min(1)] private int defaultPoolSize = 15;
+	[SerializeField, Min(1)] private int maxSize = 50;
 
-    private void Awake()
-    {
-        _deathVFXPool = new ObjectPool<VFX>(
-            createFunc: CreatePooledItem,
-            actionOnGet: OnTakeFromPool,
-            actionOnRelease: OnReturnedToPool,
-            actionOnDestroy: OnDestroyPoolObject,
-            collectionCheck: false, // Set to false in production to save CPU
-            defaultCapacity: defaultPoolSize,
-            maxSize: maxSize
-            );
-    }
+	private IObjectPool<VFX> _deathVFXPool;
 
-    private void OnEnable() => EventBus.OnEntityDeathRequested += HandleEntityDeath;
+	#region LIFECYCLE
 
-    private void OnDisable() => EventBus.OnEntityDeathRequested -= HandleEntityDeath;
+	private void Awake()
+	{
+		int safeDefaultCapacity = Mathf.Max(1, defaultPoolSize);
+		int safeMaxSize = Mathf.Max(safeDefaultCapacity, maxSize);
 
-    private void HandleEntityDeath(GameObject entity)
-    {
-        // Safety Check
-        if (entity == null) return;
-        
-        // 1. Get an object from the pool
-        VFX deathVFX = _deathVFXPool.Get();
-        
-        // 2. Move it to the entity's position
-        deathVFX.transform.position = entity.transform.position;
-    }
-    
-    //----POOL CALLBACK METHODS----
-    
-    private VFX CreatePooledItem()
-    {
-        VFX newPooledItem = Instantiate(defaultDeathVFX, transform);
-        newPooledItem.SetPool(_deathVFXPool);
-        return newPooledItem;
-    }
+		_deathVFXPool = new ObjectPool<VFX>(
+			createFunc: CreatePooledItem,
+			actionOnGet: OnTakeFromPool,
+			actionOnRelease: OnReturnedToPool,
+			actionOnDestroy: OnDestroyPoolObject,
+			collectionCheck: false,
+			defaultCapacity: safeDefaultCapacity,
+			maxSize: safeMaxSize
+			);
+	}
 
-    private void OnTakeFromPool(VFX pooledItem) => pooledItem.gameObject.SetActive(true);
-    private void OnReturnedToPool(VFX pooledItem) => pooledItem.gameObject.SetActive(false);
-    private void OnDestroyPoolObject(VFX pooledItem) => Destroy(pooledItem.gameObject);
+	private void OnEnable() => EventBus.OnEntityDeathRequested += HandleEntityDeath;
+	private void OnDisable() => EventBus.OnEntityDeathRequested -= HandleEntityDeath;
+
+	private void OnDestroy()
+	{
+		_deathVFXPool?.Clear();
+	}
+
+	#endregion
+
+	#region POOLING
+
+	private void HandleEntityDeath(GameObject entity)
+	{
+		if (entity == null || defaultDeathVFX == null || _deathVFXPool == null)
+			return;
+
+		// 1. Acquire a pooled VFX instance and play it cleanly at the entity's death position
+		VFX deathVFX = _deathVFXPool.Get();
+		if (deathVFX != null)
+			deathVFX.PlayAt(entity.transform.position);
+	}
+
+	private VFX CreatePooledItem()
+	{
+		VFX newPooledItem = Instantiate(defaultDeathVFX, transform);
+		newPooledItem.SetPool(_deathVFXPool);
+		return newPooledItem;
+	}
+
+	private void OnTakeFromPool(VFX pooledItem)
+	{
+		if (pooledItem != null)
+			pooledItem.gameObject.SetActive(true);
+	}
+
+	private void OnReturnedToPool(VFX pooledItem)
+	{
+		if (pooledItem != null)
+			pooledItem.gameObject.SetActive(false);
+	}
+
+	private void OnDestroyPoolObject(VFX pooledItem)
+	{
+		if (pooledItem != null)
+			Destroy(pooledItem.gameObject);
+	}
+
+	#endregion
 }

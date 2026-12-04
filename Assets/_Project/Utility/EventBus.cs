@@ -7,10 +7,6 @@ public enum MenuType
 
 public static class EventBus
 {
-	//-----------------------Dialogue Events--------------------------
-	// Signals when a dialogue option is selected that has an action
-	public static event Action<string, object> OnDialogueEventRequested;
-	public static void RequestDialogueEvent(string dialogueEvent, object data) => OnDialogueEventRequested?.Invoke(dialogueEvent, data);
 
 	//-----------------------Time Events--------------------------
 	public static event EventHandler<TimeSpan> OnWorldTimeChanged;
@@ -72,10 +68,6 @@ public static class EventBus
 	//-------------------------Skill Tree Events-------------------------
 	public static event Action<string> OnSkillTreeLedgerChanged;
 	public static void RequestSkillTreeLedgerChanged(string skillDataID) => OnSkillTreeLedgerChanged?.Invoke(skillDataID);
-
-	//-------------------------Hit Impact Events-------------------------
-	public static event Action<float, Vector3> OnHitImpactRequested;
-	public static void RequestHitImpact(float hitImpact, Vector3 position) => OnHitImpactRequested?.Invoke(hitImpact, position);
 
 	//-------------------------Worker/Sustenance Events-------------------------
 	public static event Action<int> OnTotalSustenanceChanged;

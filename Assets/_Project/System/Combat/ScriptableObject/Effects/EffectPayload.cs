@@ -13,7 +13,6 @@ public struct EffectPayload
 	// Hit data
 	public Vector2 HitDirection;
 	public Vector2 HitImpactPoint;
-	public float HitImpact;
 	public HashSet<IDamagable> HitTargets;
 	public bool IsBonusHit;
 
@@ -52,7 +51,6 @@ public struct HitBoxSettings
 	public int MaxEnemiesHit;
 	public bool HitOncePerTarget;
 	public bool DestroyOnMaxHits;
-	public float HitImpact;
 	public HashSet<IDamagable> InheritedTargetsList;
 }
 

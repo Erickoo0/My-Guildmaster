@@ -63,7 +63,6 @@ public class EffectSpawnExplosion : Effect
 			MaxEnemiesHit = 999,
 			HitOncePerTarget = true,
 			DestroyOnMaxHits = false,
-			HitImpact = effectPayload.HitImpact,
 			InheritedTargetsList = effectPayload.HitTargets
 		};
 

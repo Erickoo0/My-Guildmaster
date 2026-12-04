@@ -29,7 +29,6 @@ public class EntitySkillStateCast : EntitySkillStateBase
 			TargetPosition = targetPosition,
 			HitDirection = castDirection,
 			HitImpactPoint = casterPosition,
-			HitImpact = SkillDataInstance.HitImpact,
 			HitTargets = new HashSet<IDamagable>(),
 			SkillDataInstance = SkillDataInstance,
 			SkillDamageBase = DamageCalculator.ComputeBaseSkillDamage(SkillDataInstance, controller.StatProvider)

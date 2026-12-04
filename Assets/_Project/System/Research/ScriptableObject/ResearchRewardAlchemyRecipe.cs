@@ -10,9 +10,9 @@ public class ResearchRewardAlchemyRecipe : ResearchReward
 
 	public override void ApplyReward()
 	{
-		if (_recipe == null)
+		if (_recipe == null || AlchemyRecipeManager.Instance == null)
 			return;
 
-		EventBus.RequestAlchemyRecipeUnlocked(_recipe);
+		AlchemyRecipeManager.Instance.UnlockRecipe(_recipe);
 	}
 }

@@ -1,55 +1,79 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
-
-public class DraggablePanel : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+/// <summary>
+/// Allows a UI panel (or its parent panel under UIManager) to be dragged around within its parent bounds.
+/// </summary>
+public class DraggablePanel : MonoBehaviour, IBeginDragHandler, IDragHandler
 {
-    private RectTransform _panelToMove;
-    private Canvas _canvas;
-    
-    private void Awake()
-    {
-        _canvas = GetComponentInParent<Canvas>();
-        FindPanel();
-    }
+	private Canvas _canvas;
+	private RectTransform _panelToMove;
 
-    private void FindPanel()
-    {
-        // 1. Find the UIManager in the scene/parents
-        UIManager manager = GetComponentInParent<UIManager>();
+	private void Awake()
+	{
+		_canvas = GetComponentInParent<Canvas>();
+		FindPanel();
+	}
 
-        if (manager == null)
-        {
-            Debug.LogWarning("DraggablePanel: No UIManager found in parents! Defaulting to self.");
-            _panelToMove = GetComponent<RectTransform>();
-            return;
-        }
+	public void OnBeginDrag(PointerEventData eventData)
+	{
+		if (_panelToMove != null)
+			_panelToMove.SetAsLastSibling();
+	}
 
-        // 2. Climb up from 'this' until the parent is the UIManager
-        Transform current = transform;
-        while (current.parent != null && current.parent.gameObject != manager.gameObject)
-        {
-            current = current.parent;
-        }
+	public void OnDrag(PointerEventData eventData)
+	{
+		if (_panelToMove == null || _canvas == null || _canvas.scaleFactor <= 0f)
+			return;
 
-        // 3. 'current' is now the direct child of the UIManager (The Main Panel)
-        _panelToMove = current.GetComponent<RectTransform>();
-    }
+		// 1. Apply resolution-independent pointer movement
+		_panelToMove.anchoredPosition += eventData.delta/_canvas.scaleFactor;
 
-    public void OnBeginDrag(PointerEventData eventData)
-    {
-        _panelToMove.SetAsLastSibling(); // Bring the dragged panel to the top of the stack
-    }
+		// 2. Keep the dragged panel within its parent RectTransform bounds so it cannot be lost off-screen
+		ClampToParentBounds();
+	}
 
-    public void OnDrag(PointerEventData eventData)
-    {
-        // Add the mouse delta (movement) to the panel's position.
-        // Dividing by the canvas scale factor ensures the panel stays exactly under the mouse,
-        // regardless of whether your canvas scales with screen size.
-        _panelToMove.anchoredPosition += eventData.delta / _canvas.scaleFactor;
-    }
+	private void FindPanel()
+	{
+		// 1. Find the UIManager in parent hierarchy
+		UIManager manager = GetComponentInParent<UIManager>();
 
-    public void OnEndDrag(PointerEventData eventData)
-    {
-        return;
-    }
+		if (manager == null || transform == manager.transform)
+		{
+			if (manager == null)
+				Debug.LogWarning("DraggablePanel: No UIManager found in parents! Defaulting to self.");
+
+			_panelToMove = GetComponent<RectTransform>();
+			return;
+		}
+
+		// 2. Climb up from 'this' until the parent is the UIManager
+		Transform current = transform;
+		while (current.parent != null && current.parent.gameObject != manager.gameObject)
+		{
+			current = current.parent;
+		}
+
+		// 3. 'current' is now the direct child of the UIManager (the main panel)
+		_panelToMove = current.GetComponent<RectTransform>();
+	}
+
+	private void ClampToParentBounds()
+	{
+		RectTransform parentRect = _panelToMove.parent as RectTransform;
+		if (parentRect == null) return;
+
+		Rect parentBounds = parentRect.rect;
+		Rect panelBounds = _panelToMove.rect;
+		Vector3 scale = _panelToMove.localScale;
+
+		float minX = parentBounds.xMin - panelBounds.xMin*scale.x;
+		float maxX = parentBounds.xMax - panelBounds.xMax*scale.x;
+		float minY = parentBounds.yMin - panelBounds.yMin*scale.y;
+		float maxY = parentBounds.yMax - panelBounds.yMax*scale.y;
+
+		Vector3 pos = _panelToMove.localPosition;
+		if (minX <= maxX) pos.x = Mathf.Clamp(pos.x, minX, maxX);
+		if (minY <= maxY) pos.y = Mathf.Clamp(pos.y, minY, maxY);
+		_panelToMove.localPosition = pos;
+	}
 }

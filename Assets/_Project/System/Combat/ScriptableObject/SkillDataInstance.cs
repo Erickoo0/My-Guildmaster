@@ -30,7 +30,6 @@ public class SkillDataInstance
 	public float MpCost => GetStat(SkillStat.MpCost);
 	public float CastTime => GetStat(SkillStat.CastTime);
 	public bool DisplayCastBar => GetStat(SkillStat.DisplayCastBar) > 0.5f;
-	public float HitImpact => GetStat(SkillStat.HitImpact);
 
 	// Immutable blueprint pass-throughs
 	public string ID => _skillDataSource != null ? _skillDataSource.ID : string.Empty;
@@ -108,8 +107,5 @@ public enum SkillStat
 	MaxEnemiesHit,
 	HitOncePerTarget,
 	DestroyOnMaxHits,
-	DisplayCastBar, // Treated as bool: > 0.5f = true
-
-	// Game feel
-	HitImpact
+	DisplayCastBar // Treated as bool: > 0.5f = true
 }

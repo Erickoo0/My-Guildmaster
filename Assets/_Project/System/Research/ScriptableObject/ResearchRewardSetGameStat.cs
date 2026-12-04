@@ -9,6 +9,12 @@ public class ResearchRewardModifyGameStat : ResearchReward
 	[SerializeField] private GameStatSo _stat;
 	[SerializeField] private int _value;
 
+	public ResearchRewardModifyGameStat()
+	{
+		// Additive stat increments should apply once on completion rather than re-incrementing on reload
+		_isPersistent = false;
+	}
+
 	public override void ApplyReward()
 	{
 		if (GameFlagManager.Instance == null || _stat == null) return;

@@ -140,8 +140,7 @@ public class EntitySkillStateCharge : EntitySkillStateBase
 		{
 			MaxEnemiesHit = 999, // Charge can strike every target along its path
 			HitOncePerTarget = true,
-			DestroyOnMaxHits = false,
-			HitImpact = SkillDataInstance.HitImpact
+			DestroyOnMaxHits = false
 		};
 
 		_chargeHitbox.Setup(CreateCombatContext(), hitBoxSettings);

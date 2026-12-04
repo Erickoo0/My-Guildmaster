@@ -1,10 +1,16 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+/// <summary>
+/// Manages the stack of open UI menus, player movement locking, pause menu precedence, and UI/Player input action map switching.
+/// </summary>
 public class UIManager : MonoBehaviour
 {
 	private Stack<GameObject> _panelStack = new Stack<GameObject>();
+	private Coroutine _switchActionMapRoutine;
+
+	#region LIFECYCLE
 
 	private void OnEnable()
 	{
@@ -16,102 +22,169 @@ public class UIManager : MonoBehaviour
 	{
 		EventBus.OnMenuOpenRequested -= HandleMenuOpenRequest;
 		EventBus.OnMenuCloseRequested -= HandleMenuCloseRequest;
+
+		CancelPendingActionMapSwitch();
 	}
+
+	#endregion
+
+	#region MENU_MANAGEMENT
 
 	private void HandleMenuOpenRequest(GameObject menu)
 	{
-		// Safety Check
+		PruneDestroyedPanels();
+
+		// 1. Ignore null or already-open menus
 		if (menu == null || _panelStack.Contains(menu)) return;
 
 		GameObject pauseMenuPanel = PauseManager.Instance != null ? PauseManager.Instance.PauseMenuPanel : null;
 		bool isPauseMenu = pauseMenuPanel != null && menu == pauseMenuPanel;
 
-		// 1. Do not allow other menus to open while the Pause Menu is active
-		if (pauseMenuPanel != null && pauseMenuPanel.activeSelf && !isPauseMenu) return;
+		// 2. Do not allow other menus to open while the Pause Menu is active
+		if (pauseMenuPanel != null && _panelStack.Contains(pauseMenuPanel) && !isPauseMenu) return;
 
-		// 2. If first menu is opening, lock player movement and switch to UI Input Map
+		// 3. Cancel any pending return to Player action map from a menu closed earlier this frame
+		CancelPendingActionMapSwitch();
+
+		// 4. If first menu is opening, lock player movement and switch to UI Input Map
 		if (_panelStack.Count == 0)
 		{
 			EventBus.RequestPlayerMovementToggle(false);
-			PlayerInputManager.Instance.PlayerInput.SwitchCurrentActionMap("UI");
+			SwitchCurrentActionMapSafe("UI");
 		}
 
-		// 3. Only pause world simulation when the Pause Menu itself is opened
+		// 5. Only pause world simulation when the Pause Menu itself is opened
 		if (isPauseMenu)
 			PauseManager.SetPause(true);
 
 		menu.SetActive(true);
-		menu.transform.SetAsLastSibling(); // Set the menu to be the last sibling for draw order
+		menu.transform.SetAsLastSibling();
 		_panelStack.Push(menu);
 	}
 
-	// When the ESC key gets pressed, send a close request
+	/// <summary>
+	/// Handles the UI close-menu input (e.g., ESC) by closing the top-most open menu.
+	/// </summary>
 	public void OnCloseMenuInput(InputAction.CallbackContext context)
 	{
-		if (!context.performed) return; // Guard Clause to stop the input from firing 3 times
+		if (!context.performed) return;
 
+		PruneDestroyedPanels();
 		if (_panelStack.Count > 0) HandleMenuCloseRequest();
 	}
 
 	private void HandleMenuCloseRequest(GameObject menu = null)
 	{
+		PruneDestroyedPanels();
 		if (_panelStack.Count <= 0) return;
 
-		GameObject closedMenu = null;
+		GameObject closedMenu;
 
 		// 1. Remove top menu if no specific menu is requested
 		if (menu == null)
 		{
 			closedMenu = _panelStack.Pop();
-			StartCoroutine(CloseMenu(closedMenu));
-		} else // 2. Remove specific menu
+		} else
 		{
+			// 2. Ignore close requests for menus that are not currently on the stack
+			if (!_panelStack.Contains(menu))
+				return;
+
 			closedMenu = menu;
 			if (_panelStack.Peek() == menu)
 			{
 				_panelStack.Pop();
 			} else
 			{
-				// CRITICAL FIX: Stacks iterate backwards. You must reverse the list 
-				// before rebuilding the stack, or your UI draw order will flip forever!
+				// Stacks enumerate top-to-bottom, so reverse before rebuilding to preserve draw order
 				List<GameObject> tempStack = new List<GameObject>(_panelStack);
 				tempStack.Remove(menu);
 				tempStack.Reverse();
 				_panelStack = new Stack<GameObject>(tempStack);
 			}
-			StartCoroutine(CloseMenu(menu));
 		}
 
-		// 3. Unpause immediately if the Pause Menu was closed
+		// 3. Deactivate closed menu immediately so activeSelf checks remain accurate on the same frame
+		if (closedMenu != null)
+			closedMenu.SetActive(false);
+
+		// 4. Unpause immediately if the Pause Menu was closed
 		GameObject pauseMenuPanel = PauseManager.Instance != null ? PauseManager.Instance.PauseMenuPanel : null;
 		if (closedMenu != null && closedMenu == pauseMenuPanel)
 			PauseManager.SetPause(false);
 
-		// 4. Broadcast that a specific menu was closed
+		// 5. Broadcast that a specific menu was closed
 		if (closedMenu != null)
 			EventBus.NotifyMenuClosed(closedMenu);
 
-		// 5. If no menus left, return to gameplay
+		// 6. If no menus remain, restore gameplay movement and defer action-map switch to end of frame to avoid ESC bleed-through
 		if (_panelStack.Count <= 0)
 		{
-			// CRITICAL FIX: Unlock the player and ensure unpaused BEFORE switching maps
 			EventBus.RequestPlayerMovementToggle(true);
 			PauseManager.SetPause(false);
 
-			// THIS MUST BE THE ABSOLUTE LAST LINE TO PREVENT UNITY THREAD ABORTS
-			StartCoroutine(SwitchActionMap("Player"));
+			CancelPendingActionMapSwitch();
+			_switchActionMapRoutine = StartCoroutine(SwitchActionMapDeferred("Player"));
 		}
 	}
 
-	private IEnumerator CloseMenu(GameObject menu)
+	#endregion
+
+	#region HELPERS
+
+	private void PruneDestroyedPanels()
 	{
-		yield return new WaitForEndOfFrame();
-		menu.SetActive(false);
+		if (_panelStack.Count == 0) return;
+
+		bool hasNull = false;
+		foreach (GameObject panel in _panelStack)
+		{
+			if (panel == null)
+			{
+				hasNull = true;
+				break;
+			}
+		}
+
+		if (!hasNull) return;
+
+		List<GameObject> validPanels = new List<GameObject>(_panelStack.Count);
+		foreach (GameObject panel in _panelStack)
+		{
+			if (panel != null)
+				validPanels.Add(panel);
+		}
+		validPanels.Reverse();
+		_panelStack = new Stack<GameObject>(validPanels);
 	}
 
-	private IEnumerator SwitchActionMap(string mapName)
+	private void CancelPendingActionMapSwitch()
+	{
+		if (_switchActionMapRoutine != null)
+		{
+			StopCoroutine(_switchActionMapRoutine);
+			_switchActionMapRoutine = null;
+		}
+	}
+
+	private IEnumerator SwitchActionMapDeferred(string mapName)
 	{
 		yield return new WaitForEndOfFrame();
+		_switchActionMapRoutine = null;
+
+		// Re-verify no menu reopened before the end of the frame
+		PruneDestroyedPanels();
+		if (_panelStack.Count == 0)
+			SwitchCurrentActionMapSafe(mapName);
+	}
+
+	private void SwitchCurrentActionMapSafe(string mapName)
+	{
+		if (PlayerInputManager.Instance == null || PlayerInputManager.Instance.PlayerInput == null)
+			return;
+
 		PlayerInputManager.Instance.PlayerInput.SwitchCurrentActionMap(mapName);
 	}
+
+	#endregion
 }

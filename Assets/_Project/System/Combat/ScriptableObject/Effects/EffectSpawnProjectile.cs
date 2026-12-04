@@ -164,7 +164,6 @@ public class EffectSpawnProjectile : Effect
 				MaxEnemiesHit = MaxEnemiesHit,
 				HitOncePerTarget = HitOncePerTarget,
 				DestroyOnMaxHits = DestroyOnMaxHits,
-				HitImpact = effectPayload.HitImpact,
 				InheritedTargetsList = sharedVolleyHitTargets
 			};
 

@@ -1,71 +1,129 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
-
+/// <summary>
+/// Manages the world map menu UI, tile highlighting, and player map marker position.
+/// </summary>
 public class MapManager : MonoBehaviour
 {
-    public static MapManager Instance { get; private set; }
 
-    [SerializeField] private GameObject mapMenuPanel;
-    [SerializeField] private GameObject mapTilePanel;
-    [SerializeField] private Color highlightColor = Color.yellow;
-    [SerializeField] private Color defaultColor = new Color(1f, 1f, 1f, 0.5f);
-    [SerializeField] private RectTransform playerIconTransform;
-    private string _currentLocationTag;
-    
-    private List<Image> _mapTiles;
-    
-    public string CurrentTileName { get; private set; }
+	[SerializeField] private GameObject mapMenuPanel;
+	[SerializeField] private GameObject mapTilePanel;
+	[SerializeField] private Color highlightColor = Color.yellow;
+	[SerializeField] private Color defaultColor = new Color(1f, 1f, 1f, 0.5f);
+	[SerializeField] private RectTransform playerIconTransform;
 
-    
-    private void Awake()
-    {
-        if (Instance != null && Instance != this)
-        {
-            Debug.unityLogger.Log("Multiple MapManagers detected. Destroying one.");
-            Destroy(gameObject);
-        }
-        else
-        {
-            Instance = this;
-        }
-        
-        // Get all the map tiles 
-        _mapTiles = mapTilePanel.GetComponentsInChildren<Image>().ToList();
-    }
+	private readonly List<Image> _mapTiles = new List<Image>();
+	public static MapManager Instance { get; private set; }
 
-    public void ToggleMenu(InputAction.CallbackContext context)
-    {
-        if (!context.performed) return;
-        if (!mapMenuPanel.activeSelf)EventBus.RequestOpenMenu(mapMenuPanel);
-        else if (mapMenuPanel.activeSelf) EventBus.RequestCloseMenu(mapMenuPanel);
-    }
-    
-    public void HighlightTile(string tileName)
-    {
-        CurrentTileName = tileName;
-        
-        foreach (Image tile in _mapTiles) tile.color = defaultColor;
+	public string CurrentTileName { get; private set; }
+	public string CurrentLocationTag { get; private set; }
 
-        // Find current tile
-        Image currentTile = _mapTiles.Find(x => x.name == CurrentTileName);
+	#region HELPERS
 
-        // Change color of current tile and move the player icon
-        if (currentTile != null)
-        {
-            currentTile.color = highlightColor;
-            playerIconTransform.position = currentTile.GetComponent<RectTransform>().position;
-        }
-        else
-        {
-            Debug.unityLogger.Log("Map tile not found");
-        }
-    }
+	private void CacheMapTiles()
+	{
+		_mapTiles.Clear();
+		if (mapTilePanel == null)
+		{
+			Debug.LogWarning("MapManager: No mapTilePanel assigned.");
+			return;
+		}
 
-    public void SetLocationTag(string locationTag)
-    {
-        _currentLocationTag = locationTag;
-    }
+		// Include inactive children (panel often starts closed), but skip the container itself and player icon
+		Image[] images = mapTilePanel.GetComponentsInChildren<Image>(true);
+		foreach (Image img in images)
+		{
+			if (img == null || img.gameObject == mapTilePanel)
+				continue;
+
+			if (playerIconTransform != null && (img.transform == playerIconTransform || img.transform.IsChildOf(playerIconTransform)))
+				continue;
+
+			_mapTiles.Add(img);
+		}
+	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		if (Instance != null && Instance != this)
+		{
+			Debug.LogWarning("MapManager: Multiple MapManagers detected. Destroying duplicate.");
+			Destroy(gameObject);
+			return;
+		}
+		Instance = this;
+
+		CacheMapTiles();
+	}
+
+	private void OnDestroy()
+	{
+		if (Instance == this)
+			Instance = null;
+	}
+
+	#endregion
+
+	#region MAP_CONTROL
+
+	/// <summary>
+	/// Opens or closes the map menu panel in response to player input.
+	/// </summary>
+	public void ToggleMenu(InputAction.CallbackContext context)
+	{
+		if (!context.performed || mapMenuPanel == null) return;
+
+		if (!mapMenuPanel.activeSelf)
+			EventBus.RequestOpenMenu(mapMenuPanel);
+		else
+			EventBus.RequestCloseMenu(mapMenuPanel);
+	}
+
+	/// <summary>
+	/// Highlights the map tile matching <paramref name="tileName"/> and moves the player marker to it.
+	/// </summary>
+	public void HighlightTile(string tileName)
+	{
+		CurrentTileName = tileName;
+		if (_mapTiles.Count == 0)
+			return;
+
+		// 1. Reset all tiles to default color and find the matching tile
+		Image currentTile = null;
+		foreach (Image tile in _mapTiles)
+		{
+			if (tile == null) continue;
+			tile.color = defaultColor;
+
+			if (tile.name == CurrentTileName)
+				currentTile = tile;
+		}
+
+		// 2. Highlight the active tile and reposition the player marker
+		if (currentTile != null)
+		{
+			currentTile.color = highlightColor;
+			if (playerIconTransform != null)
+				playerIconTransform.position = currentTile.rectTransform.position;
+		} else
+		{
+			Debug.LogWarning($"MapManager: Map tile '{tileName}' not found.");
+		}
+	}
+
+	/// <summary>
+	/// Records the player's current location tag.
+	/// </summary>
+	public void SetLocationTag(string locationTag)
+	{
+		CurrentLocationTag = locationTag;
+	}
+
+	#endregion
 }

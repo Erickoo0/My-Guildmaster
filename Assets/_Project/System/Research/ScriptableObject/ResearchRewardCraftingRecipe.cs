@@ -10,9 +10,9 @@ public class ResearchRewardCraftingRecipe : ResearchReward
 
 	public override void ApplyReward()
 	{
-		if (_recipe == null)
+		if (_recipe == null || CraftingRecipeManager.Instance == null)
 			return;
 
-		EventBus.RequestCraftingRecipeUnlocked(_recipe);
+		CraftingRecipeManager.Instance.UnlockRecipe(_recipe);
 	}
 }

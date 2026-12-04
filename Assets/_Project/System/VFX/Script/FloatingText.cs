@@ -3,49 +3,105 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Pool;
 /// <summary>
-/// Displays a float for a set duration, slowly fading and moving up
+/// Displays a pooled floating combat number that rises and fades out while respecting <see cref="PauseManager"/>.
 /// </summary>
 public class FloatingText : MonoBehaviour
 {
-	[SerializeField] private TMP_Text textMesh; // Reference to the Text game object
-	[SerializeField] private float duration = 3f;
+	[SerializeField] private TMP_Text textMesh;
+	[SerializeField, Min(0.05f)] private float duration = 3f;
+	private Sequence _animationSequence;
+	private bool _isReleased;
 
 	private IObjectPool<FloatingText> _pool;
-	private string text; // The text to display
 
-	// The Manager calls this when grabbing the text from the queue
+	private void OnEnable()
+	{
+		PauseManager.OnPauseStateChanged += HandlePauseStateChanged;
+	}
+
+	private void OnDisable()
+	{
+		PauseManager.OnPauseStateChanged -= HandlePauseStateChanged;
+		KillActiveSequence();
+	}
+
+	private void OnDestroy()
+	{
+		KillActiveSequence();
+	}
+
+	/// <summary>
+	/// Initializes and animates this floating number at <paramref name="spawnPosition"/>.
+	/// </summary>
 	public void Initialize(int amount, Vector3 spawnPosition, Color color, IObjectPool<FloatingText> pool)
 	{
 		_pool = pool;
+		_isReleased = false;
 
-		// 1. Check if Amount is positive or negative
-		if (amount >= 0)
-			text = "+" + amount;
-		else
-			text = amount.ToString();
+		KillActiveSequence();
 
-		// 2. Apply color
-		textMesh.color = color;
+		if (textMesh == null)
+		{
+			ReleaseToPool();
+			return;
+		}
 
-		// 3. Reset the State
+		// 1. Format numeric display and apply initial visual state
+		string displayText = amount >= 0 ? "+" + amount : amount.ToString();
 		transform.position = spawnPosition;
-		textMesh.text = text;
+		textMesh.color = color;
+		textMesh.text = displayText;
 		textMesh.alpha = 1f;
 
+		// 2. Start the tracked rise-and-fade tween sequence
 		Animate();
 	}
 
 	private void Animate()
 	{
-		// Float up by 1.5 units over 1 second using Outback ease for a little "pop"
-		transform.DOMoveY(transform.position.y + 1f, duration).SetEase(Ease.OutBack);
+		float safeDuration = Mathf.Max(0.05f, duration);
 
-		// Fade alpha to 0 over 1 second
-		// OnComplete is DOTween's way of executing code when the animation is finished
-		textMesh.DOFade(0f, duration).OnComplete(() =>
+		_animationSequence = DOTween.Sequence()
+			.SetLink(gameObject)
+			.Join(transform.DOMoveY(transform.position.y + 1f, safeDuration).SetEase(Ease.OutBack))
+			.Join(textMesh.DOFade(0f, safeDuration))
+			.OnComplete(ReleaseToPool);
+
+		if (PauseManager.IsGamePaused)
+			_animationSequence.Pause();
+	}
+
+	private void HandlePauseStateChanged(bool isPaused)
+	{
+		if (_animationSequence == null || !_animationSequence.IsActive())
+			return;
+
+		if (isPaused)
+			_animationSequence.Pause();
+		else
+			_animationSequence.Play();
+	}
+
+	private void KillActiveSequence()
+	{
+		if (_animationSequence != null)
 		{
-			if (_pool != null)
-				_pool.Release(this);
-		});
+			_animationSequence.Kill();
+			_animationSequence = null;
+		}
+	}
+
+	private void ReleaseToPool()
+	{
+		if (_isReleased)
+			return;
+
+		_isReleased = true;
+		_animationSequence = null;
+
+		if (_pool != null)
+			_pool.Release(this);
+		else
+			Destroy(gameObject);
 	}
 }

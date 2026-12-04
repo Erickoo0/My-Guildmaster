@@ -110,11 +110,7 @@ public abstract class HitBox : MonoBehaviour
 		if (isWall)
 		{
 			if (anyEffectSucceeded)
-			{
 				HandlePostHit(other);
-				if (_hitBoxSettings.HitImpact > 0f)
-					EventBus.RequestHitImpact(_hitBoxSettings.HitImpact, impactPoint);
-			}
 
 			if (_hitBoxSettings.DestroyOnMaxHits)
 			{
@@ -125,13 +121,10 @@ public abstract class HitBox : MonoBehaviour
 			return anyEffectSucceeded;
 		}
 
-		// 6. Process hitstop feedback and remaining hit budget
+		// 6. Process post-hit callbacks and remaining hit budget
 		if (!anyEffectSucceeded) return false;
 
 		HandlePostHit(other);
-
-		if (_hitBoxSettings.HitImpact > 0f)
-			EventBus.RequestHitImpact(_hitBoxSettings.HitImpact, impactPoint);
 
 		if (_remainingHits > 0)
 		{

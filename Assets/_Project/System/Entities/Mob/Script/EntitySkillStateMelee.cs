@@ -42,8 +42,7 @@ public class EntitySkillStateMelee : EntitySkillStateBase
 		{
 			MaxEnemiesHit = 999, // Melee swing can cleave multiple targets in range
 			HitOncePerTarget = true,
-			DestroyOnMaxHits = false,
-			HitImpact = SkillDataInstance.HitImpact
+			DestroyOnMaxHits = false
 		};
 
 		_meleeHitbox.Setup(CreateCombatContext(), hitBoxSettings);
