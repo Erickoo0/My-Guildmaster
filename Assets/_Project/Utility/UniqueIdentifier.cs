@@ -1,4 +1,5 @@
 using System;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -26,8 +27,12 @@ public class UniqueIdentifier : MonoBehaviour
 #if UNITY_EDITOR
 	private void OnValidate()
 	{
-		if (Application.isPlaying)
+		if (Application.isPlaying
+			|| PrefabUtility.IsPartOfPrefabAsset(this)
+			|| PrefabStageUtility.GetPrefabStage(gameObject) != null)
+		{
 			return;
+		}
 
 		if (string.IsNullOrEmpty(id))
 		{
