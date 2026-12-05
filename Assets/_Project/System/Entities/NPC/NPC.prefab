@@ -307,7 +307,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NPCController
   entityID: Base_NPC
-  aiLerp: {fileID: 0}
   IdleState:
     rid: 5971588601634619496
   HomeState:
@@ -319,8 +318,7 @@ MonoBehaviour:
   WorkState:
     rid: 5971588601634619512
   dormantOverrideStates: []
-  _rigidbody2D: {fileID: 0}
-  currentLocation: 0
+  currentLocation: {fileID: 11400000, guid: 2a8b437f85e233c41a9cf932b9fa926b, type: 2}
   <NpcScheduleData>k__BackingField:
     HomePOIList:
     - POI_Church_Interior_Chair1
@@ -335,6 +333,8 @@ MonoBehaviour:
     - POI_Questboard_Front
     - POI_Haven_Hills_Front
     WorkPOIList: []
+  aiLerp: {fileID: 0}
+  _rigidbody2D: {fileID: 0}
   evaluationTimer: 0
   references:
     version: 2

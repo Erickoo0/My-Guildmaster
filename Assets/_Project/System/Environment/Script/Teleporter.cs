@@ -77,10 +77,13 @@ public class Teleporter : MonoBehaviour
 		SetTeleporterCooldown();
 		targetDestinationTeleporter.SetTeleporterCooldown();
 
-		// 6. Wait briefly so the camera catches up to the new position
+		// 6. Display announcement of target location
+		EventBus.RequestAnnouncement(targetDestinationTeleporter.teleporterLocation.DisplayName);
+
+		// 7. Wait briefly so the camera catches up to the new position
 		yield return new WaitForSeconds(0.1f);
 
-		// 7. Fade the screen back in and restore player movement
+		// 8. Fade the screen back in and restore player movement
 		if (FadeController.Instance != null)
 		{
 			yield return FadeController.Instance.FadeIn();
