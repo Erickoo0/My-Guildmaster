@@ -1,156 +1,143 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
-
 /// <summary>
-/// Runtime/Save Class. Holds a list of SkillNodeAllocations,
-/// which are records of allocated SkillPoints for a SkillNode.
-/// Links SkillNodeAllocations to the SkillNode.ID in the SkillTree.
+/// Runtime and save-data record holding a player's allocated SkillPoints for a single skill's SkillTree.
 /// </summary>
-[System.Serializable]
+[Serializable]
 public class SkillTreeLedger
 {
-    [SerializeField] private string _skillDataID;
-    [SerializeField] private List<SkillNodeAllocation> _allocations;
+	[SerializeField] private string _skillDataID;
+	[SerializeField] private List<SkillNodeAllocation> _allocations = new List<SkillNodeAllocation>();
 
-    public string SkillDataID => _skillDataID;
-    public IReadOnlyList<SkillNodeAllocation> Allocations => _allocations;
+	public SkillTreeLedger(string skillDataID)
+	{
+		_skillDataID = skillDataID;
+		_allocations = new List<SkillNodeAllocation>();
+	}
 
-    // Constructor
-    public SkillTreeLedger(string skillDataID)
-    {
-        _skillDataID = skillDataID;
-        _allocations = new List<SkillNodeAllocation>();
-    }
+	public string SkillDataID => _skillDataID;
+	public IReadOnlyList<SkillNodeAllocation> Allocations => _allocations;
 
-    /// <summary>
-    /// Returns the number of SkillPoints allocated to a SkillNode.
-    /// Missing allocation entries are treated as 0 points.
-    /// </summary>
-    public int GetAllocatedSkillPoints(string skillNodeID)
-    {
-        SkillNodeAllocation allocation = GetSkillNodeAllocation(skillNodeID);
-        return allocation != null ? allocation.AllocatedSkillPoints : 0;
-    }
+	#region HELPERS
 
-    /// <summary>
-    /// Sets the number of SkillPoints allocated to a SkillNode.
-    /// A value of 0 or less removes the allocation entry entirely, keeping
-    /// the serialized list compact and preventing saved SkillTreeLedgers from
-    /// filling with 0 point records.
-    /// </summary>
-    public void SetAllocatedSkillPoints(string skillNodeID, int value)
-    {
-        // Safety CHeck
-        if (string.IsNullOrWhiteSpace(skillNodeID))
-            return;
+	private SkillNodeAllocation GetSkillNodeAllocation(string skillNodeID)
+	{
+		if (string.IsNullOrWhiteSpace(skillNodeID) || _allocations == null)
+			return null;
 
-        // 1. Clamp the value to 0 if its negative
-        value = Mathf.Max(0, value);
+		foreach (SkillNodeAllocation allocation in _allocations)
+		{
+			if (allocation != null && allocation.SkillNodeID == skillNodeID)
+				return allocation;
+		}
 
-        // 2. Get the allocation
-        SkillNodeAllocation allocation = GetSkillNodeAllocation(skillNodeID);
+		return null;
+	}
 
-        // 3. Remove entries with 0 or less allocation
-        if (value <= 0)
-        {
-            if (allocation != null)
-                _allocations.Remove(allocation);
+	#endregion
 
-            return;
-        }
+	#region QUERIES
 
-        // 4. If allocation doesn't exist, create it and add to list
-        if (allocation == null)
-        {
-            allocation = new SkillNodeAllocation(skillNodeID, value);
-            _allocations.Add(allocation);
-        }
-        else // 5. else, simply set its points
-        {
-            allocation.SetAllocatedSkillPoints(value);
-        }
-    }
+	/// <summary>
+	/// Returns the number of SkillPoints allocated to a SkillNode (0 if not allocated).
+	/// </summary>
+	public int GetAllocatedSkillPoints(string skillNodeID)
+	{
+		SkillNodeAllocation allocation = GetSkillNodeAllocation(skillNodeID);
+		return allocation != null ? allocation.AllocatedSkillPoints : 0;
+	}
 
-    /// <summary>
-    /// Increments a SkillNode's allocated points by 1.
-    /// Validation such as prerequisites and max point cap should happen
-    /// within the SkillTree before this method is called.
-    /// </summary>
-    public void AddSkillPoint(string skillNodeID)
-    {
-        int currentPoints = GetAllocatedSkillPoints(skillNodeID);
-        SetAllocatedSkillPoints(skillNodeID, currentPoints + 1);
-    }
+	public bool HasAnyPoints(string skillNodeID) => GetAllocatedSkillPoints(skillNodeID) > 0;
 
-    /// <summary>
-    /// Decrements a SkillNode's allocated points by 1.
-    /// Refund validation should happen within the SkillTree before this method is called.
-    /// </summary>
-    /// <param name="skillNodeID"></param>
-    public void RemoveSkillPoint(string skillNodeID)
-    {
-        int currentPoints = GetAllocatedSkillPoints(skillNodeID);
-        SetAllocatedSkillPoints(skillNodeID, currentPoints - 1);
-    }
-    
-    public bool HasAnyPoints(string skillNodeID) => GetAllocatedSkillPoints(skillNodeID) > 0;
+	/// <summary>
+	/// Returns the sum of all allocated SkillPoints across this tree's ledger.
+	/// </summary>
+	public int GetTotalAllocatedSkillPoints()
+	{
+		int total = 0;
+		if (_allocations == null) return total;
 
-    public int GetTotalAllocatedSkillPoints()
-    {
-        int total = 0;
+		foreach (SkillNodeAllocation allocation in _allocations)
+		{
+			if (allocation != null)
+				total += allocation.AllocatedSkillPoints;
+		}
 
-        if (_allocations == null)
-            return total;
+		return total;
+	}
 
-        foreach (SkillNodeAllocation allocation in _allocations)
-        {
-            if (allocation != null)
-                total += allocation.AllocatedSkillPoints;
-        }
+	#endregion
 
-        return total;
-    }
+	#region POINT_OPERATIONS
 
-    /// <summary>
-    /// Internal lookup helper method for the serialized list of allocations
-    /// </summary>
-    private SkillNodeAllocation GetSkillNodeAllocation(string skillNodeID)
-    {
-        // Safety Check
-        if (string.IsNullOrWhiteSpace(skillNodeID) || _allocations == null)
-            return null;
+	/// <summary>
+	/// Sets the allocated points for a SkillNode. Values <= 0 remove the entry to keep save data compact.
+	/// </summary>
+	public void SetAllocatedSkillPoints(string skillNodeID, int value)
+	{
+		if (string.IsNullOrWhiteSpace(skillNodeID)) return;
 
-        // Loop through the list of allocations and find the matching skillNodeID
-        foreach (SkillNodeAllocation allocation in _allocations)
-        {
-            if (allocation != null && allocation.SkillNodeID == skillNodeID)
-                return allocation;
-        }
+		// Ensure deserialized ledgers always have a valid list
+		_allocations ??= new List<SkillNodeAllocation>();
 
-        return null;
-    }
+		// 1. Clamp negative values to 0 and look up any existing allocation
+		value = Mathf.Max(0, value);
+		SkillNodeAllocation allocation = GetSkillNodeAllocation(skillNodeID);
+
+		// 2. Remove entries dropped to 0
+		if (value <= 0)
+		{
+			if (allocation != null)
+				_allocations.Remove(allocation);
+			return;
+		}
+
+		// 3. Create or update the allocation record
+		if (allocation == null)
+			_allocations.Add(new SkillNodeAllocation(skillNodeID, value));
+		else
+			allocation.SetAllocatedSkillPoints(value);
+	}
+
+	/// <summary>
+	/// Increments a SkillNode's allocated points by 1. Caller should validate prerequisites and caps via SkillTree.
+	/// </summary>
+	public void AddSkillPoint(string skillNodeID)
+	{
+		int currentPoints = GetAllocatedSkillPoints(skillNodeID);
+		SetAllocatedSkillPoints(skillNodeID, currentPoints + 1);
+	}
+
+	/// <summary>
+	/// Decrements a SkillNode's allocated points by 1. Caller should validate refund dependencies via SkillTree.
+	/// </summary>
+	public void RemoveSkillPoint(string skillNodeID)
+	{
+		int currentPoints = GetAllocatedSkillPoints(skillNodeID);
+		SetAllocatedSkillPoints(skillNodeID, currentPoints - 1);
+	}
+
+	#endregion
 }
 
 /// <summary>
-/// Runtime/Save Class. Holds a record of allocated SkillPoints for a SkillNode.
+/// Serializable record pairing a SkillNode ID with its allocated point count.
 /// </summary>
-[System.Serializable]
+[Serializable]
 public class SkillNodeAllocation
 {
-    [SerializeField] private string _skillNodeID;
-    [SerializeField] private int _allocatedSkillPoints;
+	[SerializeField] private string _skillNodeID;
+	[SerializeField] private int _allocatedSkillPoints;
 
-    public string SkillNodeID => _skillNodeID;
-    public int AllocatedSkillPoints => _allocatedSkillPoints;
+	public SkillNodeAllocation(string skillNodeID, int allocatedPoints)
+	{
+		_skillNodeID = skillNodeID;
+		_allocatedSkillPoints = Mathf.Max(0, allocatedPoints);
+	}
 
-    public SkillNodeAllocation(string skillNodeID, int allocatedPoints)
-    {
-        _skillNodeID = skillNodeID;
-        _allocatedSkillPoints = Mathf.Max(0, allocatedPoints);
-    }
+	public string SkillNodeID => _skillNodeID;
+	public int AllocatedSkillPoints => _allocatedSkillPoints;
 
-    public void SetAllocatedSkillPoints(int value)
-    {
-        _allocatedSkillPoints = Mathf.Max(0, value);
-    }
+	public void SetAllocatedSkillPoints(int value) => _allocatedSkillPoints = Mathf.Max(0, value);
 }

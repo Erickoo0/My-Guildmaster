@@ -1,6 +1,14 @@
+using System;
+/// <summary>
+/// Legacy enum keys replaced by <see cref="GameFlagSo"/> and <see cref="GameStatSo"/> ScriptableObjects.
+/// Safe to delete from Unity once existing Dialogue, Quest, Research, and NPC assets are re-wired.
+/// </summary>
+[Obsolete("Migrated to GameFlagSo and GameStatSo ScriptableObjects. Safe to delete once assets are re-wired.")]
 public static class FlagKeys
 {
-	// Returns true or false
+	/// <summary>
+	/// Legacy boolean world and progression flag keys.
+	/// </summary>
 	public enum GameFlag
 	{
 		// NPC & DIALOGUE
@@ -21,7 +29,9 @@ public static class FlagKeys
 		Season_First_Winter_Reached,
 	}
 
-	// Returns an int
+	/// <summary>
+	/// Legacy integer progression and world stat keys.
+	/// </summary>
 	public enum GameStat
 	{
 		// NPC & DIALOGUE

@@ -1,17 +1,20 @@
+using System;
 using UnityEngine;
-
-[System.Serializable]
+/// <summary>
+/// Requirement that checks whether a <see cref="GameFlagSo"/> matches the expected boolean state.
+/// </summary>
+[Serializable]
 public class RequirementGameFlag : Requirement
 {
-    public FlagKeys.GameFlag requiredGameFlag;
+	public GameFlagSo requiredGameFlag;
+	public bool requiredState = true;
 
-    public bool requiredState = true;
+	public override bool IsMet(GameObject context = null)
+	{
+		if (requiredGameFlag == null || GameFlagManager.Instance == null)
+			return false;
 
-    public override bool IsMet(GameObject context = null)
-    {
-        // Get the current state of the required game flag from the manager
-        bool currentState = GameFlagManager.Instance.GetGameFlag(requiredGameFlag);
-        
-        return currentState == requiredState;
-    }
+		bool currentState = GameFlagManager.Instance.GetGameFlag(requiredGameFlag);
+		return currentState == requiredState;
+	}
 }

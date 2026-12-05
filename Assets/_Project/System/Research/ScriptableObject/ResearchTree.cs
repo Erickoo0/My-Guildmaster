@@ -14,43 +14,26 @@ public class ResearchTree : ScriptableObject
 	[Header("Research Nodes")]
 	[SerializeField] private List<ResearchNode> _researchNodesList = new List<ResearchNode>();
 
-	private Dictionary<string, ResearchNode> _researchNodeDictionary;
 	public Sprite BackgroundImage => _backgroundImage;
 	public Vector2 BackgroundDimensions => _backgroundDimensions;
 	public string ID { get; private set; } = "research_tree";
 	public IReadOnlyList<ResearchNode> ResearchNodesList => _researchNodesList;
 
-	private void OnValidate() => ValidateNodeIDs();
-
-	private void SetupDictionary()
-	{
-		// Safety Check
-		if (_researchNodeDictionary != null && _researchNodeDictionary.Count == _researchNodesList.Count)
-			return;
-
-		_researchNodeDictionary = new Dictionary<string, ResearchNode>();
-
-		foreach (ResearchNode researchNode in _researchNodesList)
-		{
-			if (researchNode != null && !string.IsNullOrEmpty(researchNode.ID))
-				_researchNodeDictionary[researchNode.ID] = researchNode;
-		}
-	}
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Searches the ResearchTree for a ResearchNode with the given ID.
 	/// </summary>
 	public ResearchNode GetResearchNodeByID(string researchNodeID)
 	{
-		// 1. if unable to find the ID
-		if (string.IsNullOrEmpty(researchNodeID))
+		if (string.IsNullOrEmpty(researchNodeID) || _researchNodesList == null)
 			return null;
 
-		SetupDictionary();
-
-		// 2. Search the dictionary for the specific node that matches the given ID
-		if (_researchNodeDictionary.TryGetValue(researchNodeID, out ResearchNode researchNode))
-			return researchNode;
+		foreach (ResearchNode researchNode in _researchNodesList)
+		{
+			if (researchNode != null && researchNode.ID == researchNodeID)
+				return researchNode;
+		}
 
 		return null;
 	}
@@ -58,9 +41,9 @@ public class ResearchTree : ScriptableObject
 	public bool ContainsNode(string researchNodeID) => GetResearchNodeByID(researchNodeID) != null;
 
 	/// <summary>
-	/// Checks if the prequisites for the given research node ID are met.
+	/// Checks if the prerequisites for the given research node ID are met.
 	/// </summary>
-	public bool ArePrequisitesMet(string researchNodeID, ResearchLedger researchLedger)
+	public bool ArePrerequisitesMet(string researchNodeID, ResearchLedger researchLedger)
 	{
 		ResearchNode researchNode = GetResearchNodeByID(researchNodeID);
 		if (researchNode == null)
@@ -71,7 +54,7 @@ public class ResearchTree : ScriptableObject
 
 	/// <summary>
 	/// Checks if the given ResearchNode can be unlocked.
-	/// This method only checks tree rules. ResearchManager checks global rules like research points.
+	/// This method only checks tree rules; ResearchManager checks global rules such as active research state.
 	/// </summary>
 	public bool CanUnlockResearchNode(string researchNodeID, ResearchLedger researchLedger)
 	{
@@ -92,9 +75,13 @@ public class ResearchTree : ScriptableObject
 		return researchNode.CheckPrerequisitesMet(researchLedger);
 	}
 
-	/// <summary>
-	/// Editor safety check for missing or duplicate ResearchNode IDs
-	/// </summary>
+	#endregion
+
+#if UNITY_EDITOR
+	#region EDITOR
+
+	private void OnValidate() => ValidateNodeIDs();
+
 	private void ValidateNodeIDs()
 	{
 		if (_researchNodesList == null)
@@ -117,4 +104,7 @@ public class ResearchTree : ScriptableObject
 				Debug.LogWarning($"ResearchTree: Duplicate ID for ResearchNode {researchNode.DisplayName}");
 		}
 	}
+
+	#endregion
+#endif
 }

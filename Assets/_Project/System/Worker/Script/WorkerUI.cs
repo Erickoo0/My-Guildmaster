@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -8,7 +9,6 @@ using UnityEngine.UI;
 /// </summary>
 public class WorkerUI : MonoBehaviour
 {
-
 	[Header("References")]
 	[SerializeField] private GameObject _workerMenuPanel;
 	[SerializeField] private TextMeshProUGUI _header;
@@ -66,13 +66,20 @@ public class WorkerUI : MonoBehaviour
 	private WorkerUITab _currentTab = WorkerUITab.Recruits;
 	private WorkerHired _selectedWorker;
 
+	/// <summary>
+	/// Tabs available inside the Worker Menu UI.
+	/// </summary>
+	private enum WorkerUITab { Recruits, Workers }
+
+	#region LIFECYCLE
+
 	private void Start()
 	{
 		// 1. Subscribe to EventBus notifications
 		EventBus.OnMenuToggleRequested += HandleMenuToggle;
-		EventBus.OnTotalSustenanceChanged += UpdateSustenanceDisplay;
-		EventBus.OnWorkerDataChanged += RefreshUI;
-		EventBus.OnWorkerStationRegistryChanged += RefreshStationDropdownIfOpen;
+		EventBus.OnTotalSustenanceChanged += HandleTotalSustenanceChanged;
+		EventBus.OnWorkerDataChanged += HandleWorkerDataChanged;
+		EventBus.OnWorkerStationRegistryChanged += HandleStationRegistryChanged;
 		EventBus.OnGoldChanged += HandleGoldChanged;
 
 		// 2. Wire up menu buttons
@@ -95,9 +102,9 @@ public class WorkerUI : MonoBehaviour
 	{
 		// 1. Unsubscribe from EventBus notifications
 		EventBus.OnMenuToggleRequested -= HandleMenuToggle;
-		EventBus.OnTotalSustenanceChanged -= UpdateSustenanceDisplay;
-		EventBus.OnWorkerDataChanged -= RefreshUI;
-		EventBus.OnWorkerStationRegistryChanged -= RefreshStationDropdownIfOpen;
+		EventBus.OnTotalSustenanceChanged -= HandleTotalSustenanceChanged;
+		EventBus.OnWorkerDataChanged -= HandleWorkerDataChanged;
+		EventBus.OnWorkerStationRegistryChanged -= HandleStationRegistryChanged;
 		EventBus.OnGoldChanged -= HandleGoldChanged;
 
 		// 2. Remove UI button listeners safely
@@ -109,17 +116,15 @@ public class WorkerUI : MonoBehaviour
 		if (_workerTabButton != null) _workerTabButton.onClick.RemoveAllListeners();
 	}
 
-	private enum WorkerUITab { Recruits, Workers }
+	#endregion
 
-	#region MENU_AND_TABS
+	#region EVENT_HANDLERS
 
 	private void HandleMenuToggle(MenuType requestedMenu)
 	{
-		// 1. Check if the requested menu matches this UI menu
 		if (requestedMenu != _menuType || _workerMenuPanel == null)
 			return;
 
-		// 2. Open and refresh the menu, or close it if already open
 		if (!_workerMenuPanel.activeSelf)
 		{
 			EventBus.RequestOpenMenu(_workerMenuPanel);
@@ -136,30 +141,51 @@ public class WorkerUI : MonoBehaviour
 		}
 	}
 
-	private void SwitchTab(WorkerUITab tab)
+	private void HandleTotalSustenanceChanged(int totalSustenance) => UpdateSustenanceDisplay(totalSustenance);
+
+	private void HandleWorkerDataChanged() => RefreshUI();
+
+	private void HandleStationRegistryChanged()
 	{
-		// 1. Reset any currently selected worker before changing views
-		ClearWorkerDetails();
+		if (_stationDropdownPanel != null && _stationDropdownPanel.activeSelf)
+			PopulateStationDropdown();
+	}
 
-		// 2. Toggle list panels, detail panels, tab buttons, and header text
-		bool showRecruits = tab == WorkerUITab.Recruits;
+	private void HandleGoldChanged(int _) => UpdateHireButtonInteractable();
 
-		_recruitPanel.SetActive(showRecruits);
-		_workerPanel.SetActive(!showRecruits);
+	private void HandleStationOptionSelected(IWorkerStation station)
+	{
+		if (_selectedWorker == null || station == null)
+			return;
 
-		_recruitDetailsPanel.SetActive(showRecruits);
-		_workerDetailsPanel.SetActive(!showRecruits);
-
-		_recruitTabButton.interactable = !showRecruits;
-		_workerTabButton.interactable = showRecruits;
-		_header.text = showRecruits ? "Recruits" : "Workers";
-
-		_currentTab = tab;
+		EventBus.RequestWorkerAssign(_selectedWorker, station);
+		CloseStationDropdown();
 	}
 
 	#endregion
 
 	#region UI_REFRESH
+
+	private void SwitchTab(WorkerUITab tab)
+	{
+		// Reset any currently selected worker before changing views
+		ClearWorkerDetails();
+
+		// Toggle list panels, detail panels, tab buttons, and header text
+		bool isShowingRecruits = tab == WorkerUITab.Recruits;
+
+		_recruitPanel.SetActive(isShowingRecruits);
+		_workerPanel.SetActive(!isShowingRecruits);
+
+		_recruitDetailsPanel.SetActive(isShowingRecruits);
+		_workerDetailsPanel.SetActive(!isShowingRecruits);
+
+		_recruitTabButton.interactable = !isShowingRecruits;
+		_workerTabButton.interactable = isShowingRecruits;
+		_header.text = isShowingRecruits ? "Recruits" : "Workers";
+
+		_currentTab = tab;
+	}
 
 	private void UpdateSustenanceDisplay(int totalSustenance)
 	{
@@ -167,11 +193,6 @@ public class WorkerUI : MonoBehaviour
 			_totalSustenanceText.text = $"{totalSustenance}";
 	}
 
-	private void HandleGoldChanged(int _) => UpdateHireButtonInteractable();
-
-	/// <summary>
-	/// Rebuilds recruit and hired worker slot lists, guild upkeep totals, and selected worker details.
-	/// </summary>
 	private void RefreshUI()
 	{
 		if (WorkerManager.Instance == null)
@@ -197,7 +218,7 @@ public class WorkerUI : MonoBehaviour
 
 	private bool IsWorkerInActiveTab(WorkerHired worker)
 	{
-		var activeList = _currentTab == WorkerUITab.Recruits
+		IReadOnlyList<WorkerHired> activeList = _currentTab == WorkerUITab.Recruits
 			? WorkerManager.Instance.RecruitPoolList
 			: WorkerManager.Instance.HiredWorkersList;
 
@@ -215,10 +236,8 @@ public class WorkerUI : MonoBehaviour
 		if (_recruitSlotContainer == null || _recruitSlotPrefab == null)
 			return;
 
-		// 1. Clear existing recruit slots
 		ClearSlots(_recruitSlotContainer);
 
-		// 2. Instantiate slots for each available recruit
 		foreach (WorkerHired workerData in WorkerManager.Instance.RecruitPoolList)
 		{
 			WorkerRecruitSlotUI recruitSlotUI = Instantiate(_recruitSlotPrefab, _recruitSlotContainer);
@@ -231,10 +250,8 @@ public class WorkerUI : MonoBehaviour
 		if (_workerSlotContainer == null || _workerSlotPrefab == null)
 			return;
 
-		// 1. Clear existing hired worker slots
 		ClearSlots(_workerSlotContainer);
 
-		// 2. Instantiate slots for each hired worker
 		foreach (WorkerHired workerData in WorkerManager.Instance.HiredWorkersList)
 		{
 			WorkerHiredSlotUI workerSlotUI = Instantiate(_workerSlotPrefab, _workerSlotContainer);
@@ -261,7 +278,6 @@ public class WorkerUI : MonoBehaviour
 
 		_selectedWorker = worker;
 
-		// Populate either the recruit details panel or the hired worker details panel
 		if (_currentTab == WorkerUITab.Recruits)
 			PopulateRecruitDetails(_selectedWorker);
 		else if (_currentTab == WorkerUITab.Workers)
@@ -270,7 +286,6 @@ public class WorkerUI : MonoBehaviour
 
 	private void PopulateRecruitDetails(WorkerHired recruit)
 	{
-		// 1. Populate recruit identity, stats, and hiring/upkeep costs
 		_recruitPortrait.sprite = recruit.WorkerPortrait;
 		_recruitPortrait.enabled = recruit.WorkerPortrait != null;
 		_recruitName.text = recruit.WorkerName;
@@ -279,7 +294,6 @@ public class WorkerUI : MonoBehaviour
 		_recruitSalary.text = $"<color=#F6D475><b>Hire:</b></color> <size=135%>{recruit.HireCost}g</size> | <color=#F6D475><b>Daily:</b></color> <size=135%>{recruit.Salary}g</size>";
 		_recruitDescription.text = FormatSpecialtyDescription(recruit);
 
-		// 2. Refresh hire button affordability state
 		UpdateHireButtonInteractable();
 	}
 
@@ -309,9 +323,6 @@ public class WorkerUI : MonoBehaviour
 		CloseStationDropdown();
 	}
 
-	/// <summary>
-	/// Formats a worker's specialty name, station bonus percentage, and flavor description for UI detail panels.
-	/// </summary>
 	private string FormatSpecialtyDescription(WorkerHired worker)
 	{
 		if (worker == null || worker.Specialty == null)
@@ -380,14 +391,14 @@ public class WorkerUI : MonoBehaviour
 		if (_selectedWorker == null)
 			return;
 
-		// 1. Verify affordability before clearing UI selection
+		// Verify affordability before clearing UI selection
 		if (GoldManager.Instance != null && !GoldManager.Instance.CanAfford(_selectedWorker.HireCost))
 		{
 			UpdateHireButtonInteractable();
 			return;
 		}
 
-		// 2. Clear selection before requesting so RefreshUI does not re-render the removed recruit
+		// Clear selection before requesting so RefreshUI does not re-render the removed recruit
 		WorkerHired workerToHire = _selectedWorker;
 		ClearWorkerDetails();
 		EventBus.RequestWorkerHire(workerToHire);
@@ -438,36 +449,19 @@ public class WorkerUI : MonoBehaviour
 			_stationDropdownPanel.SetActive(false);
 	}
 
-	private void RefreshStationDropdownIfOpen()
-	{
-		if (_stationDropdownPanel != null && _stationDropdownPanel.activeSelf)
-			PopulateStationDropdown();
-	}
-
 	private void PopulateStationDropdown()
 	{
-		// 1. Clear existing station options
 		ClearSlots(_stationOptionsContainer);
 
 		if (WorkerStationRegistry.Instance == null || _assignStationPrefab == null)
 			return;
 
-		// 2. Populate an option button for every registered world station
 		foreach (IWorkerStation station in WorkerStationRegistry.Instance.ActiveStationsList)
 		{
 			WorkerAssignStationUI stationOptionUI = Instantiate(_assignStationPrefab, _stationOptionsContainer);
 			bool isAlreadyAssigned = _selectedWorker != null && _selectedWorker.CurrentStation == station;
-			stationOptionUI.Setup(station, isAlreadyAssigned, OnStationOptionSelected);
+			stationOptionUI.Setup(station, isAlreadyAssigned, HandleStationOptionSelected);
 		}
-	}
-
-	private void OnStationOptionSelected(IWorkerStation station)
-	{
-		if (_selectedWorker == null || station == null)
-			return;
-
-		EventBus.RequestWorkerAssign(_selectedWorker, station);
-		CloseStationDropdown();
 	}
 
 	#endregion

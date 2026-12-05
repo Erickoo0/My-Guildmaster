@@ -1,172 +1,162 @@
-using System.Reflection;
 using UnityEngine;
+/// <summary>
+/// Runtime buff attached to a target GameObject, supporting periodic regeneration (Health, Mana)
+/// and temporary stat modifiers (Shield, Damage, MoveSpeed).
+/// </summary>
 public class Buff : MonoBehaviour
 {
+	private const float TickRate = 1f;
 
-	[Header("Buff Settings")]
-	private readonly float _tickRate = 1f;
 	private float _amount;
 	private float _amountPerTick;
-	private float _duration;
 	private float _durationTimer;
-	private FieldInfo _fieldInfo;
-
-	// Reflection target — cached once in HandleBuffType for EntityStats-based buffs
-	private object _fieldOwner;
+	private EntityStats _entityStats;
+	private bool _hasAppliedInstant;
 	private Health _health;
-
-	[Header("Behavior Settings")]
 	private bool _isInstant;
 	private Mana _mana;
-	[Header("References")]
 	private GameObject _receiver;
 	private float _tickTimer;
+
 	public BuffType Type { get; private set; }
+
+	#region LIFECYCLE
 
 	private void Update()
 	{
-		// Handle duration
-		_durationTimer -= Time.deltaTime;
-		if (_durationTimer <= 0)
-		{
-			Destroy(gameObject);
-			return;
-		}
+		if (PauseManager.IsGamePaused) return;
 
-		// Per-tick buffs
+		_durationTimer -= Time.deltaTime;
+
+		// Process periodic ticks before expiry so the final tick is not skipped
 		if (!_isInstant)
 		{
 			_tickTimer += Time.deltaTime;
-			if (_tickTimer >= _tickRate)
+			if (_tickTimer >= TickRate)
 			{
 				ApplyTick();
-				_tickTimer = 0;
+				_tickTimer -= TickRate;
 			}
 		}
+
+		if (_durationTimer <= 0f)
+			Destroy(gameObject);
 	}
 
 	private void OnDestroy() => RevertInstant();
 
+	#endregion
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Initializes the buff on the receiver, resolves target stat components, and applies instant effects if applicable.
+	/// </summary>
 	public void Setup(GameObject receiver, BuffType type, float amount, float duration)
 	{
 		_receiver = receiver;
 		Type = type;
-		_duration = duration;
 		_amount = amount;
 		_durationTimer = duration;
 
-		// Calculate total ticks and Amount per tick
-		int totalTicks = Mathf.CeilToInt(_duration/_tickRate);
-		_amountPerTick = _amount/totalTicks;
+		if (_receiver == null)
+		{
+			Debug.LogWarning($"[Buff] Cannot set up buff '{Type}' on a null receiver.");
+			Destroy(gameObject);
+			return;
+		}
 
-		HandleBuffType();
+		// 1. Resolve target stat references and determine instant vs. periodic behavior
+		ResolveTargetComponents();
+		ConfigureBuffBehavior();
 
+		// 2. Initialize tick payout for periodic buffs or apply immediately for instant buffs
 		if (_isInstant)
 			ApplyInstant();
+		else
+			RecalculateAmountPerTick();
 	}
 
 	/// <summary>
-	/// Refreshes the buff with new duration, and overwrites old amount if new amount is more potent
+	/// Refreshes the buff duration and upgrades potency if the incoming amount is stronger.
 	/// </summary>
 	public void Refresh(float newAmount, float newDuration)
 	{
-		// 1. Refresh the duration
+		// 1. Refresh the remaining duration
 		_durationTimer = newDuration;
 
-		// 2. Overwrite old amount if new amount is more potent
-		if (newAmount > _amount)
+		// 2. Apply stronger potency if applicable
+		if (_isInstant)
 		{
-			if (_isInstant)
+			if (newAmount > _amount)
 			{
-				RevertInstant();     // Take away the old stats
-				_amount = newAmount; // Apply the new amount
-				ApplyInstant();      // Apply the new stats
-			} else
-			{
+				RevertInstant();
+				_amount = newAmount;
+				ApplyInstant();
+			}
+		} else
+		{
+			if (newAmount > _amount)
 				_amount = newAmount;
 
-				// 3. Recalculate ticks
-				int totalTicks = Mathf.CeilToInt(_durationTimer/_tickRate);
-				_amountPerTick = _amount/totalTicks;
-			}
+			RecalculateAmountPerTick();
 		}
 	}
 
-	private void HandleBuffType()
+	#endregion
+
+	#region HELPERS
+
+	private void ResolveTargetComponents()
 	{
-		// 1. Get stats from the IStatProvider interface (if it exists)
 		if (_receiver.TryGetComponent(out IStatProvider statProvider))
 		{
-			switch (Type)
-			{
-			case BuffType.Health:
-				_health = statProvider.EntityHealth;
-				break;
-			case BuffType.Mana:
-				_mana = statProvider.EntityMana;
-				break;
-			case BuffType.Damage:
-				ResolveStatField(statProvider.EntityStats, nameof(EntityStats.DamageMultiplier));
-				break;
-			case BuffType.Shield:
-				_health = statProvider.EntityHealth;
-				break;
-			case BuffType.MoveSpeed:
-				ResolveStatField(statProvider.EntityStats, nameof(EntityStats.MoveSpeedMultiplier));
-				break;
-			}
-		} else // 2. If there is no IStatProvider, get the components from the entity directly
+			_health = statProvider.EntityHealth;
+			_mana = statProvider.EntityMana;
+			_entityStats = statProvider.EntityStats;
+		} else
 		{
-			switch (Type)
-			{
-			case BuffType.Health:
-				_health = _receiver.GetComponent<Health>();
-				break;
-			case BuffType.Mana:
-				_mana = _receiver.GetComponent<Mana>();
-				break;
-			case BuffType.Damage:
-				ResolveStatField(_receiver.GetComponent<EntityStats>(), nameof(EntityStats.DamageMultiplier));
-				break;
-			case BuffType.Shield:
-				_health = _receiver.GetComponent<Health>();
-				_isInstant = true;
-				break;
-			case BuffType.MoveSpeed:
-				ResolveStatField(_receiver.GetComponent<EntityStats>(), nameof(EntityStats.MoveSpeedMultiplier));
-				break;
-			}
+			_health = _receiver.GetComponent<Health>();
+			_mana = _receiver.GetComponent<Mana>();
+			_entityStats = _receiver.GetComponent<EntityStats>();
 		}
-
-		// Safety Warnings
-		if (Type == BuffType.Health && _health == null)
-			Debug.LogWarning($"Buff tried to heal, but {_receiver.name} has no Health reference.");
-		if (Type == BuffType.Mana && _mana == null)
-			Debug.LogWarning($"Buff tried to restore MP, but {_receiver.name} has no Mana reference.");
-		if (_isInstant && Type != BuffType.Shield && _fieldOwner == null)
-			Debug.LogWarning($"Buff '{Type}' could not find EntityStats on {_receiver.name}.");
 	}
 
-	/// <summary>
-	/// Caches the component instance and its FieldInfo for reflection stat modification
-	/// </summary>
-	private void ResolveStatField(EntityStats entityStats, string fieldName)
+	private void ConfigureBuffBehavior()
 	{
-		// Buffs which call this method are always instant effects
-		_isInstant = true;
-
-		if (entityStats == null)
-			return;
-
-		_fieldOwner = entityStats;
-		const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-		_fieldInfo = entityStats.GetType().GetField(fieldName, flags);
-
-		if (_fieldInfo == null || _fieldInfo.FieldType != typeof(float))
+		switch (Type)
 		{
-			Debug.LogWarning($"Buff could not resolve float field '{fieldName}' on EntityStats.");
-			_fieldInfo = null;
+		case BuffType.Health:
+			_isInstant = false;
+			if (_health == null)
+				Debug.LogWarning($"[Buff] Tried to heal, but '{_receiver.name}' has no Health component.");
+			break;
+
+		case BuffType.Mana:
+			_isInstant = false;
+			if (_mana == null)
+				Debug.LogWarning($"[Buff] Tried to restore MP, but '{_receiver.name}' has no Mana component.");
+			break;
+
+		case BuffType.Shield:
+			_isInstant = true;
+			if (_health == null)
+				Debug.LogWarning($"[Buff] Tried to apply Shield, but '{_receiver.name}' has no Health component.");
+			break;
+
+		case BuffType.Damage:
+		case BuffType.MoveSpeed:
+			_isInstant = true;
+			if (_entityStats == null)
+				Debug.LogWarning($"[Buff] Buff '{Type}' could not find EntityStats on '{_receiver.name}'.");
+			break;
 		}
+	}
+
+	private void RecalculateAmountPerTick()
+	{
+		int totalTicks = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(_durationTimer, 0f)/TickRate));
+		_amountPerTick = _amount/totalTicks;
 	}
 
 	private void ApplyTick()
@@ -184,37 +174,57 @@ public class Buff : MonoBehaviour
 
 	private void ApplyInstant()
 	{
+		if (_hasAppliedInstant) return;
+
 		switch (Type)
 		{
 		case BuffType.Shield:
-			if (_health != null) _health.HpMax += _amount;
+			if (_health == null) return;
+			_health.HpMax += _amount;
+			_hasAppliedInstant = true;
 			break;
-		case BuffType.MoveSpeed:
+
 		case BuffType.Damage:
-			if (_fieldInfo != null)
-				_fieldInfo.SetValue(_fieldOwner, (float)_fieldInfo.GetValue(_fieldOwner)*_amount);
+			if (_entityStats == null || _amount <= 0f) return;
+			_entityStats.DamageMultiplier *= _amount;
+			_hasAppliedInstant = true;
+			break;
+
+		case BuffType.MoveSpeed:
+			if (_entityStats == null || _amount <= 0f) return;
+			_entityStats.MoveSpeedMultiplier *= _amount;
+			_hasAppliedInstant = true;
 			break;
 		}
 	}
 
 	private void RevertInstant()
 	{
+		if (!_hasAppliedInstant) return;
+
 		switch (Type)
 		{
 		case BuffType.Shield:
 			if (_health != null)
 			{
-				// Take away the shield
 				_health.HpMax -= _amount;
-				// Clamp CurrentHp to new max (unless currentHp is less than the new max)
 				_health.HpCurrent = Mathf.Min(_health.HpCurrent, _health.HpMax);
 			}
 			break;
-		case BuffType.MoveSpeed:
+
 		case BuffType.Damage:
-			if (_fieldInfo != null)
-				_fieldInfo.SetValue(_fieldOwner, (float)_fieldInfo.GetValue(_fieldOwner)/_amount);
+			if (_entityStats != null && _amount > 0f)
+				_entityStats.DamageMultiplier /= _amount;
+			break;
+
+		case BuffType.MoveSpeed:
+			if (_entityStats != null && _amount > 0f)
+				_entityStats.MoveSpeedMultiplier /= _amount;
 			break;
 		}
+
+		_hasAppliedInstant = false;
 	}
+
+	#endregion
 }

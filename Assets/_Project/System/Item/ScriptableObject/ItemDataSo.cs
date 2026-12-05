@@ -5,12 +5,41 @@ using UnityEngine;
 using UnityEditor;
 #endif
 
-public enum ItemCategory { Tool, Weapon, Armor, Ring, Amulet, Potion, Food, Book, Seed, Decor, Prop, Resource, Quest }
-
-public enum ItemRarity { Common, Uncommon, Rare, Epic, Mythic }
+/// <summary>
+/// High-level functional category of an item asset.
+/// </summary>
+public enum ItemCategory
+{
+	Tool,
+	Weapon,
+	Armor,
+	Ring,
+	Amulet,
+	Potion,
+	Food,
+	Book,
+	Seed,
+	Decor,
+	Prop,
+	Resource,
+	Quest
+}
 
 /// <summary>
-/// Blueprint data for an item
+/// Rarity tier assigned to an item asset.
+/// </summary>
+public enum ItemRarity
+{
+	Common,
+	Uncommon,
+	Rare,
+	Epic,
+	Mythic
+}
+
+/// <summary>
+/// Static ScriptableObject blueprint defining an item's identity, visuals, economy rules,
+/// modular properties, and usable effects.
 /// </summary>
 [CreateAssetMenu(fileName = "New Item", menuName = "Item/Item")]
 public class ItemDataSo : ScriptableObject
@@ -24,7 +53,7 @@ public class ItemDataSo : ScriptableObject
 
 	[field: Header("Visuals")]
 	[field: SerializeField] public Sprite[] ItemIcon { get; private set; }
-	[Tooltip("Leave blank for default item object")]
+	[field: Tooltip("Leave blank for default item object")]
 	[field: SerializeField] public GameObject ItemObject { get; private set; }
 
 	[field: Header("Economy & Rules")]
@@ -33,14 +62,24 @@ public class ItemDataSo : ScriptableObject
 	[field: SerializeField] public bool IsStackable { get; private set; } = true;
 	[field: SerializeField] public int MaxStackSize { get; private set; } = 99;
 
-	[field: Header("Properties")]
+	[Header("Properties")]
 	[SerializeReference, SubclassSelector] public List<ItemPropertyBase> ItemProperties = new List<ItemPropertyBase>();
 
 	[field: Header("Usage & Effects")]
 	[field: SerializeField] public bool IsUsable { get; private set; }
+	[field: Tooltip("If true, using this item consumes 1 from the stack. Set false for reusable items/tools.")]
+	[field: SerializeField] public bool IsConsumable { get; private set; } = true;
 	[SerializeReference, SubclassSelector] public List<Effect> effects = new List<Effect>();
 
+	/// <summary>
+	/// Returns true when multiple icon frames are assigned for sprite animation.
+	/// </summary>
 	public bool IsAnimated => ItemIcon != null && ItemIcon.Length > 1;
+
+	/// <summary>
+	/// Safely returns the primary icon sprite, or null if no icon frames are assigned.
+	/// </summary>
+	public Sprite PrimaryIcon => ItemIcon != null && ItemIcon.Length > 0 ? ItemIcon[0] : null;
 
 #if UNITY_EDITOR
 	private void OnValidate()
@@ -56,51 +95,57 @@ public class ItemDataSo : ScriptableObject
 			}
 		}
 
-		if (IsStackable && MaxStackSize < 1)
-		{
+		if (ItemValue < 0)
+			ItemValue = 0;
+
+		if (!IsStackable)
 			MaxStackSize = 1;
-		}
+		else if (MaxStackSize < 1)
+			MaxStackSize = 1;
 	}
 #endif
 
 	/// <summary>
-	/// Attempt to execute all effects associated with this item
+	/// Attempts to execute all configured effects associated with this item.
+	/// Returns true if at least one effect succeeded.
 	/// </summary>
 	public bool Use(ItemInstance itemInstance, GameObject user, GameObject target = null, Vector3 targetPosition = default)
 	{
-		if (!IsUsable || effects == null || effects.Count == 0) return false;
+		if (!IsUsable || user == null || effects == null || effects.Count == 0)
+			return false;
 
-		// 1. Construct the Payload 
+		// 1. Construct the effect payload targeting the explicit target or defaulting to the user
 		EffectPayload effectPayload = new EffectPayload(user)
 		{
 			Target = target != null ? target : user,
 			TargetPosition = targetPosition
 		};
 
-		// 2. Execute Effects
-		bool anyEffectSucceeded = false;
+		// 2. Execute each configured effect safely
+		bool hasEffectSucceeded = false;
 		foreach (Effect effect in effects)
 		{
-			if (effect.Execute(effectPayload))
-				anyEffectSucceeded = true;
+			if (effect != null && effect.Execute(effectPayload))
+				hasEffectSucceeded = true;
 		}
 
-		return anyEffectSucceeded;
+		return hasEffectSucceeded;
 	}
 
 	/// <summary>
-	/// Checks if an item has a specific property.
+	/// Checks if this item has a property of the requested type and outputs the first match.
 	/// </summary>
 	public bool TryGetProperty<T>(out T property) where T : ItemPropertyBase
 	{
-		// 1. Loop through all properties
-		foreach (ItemPropertyBase prop in ItemProperties)
+		if (ItemProperties != null)
 		{
-			// 2. If the property is of the correct type, return it
-			if (prop is T match)
+			foreach (ItemPropertyBase prop in ItemProperties)
 			{
-				property = match;
-				return true;
+				if (prop is T match)
+				{
+					property = match;
+					return true;
+				}
 			}
 		}
 

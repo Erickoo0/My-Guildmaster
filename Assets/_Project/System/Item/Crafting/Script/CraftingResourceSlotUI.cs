@@ -2,9 +2,9 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 /// <summary>
-/// Handles displaying a single required crafting resource slot in the crafting menu
+/// Displays a single required crafting resource slot in the crafting menu and supplies hover tooltip data.
 /// </summary>
-public class CraftingResourceSlotUI : MonoBehaviour
+public class CraftingResourceSlotUI : MonoBehaviour, ITooltipTarget
 {
 	[Header("References")]
 	[SerializeField] private Image _icon;
@@ -12,15 +12,29 @@ public class CraftingResourceSlotUI : MonoBehaviour
 	[SerializeField] private TextMeshProUGUI _amount;
 
 	public ItemDataSo ResourceData { get; private set; }
+	public bool HasTooltipData => ResourceData != null;
+	public string TooltipTitle => ResourceData != null ? ResourceData.ItemName : string.Empty;
+	public string TooltipDescription => ResourceData != null ? ResourceData.ItemDescription : string.Empty;
 
+	/// <summary>
+	/// Populates the required ingredient's icon, name, and owned/required count.
+	/// </summary>
 	public void Setup(ItemDataSo itemData, int requiredAmount, int currentAmount)
 	{
 		ResourceData = itemData;
+		if (itemData == null)
+			return;
 
-		_icon.sprite = itemData.ItemIcon[0];
-		_name.text = itemData.ItemName;
+		if (_icon != null)
+			_icon.sprite = itemData.PrimaryIcon;
 
-		string colorTag = currentAmount >= requiredAmount ? "<color=#ffffff>" : "<color=#ff4444>";
-		_amount.text = $"{colorTag}{currentAmount} / {requiredAmount}</color>";
+		if (_name != null)
+			_name.text = itemData.ItemName;
+
+		if (_amount != null)
+		{
+			string colorTag = currentAmount >= requiredAmount ? "<color=#ffffff>" : "<color=#ff4444>";
+			_amount.text = $"{colorTag}{currentAmount} / {requiredAmount}</color>";
+		}
 	}
 }

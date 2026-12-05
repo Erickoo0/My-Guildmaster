@@ -1,32 +1,35 @@
 /// <summary>
-/// Defines a interface that handles the data and UI of a Storage Slot which holds items
+/// Contract for a UI slot bound to an index within an <see cref="IItemStorage"/>.
 /// </summary>
 public interface IItemSlotUI
 {
 	/// <summary>
-	/// The IItemStorage that this slot belongs to
+	/// Storage container this slot represents.
 	/// </summary>
 	IItemStorage ItemStorage { get; }
 
 	/// <summary>
-	/// The ItemInstance that this slot is displaying
+	/// Item currently stored in this slot.
 	/// </summary>
 	ItemInstance itemInstance { get; }
 
 	/// <summary>
-	/// The index of this slot in the IItemStorage
+	/// Slot index within <see cref="ItemStorage"/>.
 	/// </summary>
 	int SlotIndex { get; }
 
+	/// <summary>
+	/// Binds this UI slot to <paramref name="storage"/> at <paramref name="index"/> and refreshes its visuals.
+	/// </summary>
 	void Setup(IItemStorage storage, int index);
 
 	/// <summary>
-	/// Refreshes the UI for this slot
+	/// Refreshes the displayed icon, name, and stack count for this slot.
 	/// </summary>
 	void RefreshSlotUI();
 
 	/// <summary>
-	/// Sets the dragging state of this slot
+	/// Toggles drag-state visuals while the item in this slot is being dragged.
 	/// </summary>
 	void SetDraggingState(bool isDragging);
 }

@@ -1,45 +1,53 @@
-using UnityEngine;
 using Unity.Cinemachine;
-
+using UnityEngine;
+/// <summary>
+/// Updates the Cinemachine 2D confiner boundary and map tile highlight when the player crosses a map transition trigger.
+/// </summary>
 public class MapTransitioner : MonoBehaviour
 {
-    [SerializeField] private BoxCollider2D targetMapBoundry;
-    private CinemachineConfiner2D _confiner;
 
-    [Header("Cooldown Settings")] 
-    [SerializeField] private float transitionCooldown = 1.5f;
-    
-    // Static variable means ALL instances of this script share the same variable
-    private static float _lastTransitionTIme;
+	// Shared across all MapTransitioner instances so crossing back and forth cannot rapidly ping-pong
+	private static float _lastTransitionTime = float.NegativeInfinity;
+	[Header("References")]
+	[SerializeField] private BoxCollider2D targetMapBoundry;
 
-    private void Awake()
-    {
-        _lastTransitionTIme = 0;
-        // Assign the Camera Confiner
-        _confiner = FindAnyObjectByType<CinemachineConfiner2D>();
-        if (_confiner == null)
-        {
-            Debug.LogError("No confiner found");
-        }
-    }
+	[Header("Cooldown Settings")]
+	[SerializeField, Min(0f)] private float transitionCooldown = 1.5f;
 
-    private void OnTriggerEnter2D(Collider2D collision)
-    {
-        // Checks if enough time has passed since the last transition by comparing current time to last transition time
-        if (Time.time < _lastTransitionTIme + transitionCooldown)
-        {
-            return;
-        }
-        if (collision.gameObject.CompareTag("SkillControllerPlayer") && _confiner != null && targetMapBoundry != null)
-        {
-            _confiner.BoundingShape2D = targetMapBoundry;
-            _confiner.InvalidateBoundingShapeCache();
-            
-            //U pdates shared timer to the current time
-            _lastTransitionTIme = Time.time;
-            
-            // Tell MapManager to update its map tile
-            MapManager.Instance?.HighlightTile(targetMapBoundry.name);
-        }
-    }
+	private CinemachineConfiner2D _confiner;
+
+	private void Awake()
+	{
+		_confiner = FindAnyObjectByType<CinemachineConfiner2D>();
+		if (_confiner == null)
+			Debug.LogError("MapTransitioner: No CinemachineConfiner2D found in scene.");
+	}
+
+	private void OnTriggerEnter2D(Collider2D collision)
+	{
+		// 1. Ignore triggers, paused state, and transitions within cooldown
+		if (collision == null || collision.isTrigger || PauseManager.IsGamePaused)
+			return;
+
+		float now = PauseManager.GameplayTime;
+		if (now < _lastTransitionTime + transitionCooldown)
+			return;
+
+		// 2. Only transition when the player enters and confiner/boundary are assigned
+		if (!collision.gameObject.CompareTag("Player") || _confiner == null || targetMapBoundry == null)
+			return;
+
+		// 3. Swap camera confiner bounds, record cooldown timestamp, and highlight active map tile
+		_confiner.BoundingShape2D = targetMapBoundry;
+		_confiner.InvalidateBoundingShapeCache();
+		_lastTransitionTime = now;
+
+		MapManager.Instance?.HighlightTile(targetMapBoundry.name);
+	}
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		_lastTransitionTime = float.NegativeInfinity;
+	}
 }

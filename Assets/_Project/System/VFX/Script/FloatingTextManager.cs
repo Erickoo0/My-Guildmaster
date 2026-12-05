@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Pool;
 /// <summary>
-/// Handles the object pool and instaniation of FloatingText
+/// Manages the object pool and spawning of <see cref="FloatingText"/> combat numbers.
 /// </summary>
 public class FloatingManager : MonoBehaviour
 {
@@ -9,8 +9,8 @@ public class FloatingManager : MonoBehaviour
 	[SerializeField] private FloatingText textPrefab;
 
 	[Header("Pool Settings")]
-	[SerializeField] private int defaultPoolSize; // Bigger Pool = More Memory
-	[SerializeField] private int maxSize = 50;
+	[SerializeField, Min(1)] private int defaultPoolSize = 15;
+	[SerializeField, Min(1)] private int maxSize = 50;
 
 	[Header("Position Settings")]
 	[SerializeField] private float yOffset = 1.5f;
@@ -22,70 +22,96 @@ public class FloatingManager : MonoBehaviour
 	[Tooltip("How much the hue shifts. 0.05 is usually enough for a subtle variation.")]
 	[SerializeField, Range(0f, 0.5f)] private float hueVariation = 0.05f;
 
-	// Custom Object Pool using a Queue
 	private IObjectPool<FloatingText> _textPool;
 
+	#region LIFECYCLE
 
 	private void Awake()
 	{
-		// Setup the object pool
+		int safeDefaultCapacity = Mathf.Max(1, defaultPoolSize);
+		int safeMaxSize = Mathf.Max(safeDefaultCapacity, maxSize);
+
 		_textPool = new ObjectPool<FloatingText>(
 			createFunc: CreatePooledItem,
 			actionOnGet: OnTakeFromPool,
 			actionOnRelease: OnReturnedToPool,
 			actionOnDestroy: OnDestroyPoolObject,
 			collectionCheck: false,
-			defaultCapacity: defaultPoolSize,
-			maxSize: maxSize
+			defaultCapacity: safeDefaultCapacity,
+			maxSize: safeMaxSize
 			);
 	}
 
-	// Subscribes to CombatEvents
-	private void OnEnable() => EventBus.OnFloatingTextRequested += SpawnFloatingNumber;
-	private void OnDisable() => EventBus.OnFloatingTextRequested -= SpawnFloatingNumber;
+	private void OnEnable() => EventBus.OnFloatingTextRequested += HandleFloatingTextRequested;
+	private void OnDisable() => EventBus.OnFloatingTextRequested -= HandleFloatingTextRequested;
 
-
-	private void SpawnFloatingNumber(int amount, Vector3 position)
+	private void OnDestroy()
 	{
-		// 1. Get an object from the pool
-		FloatingText textObject = _textPool.Get();
+		_textPool?.Clear();
+	}
 
-		// 2.Apply offsets
+	#endregion
+
+	#region SPAWNING
+
+	private void HandleFloatingTextRequested(int amount, Vector3 position)
+	{
+		if (textPrefab == null || _textPool == null)
+			return;
+
+		// 1. Acquire a pooled FloatingText instance
+		FloatingText textObject = _textPool.Get();
+		if (textObject == null)
+			return;
+
+		// 2. Apply configured position and random scatter offsets
 		position.y += yOffset + Random.Range(-randomYRange, randomYRange);
 		position.x += xOffset + Random.Range(-randomXRange, randomXRange);
 
-		// 3. Apply Color
-		Color baseColor = (amount >= 0) ? Color.green : Color.red;
+		// 3. Pick base color and apply subtle hue variation
+		Color baseColor = amount >= 0 ? Color.green : Color.red;
 		Color randomizedColor = GetVariedColor(baseColor);
 
-		// 3. Setup it, passing the pool so the object knows where to return
+		// 4. Initialize animation and pool return reference
 		textObject.Initialize(amount, position, randomizedColor, _textPool);
 	}
 
 	private Color GetVariedColor(Color baseColor)
 	{
-		if (hueVariation <= 0f) return baseColor;
+		if (hueVariation <= 0f)
+			return baseColor;
 
-		// 1. Convert base color to HSV
 		Color.RGBToHSV(baseColor, out float h, out float s, out float v);
+		h = Mathf.Repeat(h + Random.Range(-hueVariation, hueVariation), 1f);
 
-		// 2. Shift the hue
-		h += Random.Range(-hueVariation, hueVariation);
-
-		h = Mathf.Repeat(h, 1f);
-
-		// Convert back to RGB and preserve the original alpha
 		Color finalColor = Color.HSVToRGB(h, s, v);
 		finalColor.a = baseColor.a;
-
 		return finalColor;
-
 	}
 
-	//----POOL CALLBACK METHODS----
+	#endregion
+
+	#region POOLING
 
 	private FloatingText CreatePooledItem() => Instantiate(textPrefab, transform);
-	private void OnTakeFromPool(FloatingText textObject) => textObject.gameObject.SetActive(true);
-	private void OnReturnedToPool(FloatingText textObject) => textObject.gameObject.SetActive(false);
-	private void OnDestroyPoolObject(FloatingText textObject) => Destroy(textObject.gameObject);
+
+	private void OnTakeFromPool(FloatingText textObject)
+	{
+		if (textObject != null)
+			textObject.gameObject.SetActive(true);
+	}
+
+	private void OnReturnedToPool(FloatingText textObject)
+	{
+		if (textObject != null)
+			textObject.gameObject.SetActive(false);
+	}
+
+	private void OnDestroyPoolObject(FloatingText textObject)
+	{
+		if (textObject != null)
+			Destroy(textObject.gameObject);
+	}
+
+	#endregion
 }

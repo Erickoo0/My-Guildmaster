@@ -1,20 +1,20 @@
 using UnityEngine;
-
-// A Data Hub that provides the API for states
+/// <summary>
+/// Shared controller base for all state-driven entities (Player, Mobs, NPCs).
+/// Caches core movement, animation, and state machine components and ticks the StateMachine while unpaused.
+/// </summary>
 [RequireComponent(typeof(EntityMover), typeof(StateMachine))]
 public abstract class ControllerBase : MonoBehaviour, ITargetable
 {
 	[Header("ID")]
 	[SerializeField] private string entityID;
 
-	[Header("References")]
-	protected internal StateMachine StateMachine { get; private set; }
 	public EntityMover EntityMover { get; private set; }
 	public EntityAnimator EntityAnimator { get; private set; }
+	protected internal StateMachine StateMachine { get; private set; }
 
 	protected virtual void Awake()
 	{
-		// Get all the components
 		StateMachine = GetComponent<StateMachine>();
 		EntityMover = GetComponent<EntityMover>();
 		EntityAnimator = GetComponentInChildren<EntityAnimator>();
@@ -24,14 +24,15 @@ public abstract class ControllerBase : MonoBehaviour, ITargetable
 	{
 		if (PauseManager.IsGamePaused) return;
 
-		StateMachine.UpdateState(); // Link the State Machine Update method to Unity Update
+		StateMachine.UpdateState();
 	}
 
 	protected virtual void FixedUpdate()
 	{
 		if (PauseManager.IsGamePaused) return;
 
-		StateMachine.FixedUpdateState(); // Link the State Machine Fixed Update method to Unity FixedUpdate
+		StateMachine.FixedUpdateState();
 	}
+
 	public string GetTargetID() => entityID;
 }

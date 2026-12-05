@@ -53,6 +53,7 @@ MonoBehaviour:
         <MaxEnemiesHit>k__BackingField: 1
         <HitOncePerTarget>k__BackingField: 1
         <DestroyOnMaxHits>k__BackingField: 1
+        <AllowMultiProjectileHit>k__BackingField: 0
         EffectsList:
         - rid: 3505744017709858925
         - rid: 6453299874921185358
@@ -81,6 +82,8 @@ MonoBehaviour:
         <Prefab>k__BackingField: {fileID: 2457082569599181644, guid: d62eda4c0f232044cbbef2a562fd03bf, type: 3}
         <Duration>k__BackingField: 0.5
         <Scale>k__BackingField: 1
+        <IsLingering>k__BackingField: 0
+        <HitboxDuration>k__BackingField: 0.5
         EffectsList:
         - rid: 6453299874921185359
     - rid: 6453299874921185359

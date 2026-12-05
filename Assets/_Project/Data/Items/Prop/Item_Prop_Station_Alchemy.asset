@@ -28,6 +28,7 @@ MonoBehaviour:
   - rid: 172364510804836606
   - rid: 172364510804836615
   <IsUsable>k__BackingField: 0
+  <IsConsumable>k__BackingField: 0
   effects: []
   references:
     version: 2

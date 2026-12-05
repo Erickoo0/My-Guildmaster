@@ -1,26 +1,54 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Advances the in-game world clock and broadcasts minute-level time updates via EventBus.
+/// </summary>
 public class WorldTime : MonoBehaviour
 {
+	[Header("Day Length")]
 	[SerializeField] private float dayLengthInMinutes = 10f;
-	[SerializeField, HideInInspector] private float dayLength; // Seconds for a full day
+	[SerializeField, HideInInspector] private float dayLength; // Real-time seconds for a full in-game day
 
 	[Header("Starting Date & Time")]
 	[SerializeField, Range(0, 23)] private int startHour = 8;
-	[SerializeField] private int startDay = 1;
-	[SerializeField] private int startMonth = 1;
-	[SerializeField] private int startYear = 2026;
+	[SerializeField, Min(1)] private int startDay = 1;
+	[SerializeField, Min(1)] private int startMonth = 1;
+	[SerializeField, Min(1)] private int startYear = 2026;
 
 	private TimeSpan _currentTime;
-
-	// This tracks "fractional" minutes so we don't lose time between frames
 	private float _minuteAccumulator;
 
 	/// <summary>
-	/// The latest world time broadcast by WorldTime. Used by runtime-spawned NPCs to evaluate schedules immediately.
+	/// The latest world time broadcast by WorldTime. Used by runtime-spawned systems to sync immediately.
 	/// </summary>
 	public static TimeSpan CurrentWorldTime { get; private set; }
 	public static bool HasInitializedTime { get; private set; }
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics()
+	{
+		CurrentWorldTime = TimeSpan.Zero;
+		HasInitializedTime = false;
+	}
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Returns the normalized [0, 1) time-of-day preview percentage for Editor lighting previews.
+	/// </summary>
+	public float GetPreviewPercent()
+	{
+		return startHour/24f;
+	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		RecalculateDayLength();
+	}
 
 	private void Start()
 	{
@@ -29,20 +57,17 @@ public class WorldTime : MonoBehaviour
 
 	private void Update()
 	{
-		// 1. Calculate how many real-world seconds passed this frame
-		float secondsPassedThisFrame = Time.deltaTime;
+		if (PauseManager.IsGamePaused || dayLength <= 0f) return;
 
-		// 2. Convert those real seconds into game minutes
-		// Ratio: (Minutes in a Day / Real seconds in a Day)
-		float gameMinutesPassed = secondsPassedThisFrame*(WorldTimeConstants.MinutesInDay/dayLength);
-
+		// Convert elapsed real seconds into in-game minutes
+		float gameMinutesPassed = Time.deltaTime*(WorldTimeConstants.MinutesInDay/dayLength);
 		_minuteAccumulator += gameMinutesPassed;
 
-		// 3. If we've accumulated at least 1 full minute, update the clock
+		// Advance the clock and broadcast whenever at least one full in-game minute has accumulated
 		if (_minuteAccumulator >= 1f)
 		{
 			int minutesToAdd = Mathf.FloorToInt(_minuteAccumulator);
-			_minuteAccumulator -= minutesToAdd; // Keep the remainder
+			_minuteAccumulator -= minutesToAdd;
 
 			_currentTime += TimeSpan.FromMinutes(minutesToAdd);
 			CurrentWorldTime = _currentTime;
@@ -54,34 +79,51 @@ public class WorldTime : MonoBehaviour
 	{
 		HasInitializedTime = false;
 	}
-	// OnValidate() is called when the inspector is changed
+
+#if UNITY_EDITOR
 	private void OnValidate()
 	{
-		dayLength = dayLengthInMinutes*60f;
-		// Tell the light system to refresh if it exists in the scene
-		var lightSystem = FindFirstObjectByType<WorldLight>();
-		if (lightSystem != null)
+		dayLengthInMinutes = Mathf.Max(0.1f, dayLengthInMinutes);
+		startDay = Mathf.Clamp(startDay, 1, WorldTimeConstants.DaysInMonth);
+		startMonth = Mathf.Clamp(startMonth, 1, WorldTimeConstants.MonthsInYear);
+		startYear = Mathf.Max(1, startYear);
+		RecalculateDayLength();
+
+		if (!Application.isPlaying)
 		{
-			lightSystem.RefreshLights();
+			WorldLight lightSystem = FindFirstObjectByType<WorldLight>();
+			if (lightSystem != null)
+				lightSystem.RefreshLights();
 		}
 	}
+#endif
 
+	#endregion
 
-	// Helper for Editor previews
-	public float GetPreviewPercent()
+	#region PRIVATE_HELPERS
+
+	private void RecalculateDayLength()
 	{
-		return (float)startHour/24f;
+		dayLength = Mathf.Max(0.1f, dayLengthInMinutes)*60f;
 	}
 
 	private void SetupTime()
 	{
-		int totalDays = ((startYear - 1)*(WorldTimeConstants.MonthsInYear*WorldTimeConstants.DaysInMonth)) +
-			((startMonth - 1)*WorldTimeConstants.DaysInMonth) +
-			(startDay - 1);
+		// Compute total elapsed days from configured 1-based starting date
+		int clampedYear = Mathf.Max(1, startYear);
+		int clampedMonth = Mathf.Clamp(startMonth, 1, WorldTimeConstants.MonthsInYear);
+		int clampedDay = Mathf.Clamp(startDay, 1, WorldTimeConstants.DaysInMonth);
 
+		int totalDays = ((clampedYear - 1)*(WorldTimeConstants.MonthsInYear*WorldTimeConstants.DaysInMonth))
+			+ ((clampedMonth - 1)*WorldTimeConstants.DaysInMonth)
+			+ (clampedDay - 1);
+
+		// Initialize world clock and notify all time listeners
 		_currentTime = TimeSpan.FromDays(totalDays) + TimeSpan.FromHours(startHour);
 		CurrentWorldTime = _currentTime;
 		HasInitializedTime = true;
 		EventBus.RequestUpdateWorldTime(this, _currentTime);
 	}
+
+	#endregion
 }

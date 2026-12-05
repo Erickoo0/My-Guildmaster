@@ -1,20 +1,32 @@
 using UnityEngine;
+/// <summary>
+/// Contract for components that can orient an entity toward a cardinal FacingDirection.
+/// </summary>
 public interface IFaceable
 {
 	public void FaceDirection(FacingDirection faceDirection);
 }
 
+/// <summary>
+/// Cardinal facing orientations for 2D top-down entities.
+/// </summary>
 public enum FacingDirection
 {
 	Up,
 	Down,
 	Left,
 	Right,
-	None // Useful for "keep current orientation"
+	None // Preserves current orientation without forcing a change
 }
 
+/// <summary>
+/// Conversion helpers for FacingDirection values.
+/// </summary>
 public static class FacingDirectionExtension
 {
+	/// <summary>
+	/// Converts a FacingDirection enum value into its unit Vector2 direction.
+	/// </summary>
 	public static Vector2 ToVector2(this FacingDirection facingDirection)
 	{
 		return facingDirection switch

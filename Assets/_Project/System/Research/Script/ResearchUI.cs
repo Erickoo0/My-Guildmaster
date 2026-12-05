@@ -27,51 +27,56 @@ public class ResearchUI : MonoBehaviour
 	private readonly List<RectTransform> _connectionLinesList = new List<RectTransform>();
 	private readonly Dictionary<string, Vector2> _researchNodePositionsList = new Dictionary<string, Vector2>();
 	private readonly List<ResearchNodeUI> _researchNodeUIList = new List<ResearchNodeUI>();
+	private bool _isTreeBuilt;
 
-	private ResearchLedger _researchLedger;
 	private ResearchNode _selectedResearchNode;
+
+	#region LIFECYCLE
+
+	private void OnEnable()
+	{
+		EventBus.OnResearchChanged += HandleResearchChanged;
+		EventBus.OnMenuToggleRequested += HandleMenuToggleRequested;
+
+		if (_researchNodeButton != null)
+			_researchNodeButton.onClick.AddListener(HandleResearchButtonClicked);
+	}
 
 	private void Start()
 	{
-		if (ResearchManager.Instance == null)
-			return;
-
-		_researchLedger = ResearchManager.Instance.ResearchLedger;
 		BuildResearchTree();
 	}
 
 	private void Update()
 	{
-		// Only update progress fill while the research menu is open
-		if (_researchMenu == null || !_researchMenu.activeSelf)
+		// Only update progress fill while unpaused and the research menu is open
+		if (PauseManager.IsGamePaused || _researchMenu == null || !_researchMenu.activeSelf)
 			return;
 
 		RefreshResearchProgress();
 	}
 
-	private void OnEnable()
-	{
-		EventBus.OnResearchChanged += RefreshUI;
-		EventBus.OnMenuToggleRequested += OnMenuToggleRequested;
-
-		if (_researchNodeButton != null)
-			_researchNodeButton.onClick.AddListener(OnResearchButtonClicked);
-	}
-
 	private void OnDisable()
 	{
-		EventBus.OnResearchChanged -= RefreshUI;
-		EventBus.OnMenuToggleRequested -= OnMenuToggleRequested;
+		EventBus.OnResearchChanged -= HandleResearchChanged;
+		EventBus.OnMenuToggleRequested -= HandleMenuToggleRequested;
 
 		if (_researchNodeButton != null)
-			_researchNodeButton.onClick.RemoveListener(OnResearchButtonClicked);
+			_researchNodeButton.onClick.RemoveListener(HandleResearchButtonClicked);
+	}
 
+	private void OnDestroy()
+	{
 		ClearUI();
 	}
 
-	#region MENU
+	#endregion
 
-	private void OnMenuToggleRequested(MenuType menuType)
+	#region EVENT_HANDLERS
+
+	private void HandleResearchChanged() => RefreshUI();
+
+	private void HandleMenuToggleRequested(MenuType menuType)
 	{
 		if (menuType != MenuType.Research || _researchMenu == null)
 			return;
@@ -82,8 +87,30 @@ public class ResearchUI : MonoBehaviour
 			CloseMenu();
 	}
 
+	private void HandleResearchNodeSelected(ResearchNode researchNode)
+	{
+		_selectedResearchNode = researchNode;
+		RefreshUI();
+	}
+
+	private void HandleResearchButtonClicked()
+	{
+		if (_selectedResearchNode == null || ResearchManager.Instance == null)
+			return;
+
+		// TryStartResearch notifies EventBus.OnResearchChanged on success, which triggers RefreshUI
+		ResearchManager.Instance.TryStartResearch(_selectedResearchNode.ID);
+	}
+
+	#endregion
+
+	#region MENU
+
 	private void OpenMenu()
 	{
+		if (!_isTreeBuilt)
+			BuildResearchTree();
+
 		EventBus.RequestOpenMenu(_researchMenu);
 		RefreshUI();
 	}
@@ -94,18 +121,23 @@ public class ResearchUI : MonoBehaviour
 
 	#region UI_CONSTRUCTION
 
-	/// <summary>
-	/// Generates visual research nodes, draws prerequisite lines, and refreshes details.
-	/// </summary>
 	private void BuildResearchTree()
 	{
 		ClearUI();
 
-		// 1. Validate ResearchTree reference
+		// 1. Validate required references
 		if (ResearchManager.Instance == null || ResearchManager.Instance.ResearchTree == null)
 			return;
 
+		if (_researchNodePrefab == null || _researchNodeContainer == null)
+		{
+			Debug.LogWarning("ResearchUI: Missing node prefab or container reference.");
+			return;
+		}
+
 		ResearchTree researchTree = ResearchManager.Instance.ResearchTree;
+		if (researchTree.ResearchNodesList == null)
+			return;
 
 		// 2. Instantiate and position each ResearchNode in the tree
 		foreach (ResearchNode researchNode in researchTree.ResearchNodesList)
@@ -114,33 +146,41 @@ public class ResearchUI : MonoBehaviour
 				continue;
 
 			// 3. Instantiate prefab and record anchored position
-			GameObject researchNodePrefab = Instantiate(_researchNodePrefab, _researchNodeContainer);
-			RectTransform rectTransform = researchNodePrefab.GetComponent<RectTransform>();
-			rectTransform.anchoredPosition = researchNode.Position;
-			_researchNodePositionsList[researchNode.ID] = rectTransform.anchoredPosition;
+			GameObject researchNodeObj = Instantiate(_researchNodePrefab, _researchNodeContainer);
+			RectTransform rectTransform = researchNodeObj.GetComponent<RectTransform>();
+			if (rectTransform != null)
+			{
+				rectTransform.anchoredPosition = researchNode.Position;
+				if (!string.IsNullOrWhiteSpace(researchNode.ID))
+					_researchNodePositionsList[researchNode.ID] = rectTransform.anchoredPosition;
+			}
 
 			// 4. Initialize node UI and track it
-			ResearchNodeUI researchNodeUI = researchNodePrefab.GetComponent<ResearchNodeUI>();
+			ResearchNodeUI researchNodeUI = researchNodeObj.GetComponent<ResearchNodeUI>();
 			if (researchNodeUI != null)
 			{
-				researchNodeUI.Setup(researchNode, ResearchManager.Instance, OnResearchNodeSelected);
+				researchNodeUI.Setup(researchNode, ResearchManager.Instance, HandleResearchNodeSelected);
 				_researchNodeUIList.Add(researchNodeUI);
 			}
 		}
 
 		// 5. Draw prerequisite lines and refresh visual state
 		DrawPrerequisiteLines();
+		_isTreeBuilt = true;
 		RefreshUI();
 	}
 
 	private void DrawPrerequisiteLines()
 	{
+		if (_connectionLinePrefab == null || _researchNodeContainer == null)
+			return;
+
 		if (ResearchManager.Instance == null || ResearchManager.Instance.ResearchTree == null)
 			return;
 
 		foreach (ResearchNode researchNode in ResearchManager.Instance.ResearchTree.ResearchNodesList)
 		{
-			if (researchNode?.PrerequisitesList == null)
+			if (researchNode?.PrerequisitesList == null || string.IsNullOrWhiteSpace(researchNode.ID))
 				continue;
 
 			// 1. Loop through all prerequisites of the current node
@@ -148,6 +188,7 @@ public class ResearchUI : MonoBehaviour
 			{
 				// 2. Verify that both current node and prerequisite have positioned UI elements
 				if (prerequisite == null
+					|| string.IsNullOrWhiteSpace(prerequisite.RequiredResearchNodeID)
 					|| !_researchNodePositionsList.TryGetValue(researchNode.ID, out Vector2 toPosition)
 					|| !_researchNodePositionsList.TryGetValue(prerequisite.RequiredResearchNodeID, out Vector2 fromPosition))
 					continue;
@@ -177,39 +218,67 @@ public class ResearchUI : MonoBehaviour
 		// 2. Reset detail panel if no node is currently selected
 		if (_selectedResearchNode == null)
 		{
-			_researchNodeIcon.sprite = null;
-			_researchNodeIcon.enabled = false;
-			_researchNodeName.text = "Select Research";
-			_researchNodeDescription.text = "";
-			_researchNodeButton.interactable = false;
-			_progressBarFill.fillAmount = 0f;
-			_researchNodeButtonText.text = "Research";
+			if (_researchNodeIcon != null)
+			{
+				_researchNodeIcon.sprite = null;
+				_researchNodeIcon.enabled = false;
+			}
+
+			if (_researchNodeName != null)
+				_researchNodeName.text = "Select Research";
+
+			if (_researchNodeDescription != null)
+				_researchNodeDescription.text = "";
+
+			if (_researchNodeButton != null)
+				_researchNodeButton.interactable = false;
+
+			if (_researchNodeButtonText != null)
+				_researchNodeButtonText.text = "Research";
 
 			RefreshResearchProgress();
 			return;
 		}
 
 		// 3. Populate selected research node details
-		_researchNodeIcon.sprite = _selectedResearchNode.Icon;
-		_researchNodeIcon.enabled = _selectedResearchNode.Icon != null;
-		_researchNodeName.text = _selectedResearchNode.DisplayName;
-		_researchNodeDescription.text = _selectedResearchNode.Description;
+		if (_researchNodeIcon != null)
+		{
+			_researchNodeIcon.sprite = _selectedResearchNode.Icon;
+			_researchNodeIcon.enabled = _selectedResearchNode.Icon != null;
+		}
 
-		// 4. Update action button state based on unlock and active research status
-		if (_researchLedger != null && _researchLedger.CheckResearchNodeUnlocked(_selectedResearchNode.ID))
+		if (_researchNodeName != null)
+			_researchNodeName.text = _selectedResearchNode.DisplayName;
+
+		if (_researchNodeDescription != null)
+			_researchNodeDescription.text = _selectedResearchNode.Description;
+
+		// 4. Update action button state based on live unlock and active research status
+		ResearchLedger ledger = ResearchManager.Instance != null ? ResearchManager.Instance.ResearchLedger : null;
+		if (ledger != null && ledger.CheckResearchNodeUnlocked(_selectedResearchNode.ID))
 		{
-			_researchNodeButtonText.text = "Unlocked";
-			_researchNodeButton.interactable = false;
-		} else if (_researchLedger != null && _researchLedger.ActiveResearchNodeID == _selectedResearchNode.ID)
+			if (_researchNodeButtonText != null)
+				_researchNodeButtonText.text = "Unlocked";
+
+			if (_researchNodeButton != null)
+				_researchNodeButton.interactable = false;
+		} else if (ledger != null && ledger.IsResearching && ledger.ActiveResearchNodeID == _selectedResearchNode.ID)
 		{
-			_researchNodeButtonText.text = "Researching";
-			_researchNodeButton.interactable = false;
+			if (_researchNodeButtonText != null)
+				_researchNodeButtonText.text = "Researching";
+
+			if (_researchNodeButton != null)
+				_researchNodeButton.interactable = false;
 		} else
 		{
-			_researchNodeButtonText.text = "Research";
+			if (_researchNodeButtonText != null)
+				_researchNodeButtonText.text = "Research";
+
 			bool canUnlock = ResearchManager.Instance != null && ResearchManager.Instance.CanUnlockResearchNode(_selectedResearchNode.ID);
-			bool isBusy = _researchLedger != null && _researchLedger.IsResearching;
-			_researchNodeButton.interactable = canUnlock && !isBusy;
+			bool isBusy = ledger != null && ledger.IsResearching;
+
+			if (_researchNodeButton != null)
+				_researchNodeButton.interactable = canUnlock && !isBusy;
 		}
 
 		RefreshResearchProgress();
@@ -217,24 +286,23 @@ public class ResearchUI : MonoBehaviour
 
 	private void RefreshResearchProgress()
 	{
+		if (_progressBarFill == null)
+			return;
+
 		// 1. Reset progress bar when nothing is actively being researched
-		if (_researchLedger == null || !_researchLedger.IsResearching || ResearchManager.Instance == null || ResearchManager.Instance.ResearchTree == null)
+		ResearchLedger ledger = ResearchManager.Instance != null ? ResearchManager.Instance.ResearchLedger : null;
+		ResearchNode activeResearchNode = ResearchManager.Instance != null ? ResearchManager.Instance.ActiveResearchNode : null;
+		if (ledger == null || !ledger.IsResearching || activeResearchNode == null)
 		{
 			_progressBarFill.fillAmount = 0f;
 			return;
 		}
 
-		// 2. Look up the active research node to get its required duration
-		ResearchNode activeResearchNode = ResearchManager.Instance.ResearchTree.GetResearchNodeByID(_researchLedger.ActiveResearchNodeID);
-		if (activeResearchNode == null)
-		{
-			_progressBarFill.fillAmount = 0f;
-			return;
-		}
-
-		// 3. Update progress fill ratio
+		// 2. Update progress fill ratio
 		float totalTime = activeResearchNode.ResearchTime;
-		_progressBarFill.fillAmount = totalTime > 0f ? (_researchLedger.CurrentResearchProgress/totalTime) : 1f;
+		_progressBarFill.fillAmount = totalTime > 0f
+			? Mathf.Clamp01(ledger.CurrentResearchProgress/totalTime)
+			: 1f;
 	}
 
 	private void ClearUI()
@@ -258,27 +326,7 @@ public class ResearchUI : MonoBehaviour
 		_researchNodePositionsList.Clear();
 		_connectionLinesList.Clear();
 		_selectedResearchNode = null;
-		RefreshUI();
-	}
-
-	#endregion
-
-	#region PLAYER_INPUT
-
-	private void OnResearchNodeSelected(ResearchNode researchNode)
-	{
-		_selectedResearchNode = researchNode;
-		RefreshUI();
-	}
-
-	private void OnResearchButtonClicked()
-	{
-		if (_selectedResearchNode == null || ResearchManager.Instance == null)
-			return;
-
-		bool started = ResearchManager.Instance.TryStartResearch(_selectedResearchNode.ID);
-		if (started)
-			RefreshUI();
+		_isTreeBuilt = false;
 	}
 
 	#endregion

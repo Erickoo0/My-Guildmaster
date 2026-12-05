@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 #if UNITY_EDITOR
@@ -6,37 +6,40 @@ using UnityEditor;
 #endif
 
 /// <summary>
-/// Base blueprint SO for a quest
+/// Static blueprint ScriptableObject defining a quest's metadata and list of objectives.
 /// </summary>
-[CreateAssetMenu(fileName = "FILENAME", menuName = "QuestUI/QuestUI", order = 0)]
+[CreateAssetMenu(fileName = "Quest_New", menuName = "Quest/Quest Data", order = 0)]
 public class QuestSo : ScriptableObject
 {
 	[SerializeField] private string questID;
 	[SerializeField] private string questName;
-	[SerializeField] private string questDescription;
+	[SerializeField, TextArea] private string questDescription;
 
 	[SerializeField, SerializeReference, SubclassSelector]
 	private List<QuestObjectiveBase> questObjectives = new List<QuestObjectiveBase>();
 
-	public string QuestID => questID;
+	public string QuestID => !string.IsNullOrEmpty(questID) ? questID : name;
 	public string QuestName => questName;
 	public string QuestDescription => questDescription;
 	public List<QuestObjectiveBase> QuestObjectives => questObjectives;
 
-    #if UNITY_EDITOR
-	private void OnValidate()
+#if UNITY_EDITOR
+	private void OnValidate() => SyncIDFromAssetName();
+
+	/// <summary>
+	/// Synchronizes <see cref="questID"/> with the Unity asset filename to prevent duplicate IDs after asset duplication.
+	/// </summary>
+	public void SyncIDFromAssetName()
 	{
-		// Automatically sync ID with File Name
 		string path = AssetDatabase.GetAssetPath(this);
-		if (!string.IsNullOrEmpty(path))
+		if (string.IsNullOrEmpty(path))
+			return;
+
+		string fileName = Path.GetFileNameWithoutExtension(path);
+		if (questID != fileName)
 		{
-			string fileName = Path.GetFileNameWithoutExtension(path);
-			if (questID != fileName)
-			{
-				questID = fileName;
-				// Mark as dirty to ensure the change is saved
-				EditorUtility.SetDirty(this);
-			}
+			questID = fileName;
+			EditorUtility.SetDirty(this);
 		}
 	}
 #endif

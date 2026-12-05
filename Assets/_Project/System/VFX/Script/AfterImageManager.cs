@@ -1,20 +1,39 @@
 using UnityEngine;
 using UnityEngine.Pool;
 /// <summary>
-/// Handles the object pool and instaniation of AfterImages
+/// Manages the object pool and spawning of <see cref="AfterImage"/> ghost sprites.
 /// </summary>
 public class AfterImageManager : MonoBehaviour
 {
-
 	[Header("References")]
 	[SerializeField] private AfterImage afterImagePrefab;
 
 	[Header("Pool Settings")]
-	[SerializeField] private int defaultPoolSize = 10;
-	[SerializeField] private int maxSize = 50;
+	[SerializeField, Min(1)] private int defaultPoolSize = 10;
+	[SerializeField, Min(1)] private int maxSize = 50;
 
 	private IObjectPool<AfterImage> _afterImagePool;
+
 	public static AfterImageManager Instance { get; private set; }
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Spawns a fading afterimage sprite at <paramref name="position"/>.
+	/// </summary>
+	public void SpawnAfterImage(Sprite sprite, Vector3 position, Color tintColor, float startingAlpha = 0.5f)
+	{
+		if (afterImagePrefab == null || _afterImagePool == null || sprite == null)
+			return;
+
+		AfterImage afterImage = _afterImagePool.Get();
+		if (afterImage != null)
+			afterImage.Initialize(sprite, position, tintColor, startingAlpha, _afterImagePool);
+	}
+
+	#endregion
+
+	#region LIFECYCLE
 
 	private void Awake()
 	{
@@ -26,30 +45,51 @@ public class AfterImageManager : MonoBehaviour
 
 		Instance = this;
 
+		int safeDefaultCapacity = Mathf.Max(1, defaultPoolSize);
+		int safeMaxSize = Mathf.Max(safeDefaultCapacity, maxSize);
+
 		_afterImagePool = new ObjectPool<AfterImage>(
 			createFunc: CreatePooledItem,
 			actionOnGet: OnTakeFromPool,
 			actionOnRelease: OnReturnedToPool,
 			actionOnDestroy: OnDestroyPoolObject,
-			collectionCheck: false, // Keep false to save CPU overhead
-			defaultCapacity: defaultPoolSize,
-			maxSize: maxSize
+			collectionCheck: false,
+			defaultCapacity: safeDefaultCapacity,
+			maxSize: safeMaxSize
 			);
 	}
 
-	public void SpawnAfterImage(Sprite sprite, Vector3 position, Color tintColor, float startingAlpha = 0.5f)
+	private void OnDestroy()
 	{
-		// 1. Get an object from the pool
-		AfterImage afterImage = _afterImagePool.Get();
+		_afterImagePool?.Clear();
 
-		// 2. Setup it, passing the pool so the object knows where to return
-		afterImage.Initialize(sprite, position, tintColor, startingAlpha, _afterImagePool);
+		if (Instance == this)
+			Instance = null;
 	}
 
-	//----POOL CALLBACK METHODS----
+	#endregion
+
+	#region POOLING
 
 	private AfterImage CreatePooledItem() => Instantiate(afterImagePrefab, transform);
-	private void OnTakeFromPool(AfterImage afterImage) => afterImage.gameObject.SetActive(true);
-	private void OnReturnedToPool(AfterImage afterImage) => afterImage.gameObject.SetActive(false);
-	private void OnDestroyPoolObject(AfterImage afterImage) => Destroy(afterImage.gameObject);
+
+	private void OnTakeFromPool(AfterImage afterImage)
+	{
+		if (afterImage != null)
+			afterImage.gameObject.SetActive(true);
+	}
+
+	private void OnReturnedToPool(AfterImage afterImage)
+	{
+		if (afterImage != null)
+			afterImage.gameObject.SetActive(false);
+	}
+
+	private void OnDestroyPoolObject(AfterImage afterImage)
+	{
+		if (afterImage != null)
+			Destroy(afterImage.gameObject);
+	}
+
+	#endregion
 }

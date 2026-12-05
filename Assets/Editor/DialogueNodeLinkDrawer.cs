@@ -1,5 +1,10 @@
 using UnityEditor;
 using UnityEngine;
+/// <summary>
+/// Custom Inspector drawer for <see cref="DialogueNodeLinkAttribute"/>.
+/// Draws a "Find/Create" button beside target node ID fields to jump straight to or create
+/// the referenced <see cref="DialogueNode"/> inside the owning <see cref="DialogueGroup"/>.
+/// </summary>
 [CustomPropertyDrawer(typeof(DialogueNodeLinkAttribute))]
 public class DialogueNodeLinkDrawer : PropertyDrawer
 {
@@ -13,36 +18,32 @@ public class DialogueNodeLinkDrawer : PropertyDrawer
 
 		EditorGUI.BeginProperty(position, label, property);
 
-		float buttonWidth = 90f;
+		// 1. Split the field rect into the text field and the "Find/Create" button
+		const float buttonWidth = 90f;
 		Rect stringRect = new Rect(position.x, position.y, position.width - buttonWidth - 5f, position.height);
 		Rect buttonRect = new Rect(position.x + position.width - buttonWidth, position.y, buttonWidth, position.height);
 
 		EditorGUI.PropertyField(stringRect, property, label);
 
+		// 2. Enable the button only when a non-empty target node ID is entered
 		string targetID = property.stringValue;
-		bool hasID = !string.IsNullOrWhiteSpace(targetID);
+		bool previousGuiEnabled = GUI.enabled;
+		GUI.enabled = previousGuiEnabled && !string.IsNullOrWhiteSpace(targetID);
 
-		GUI.enabled = hasID;
 		if (GUI.Button(buttonRect, "Find/Create"))
 		{
-			// Capture the SerializedObject before we leave the GUI loop
 			SerializedObject serializedObject = property.serializedObject;
 
-			// THE FIX: Delay the execution until AFTER Unity finishes its current GUI frame.
-			// This prevents Unity from overwriting our Expand/Collapse commands.
-			EditorApplication.delayCall += () =>
-			{
-				JumpToOrCreateNode(serializedObject, targetID);
-			};
+			// Defer expansion/creation until after OnGUI completes so Unity doesn't overwrite foldout states
+			EditorApplication.delayCall += () => JumpToOrCreateNode(serializedObject, targetID);
 		}
-		GUI.enabled = true;
 
+		GUI.enabled = previousGuiEnabled;
 		EditorGUI.EndProperty();
 	}
 
 	private void JumpToOrCreateNode(SerializedObject serializedObject, string targetID)
 	{
-		// Guard clause in case the object was destroyed between the click and the delay call
 		if (serializedObject == null || serializedObject.targetObject == null) return;
 
 		serializedObject.Update();
@@ -50,9 +51,8 @@ public class DialogueNodeLinkDrawer : PropertyDrawer
 		SerializedProperty nodesProperty = serializedObject.FindProperty("dialogueNodes");
 		if (nodesProperty == null) return;
 
-		bool found = false;
+		// 1. Search for an existing node with the matching ID
 		int targetIndex = -1;
-
 		for (int i = 0; i < nodesProperty.arraySize; i++)
 		{
 			SerializedProperty nodeProp = nodesProperty.GetArrayElementAtIndex(i);
@@ -60,41 +60,47 @@ public class DialogueNodeLinkDrawer : PropertyDrawer
 
 			if (idProp != null && idProp.stringValue == targetID)
 			{
-				found = true;
 				targetIndex = i;
 				break;
 			}
 		}
 
-		if (!found)
+		// 2. Append a clean new node if no existing node matched
+		if (targetIndex == -1)
 		{
 			nodesProperty.arraySize++;
 			targetIndex = nodesProperty.arraySize - 1;
 
 			SerializedProperty newNodeProp = nodesProperty.GetArrayElementAtIndex(targetIndex);
-			newNodeProp.FindPropertyRelative("nodeID").stringValue = targetID;
+			SerializedProperty newIdProp = newNodeProp.FindPropertyRelative("nodeID");
+			if (newIdProp != null) newIdProp.stringValue = targetID;
 
-			newNodeProp.FindPropertyRelative("dialogueLines").arraySize = 0;
-			newNodeProp.FindPropertyRelative("dialogueOptions").arraySize = 0;
-			newNodeProp.FindPropertyRelative("nodeEvents").arraySize = 0;
-			newNodeProp.FindPropertyRelative("requirements").arraySize = 0;
+			SerializedProperty linesProp = newNodeProp.FindPropertyRelative("dialogueLines");
+			if (linesProp != null) linesProp.arraySize = 0;
+
+			SerializedProperty optionsProp = newNodeProp.FindPropertyRelative("dialogueOptions");
+			if (optionsProp != null) optionsProp.arraySize = 0;
+
+			SerializedProperty eventsProp = newNodeProp.FindPropertyRelative("nodeEvents");
+			if (eventsProp != null) eventsProp.arraySize = 0;
+
+			SerializedProperty reqProp = newNodeProp.FindPropertyRelative("requirements");
+			if (reqProp != null) reqProp.arraySize = 0;
 
 			Debug.Log($"[Dialogue System] Created missing node: '{targetID}'");
 		}
 
+		// 3. Expand only the target node and collapse all siblings
 		nodesProperty.isExpanded = true;
-
-		// Collapse everything EXCEPT the target
 		for (int i = 0; i < nodesProperty.arraySize; i++)
 		{
 			SerializedProperty nodeProp = nodesProperty.GetArrayElementAtIndex(i);
-			nodeProp.isExpanded = (i == targetIndex);
+			nodeProp.isExpanded = i == targetIndex;
 		}
 
 		serializedObject.ApplyModifiedProperties();
 
-		// THE FIX 2: This is the strongest method in the Unity API to force 
-		// the Inspector to throw away its UI cache and completely rebuild itself.
+		// Force the Inspector to drop its cached UI tree so the new foldout states render immediately
 		ActiveEditorTracker.sharedTracker.ForceRebuild();
 	}
 }

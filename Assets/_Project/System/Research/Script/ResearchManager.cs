@@ -16,6 +16,8 @@ public class ResearchManager : MonoBehaviour
 	public ResearchLedger ResearchLedger => _researchLedger;
 	public ResearchNode ActiveResearchNode { get; private set; }
 
+	#region LIFECYCLE
+
 	private void Awake()
 	{
 		if (Instance != null && Instance != this)
@@ -23,19 +25,23 @@ public class ResearchManager : MonoBehaviour
 			Destroy(gameObject);
 			return;
 		}
-		Instance = this;
 
+		Instance = this;
 		SetupLedger();
 	}
 
 	private void Start()
 	{
+		SyncActiveResearchNode();
 		ReapplyUnlockedResearchRewards();
 		EventBus.NotifyResearchChanged();
 	}
 
 	private void Update()
 	{
+		if (PauseManager.IsGamePaused)
+			return;
+
 		// 1. Check if we are actively researching a node
 		if (_researchLedger == null || !_researchLedger.IsResearching || ActiveResearchNode == null)
 			return;
@@ -51,25 +57,22 @@ public class ResearchManager : MonoBehaviour
 			CompleteResearch(ActiveResearchNode);
 	}
 
-	#region RESEARCH_MANAGEMENT
-
-	private void SetupLedger()
+	private void OnDestroy()
 	{
-		if (_researchTree == null)
-		{
-			Debug.LogWarning("ResearchManager: No ResearchTree assigned.");
-			return;
-		}
-
-		_researchLedger = new ResearchLedger(_researchTree.ID);
+		if (Instance == this)
+			Instance = null;
 	}
+
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Checks if a ResearchNode meets all prerequisites and can be started.
 	/// </summary>
 	public bool CanUnlockResearchNode(string researchNodeID)
 	{
-		if (_researchTree == null || _researchLedger == null)
+		if (_researchTree == null || _researchLedger == null || string.IsNullOrWhiteSpace(researchNodeID))
 			return false;
 
 		return _researchTree.CanUnlockResearchNode(researchNodeID, _researchLedger);
@@ -109,13 +112,13 @@ public class ResearchManager : MonoBehaviour
 	/// </summary>
 	public void ReapplyUnlockedResearchRewards()
 	{
-		if (_researchTree == null || _researchLedger == null)
+		if (_researchTree == null || _researchLedger == null || _researchLedger.UnlockedResearchNodeIDs == null)
 			return;
 
 		foreach (string researchNodeID in _researchLedger.UnlockedResearchNodeIDs)
 		{
 			ResearchNode researchNode = _researchTree.GetResearchNodeByID(researchNodeID);
-			if (researchNode == null)
+			if (researchNode == null || researchNode.RewardsList == null)
 				continue;
 
 			// Only reapply rewards marked as persistent
@@ -127,8 +130,39 @@ public class ResearchManager : MonoBehaviour
 		}
 	}
 
+	#endregion
+
+	#region HELPERS
+
+	private void SetupLedger()
+	{
+		if (_researchTree == null)
+		{
+			Debug.LogWarning("ResearchManager: No ResearchTree assigned.");
+			return;
+		}
+
+		_researchLedger = new ResearchLedger(_researchTree.ID);
+	}
+
+	private void SyncActiveResearchNode()
+	{
+		if (_researchTree == null || _researchLedger == null || !_researchLedger.IsResearching)
+		{
+			ActiveResearchNode = null;
+			return;
+		}
+
+		ActiveResearchNode = _researchTree.GetResearchNodeByID(_researchLedger.ActiveResearchNodeID);
+		if (ActiveResearchNode == null)
+			_researchLedger.ClearActiveResearch();
+	}
+
 	private void CompleteResearch(ResearchNode researchNode)
 	{
+		if (researchNode == null || _researchLedger == null)
+			return;
+
 		// 1. Record node as unlocked and clear active research state
 		_researchLedger.UnlockResearchNode(researchNode.ID);
 		_researchLedger.ClearActiveResearch();

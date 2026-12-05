@@ -1,8 +1,8 @@
 /// <summary>
-/// Defines the contract for any object in the game that the player can interact with
+/// Defines the contract for any world object or entity that the player can interact with.
 /// </summary>
 public interface IInteractable
 {
-	public bool CanInteract();
-	public void Interact(ControllerPlayer controllerPlayer);
+	bool CanInteract();
+	void Interact(ControllerPlayer controllerPlayer);
 }

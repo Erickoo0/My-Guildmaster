@@ -1,16 +1,19 @@
 using System;
 using UnityEngine;
 /// <summary>
-/// Research reward that sets a game flag.
+/// Research reward that sets a boolean game flag via <see cref="GameFlagManager"/>.
 /// </summary>
 [Serializable]
 public class ResearchRewardSetGameFlag : ResearchReward
 {
-	[SerializeField] private FlagKeys.GameFlag _flag;
+	[SerializeField] private GameFlagSo _flag;
 	[SerializeField] private bool _state = true;
 
 	public override void ApplyReward()
 	{
-		EventBus.RequestGameFlagChanged(_flag, _state);
+		if (GameFlagManager.Instance == null || _flag == null)
+			return;
+
+		GameFlagManager.Instance.SetGameFlag(_flag, _state);
 	}
 }

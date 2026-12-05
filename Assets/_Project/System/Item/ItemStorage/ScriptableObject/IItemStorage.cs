@@ -1,39 +1,37 @@
 ﻿using System;
 using UnityEngine;
 /// <summary>
-/// Defines a interface that can hold Storage Slots
-/// Handles contracts for handling items in the Storage Slots
+/// Contract for slot-based item storage containers (player inventory, chests, crafting/alchemy slots).
 /// </summary>
 public interface IItemStorage
 {
 
 	int StorageCapacity { get; }
-
 	bool CanDropToWorld { get; }
 	event Action<int> OnSlotUpdated;
 
 	/// <summary>
-	/// Gets the item at the given index
+	/// Returns the <see cref="ItemInstance"/> stored at <paramref name="index"/>, or null if empty or out of bounds.
 	/// </summary>
 	ItemInstance GetItem(int index);
 
 	/// <summary>
-	/// Sets the item at the given index
+	/// Assigns <paramref name="item"/> to the slot at <paramref name="index"/> and notifies slot listeners.
 	/// </summary>
 	void SetItem(int index, ItemInstance item);
 
 	/// <summary>
-	/// Swaps the items at the given indices
+	/// Swaps the items stored at <paramref name="indexA"/> and <paramref name="indexB"/>.
 	/// </summary>
 	void SwapItems(int indexA, int indexB);
 
 	/// <summary>
-	/// Refreshes the item data at the given index
+	/// Notifies listeners to refresh the slot at <paramref name="index"/>.
 	/// </summary>
 	void RefreshSlot(int index);
 
 	/// <summary>
-	/// Drops the item at the given index to the world
+	/// Drops the item at <paramref name="index"/> into the world at <paramref name="spawnPosition"/>.
 	/// </summary>
 	void DropItems(int index, Vector3 spawnPosition);
 }

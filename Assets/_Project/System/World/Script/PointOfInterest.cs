@@ -1,13 +1,18 @@
 using UnityEngine;
+/// <summary>
+/// World anchor representing a named destination, work spot, or teleporter door registered in POIRegistry.
+/// </summary>
 public class PointOfInterest : MonoBehaviour
 {
-
+	[Header("Settings")]
 	public string ID;
-	public GameLocation Location;
+	public GameLocationSo Location;
 	[HierarchySelector(typeof(PointOfInterest))]
 	public string TeleportPOI;
 	public FacingDirection lookDirection;
+
 	public Vector2 Position => transform.position;
+
 	private void OnEnable() => POIRegistry.Add(this);
 	private void OnDisable() => POIRegistry.Remove(this);
 

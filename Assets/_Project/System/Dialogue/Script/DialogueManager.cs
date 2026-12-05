@@ -1,177 +1,196 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+/// <summary>
+/// Singleton manager that drives branching NPC/prop dialogue sessions,
+/// coordinates typewriter line progression, executes dialogue node/option actions,
+/// and delegates rendering and option button creation to <see cref="DialogueUI"/>
+/// and <see cref="DialogueOptionController"/>.
+/// </summary>
 public class DialogueManager : MonoBehaviour
 {
+	private const float OptionSelectionBuffer = 0.5f;
 	private DialogueGroup _currentDialogueGroup;
 	private DialogueNode _currentDialogueNode;
 	private int _currentLineIndex;
 	private ISpeaker _currentSpeaker;
 	private DialogueOptionController _dialogueOptionController;
 
-	[Header("References")]
 	private DialogueUI _dialogueUI;
-
-	[Header("Option Selection Settings")]
-	private bool _isWaitingChoice = false;
-	private float _optionSelectionBuffer = 0.5f;
+	private bool _isWaitingChoice;
 	private float _optionSelectionBufferTimer;
+
 	public static DialogueManager Instance { get; private set; }
 	public ISpeaker CurrentSpeaker => _currentSpeaker;
 
+	#region UNITY_LIFECYCLE
+
 	private void Awake()
 	{
+		// 1. Enforce singleton instance
 		if (Instance != null && Instance != this)
 		{
-			Debug.unityLogger.Log("Multiple DialogueManagers detected. Disabling script.");
+			Debug.LogWarning("Multiple DialogueManagers detected. Destroying duplicate.");
 			Destroy(gameObject);
 			return;
 		}
-
 		Instance = this;
 
-		// Set the references
+		// 2. Cache sibling UI and option controller components
 		_dialogueUI = GetComponent<DialogueUI>();
 		_dialogueOptionController = GetComponent<DialogueOptionController>();
 	}
 
+	private void OnEnable() => EventBus.OnMenuClosed += HandleForcedClose;
+
 	private void Update()
 	{
-		// FOCUS GUARD: If options are shown, ensure the keyboard never "loses" the selection
-		if (_isWaitingChoice && EventSystem.current.currentSelectedGameObject == null)
+		// Keep keyboard/gamepad focus locked onto an option button while waiting for a choice
+		if (_isWaitingChoice && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null)
 		{
-			GameObject first = _dialogueOptionController.GetFirstButton();
-			if (first != null) EventSystem.current.SetSelectedGameObject(first);
+			GameObject firstButton = _dialogueOptionController?.GetFirstButton();
+			if (firstButton != null)
+				EventSystem.current.SetSelectedGameObject(firstButton);
 		}
 	}
 
-	private void OnEnable() => EventBus.OnMenuClosed += HandleForcedClose;
 	private void OnDisable() => EventBus.OnMenuClosed -= HandleForcedClose;
 
-	public void StartDialogue(ISpeaker speaker, ControllerPlayer controllerPlayer)
+	#endregion
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Begins a new dialogue session for the given speaker if no dialogue is currently active.
+	/// </summary>
+	public void StartDialogue(ISpeaker speaker)
 	{
-		// Guard Clause
-		if (_currentDialogueNode != null) return;
+		// 1. Guard against overlapping sessions or missing UI/speaker data
+		if (_currentDialogueNode != null || speaker == null || _dialogueUI == null) return;
 
-		// Set the starting data
+		DialogueGroup dialogueGroup = speaker.CurrentDialogueGroup;
+		if (dialogueGroup == null) return;
+
+		DialogueNode startingNode = dialogueGroup.GetStartingNode();
+		if (startingNode == null) return;
+
+		// 2. Commit active dialogue state only after all prerequisites are validated
 		_currentSpeaker = speaker;
-
-		_currentDialogueGroup = _currentSpeaker.CurrentDialogueGroup;
-		if (_currentDialogueGroup == null) return;
-
-		_currentDialogueNode = _currentDialogueGroup.GetStartingNode();
-		if (_currentDialogueNode == null) return;
-
+		_currentDialogueGroup = dialogueGroup;
+		_currentDialogueNode = startingNode;
 		_currentLineIndex = 0;
 		_isWaitingChoice = false;
 
-		_dialogueOptionController.ClearOptions();
-
+		// 3. Clear stale option buttons, open the dialogue menu, and display the first line
+		_dialogueOptionController?.ClearOptions();
 		EventBus.RequestOpenMenu(_dialogueUI.DialoguePanel);
 		UpdateDisplay();
 	}
 
+	/// <summary>
+	/// Handles player input to fast-forward typing or advance to the next dialogue line.
+	/// </summary>
 	public void OnAdvanceDialogueInput(InputAction.CallbackContext context)
 	{
-		// Guard Clause
-		if (_currentDialogueNode == null || !context.performed || !_dialogueUI.IsVisible) return;
+		if (_currentDialogueNode == null || !context.performed || _dialogueUI == null || !_dialogueUI.IsVisible)
+			return;
 
-		// 1. If still typing, finish instantly
+		// 1. Finish the typewriter animation instantly if the line is still typing
 		if (_dialogueUI.IsTyping)
 		{
 			_dialogueUI.FinishLineEarly();
 		}
-		// 2. If waiting for option selection, do nothing
+		// 2. Ignore advance input while waiting for the player to pick an option button
 		else if (_isWaitingChoice)
 		{
 			return;
 		}
-		// 3. Continue
+		// 3. Otherwise advance to the next line or close dialogue
 		else
 		{
 			ContinueDialogue();
 		}
 	}
 
+	#endregion
+
+	#region DIALOGUE_FLOW
+
 	private void ContinueDialogue()
 	{
-		// Advance the line index
 		_currentLineIndex++;
 
-		// Update the display to show new line index
-		if (_currentLineIndex < _currentDialogueNode.dialogueLines.Length)
-		{
+		if (_currentDialogueNode.dialogueLines != null && _currentLineIndex < _currentDialogueNode.dialogueLines.Length)
 			UpdateDisplay();
-		} else
-		{
-			// Close the dialogue system if we have reached the end
+		else
 			CloseDialogue();
-		}
 	}
 
 	private void UpdateDisplay()
 	{
-		// Tell the Dialogue UI class to update the UI with the new line
+		// 1. Abort safely if the active node has no dialogue lines configured
+		if (_currentDialogueNode.dialogueLines == null || _currentDialogueNode.dialogueLines.Length == 0)
+		{
+			Debug.LogWarning($"DialogueManager: Node '{_currentDialogueNode.nodeID}' has no dialogue lines.");
+			CloseDialogue();
+			return;
+		}
+
+		// 2. Render speaker metadata and start typing the current line
 		string currentLine = _currentDialogueNode.dialogueLines[_currentLineIndex];
 		_dialogueUI.UpdateUI(_currentSpeaker.DialogueName, currentLine, _currentSpeaker.DialoguePortrait);
 
-		// Check if we are on the last line
+		// 3. On the final line of the node, run node actions and present any branching options
 		bool isLastLine = _currentLineIndex == _currentDialogueNode.dialogueLines.Length - 1;
+		if (!isLastLine) return;
 
-		// Loop through and execute all node events 
-		if (isLastLine && _currentDialogueNode.nodeEvents != null)
+		if (_currentDialogueNode.nodeEvents != null)
 		{
 			foreach (DialogueAction nodeEvent in _currentDialogueNode.nodeEvents)
-				if (nodeEvent != null)
-					nodeEvent.Execute();
+				nodeEvent?.Execute();
 		}
 
-		CheckForOptions();
+		PresentOptionsIfAvailable();
 	}
 
-	private void CheckForOptions()
+	#endregion
+
+	#region OPTION_HANDLING
+
+	private void PresentOptionsIfAvailable()
 	{
-		// Check if dialogue is on the last line
-		bool isLastLine = _currentLineIndex == _currentDialogueNode.dialogueLines.Length - 1;
 		bool hasOptions = _currentDialogueNode.dialogueOptions != null && _currentDialogueNode.dialogueOptions.Length > 0;
+		if (!hasOptions || _dialogueOptionController == null) return;
 
-		// Tell the Option ControllerEntity to create buttons if on the last line
-		if (isLastLine && hasOptions)
-		{
-			_isWaitingChoice = true;
+		// 1. Enter choice-wait mode with a short input buffer to prevent accidental instant clicks
+		_isWaitingChoice = true;
+		_optionSelectionBufferTimer = Time.unscaledTime + OptionSelectionBuffer;
 
-			_optionSelectionBufferTimer = Time.unscaledTime + _optionSelectionBuffer;
+		// 2. Spawn option buttons and focus the first one for keyboard/gamepad navigation
+		_dialogueOptionController.CreateButtons(_currentDialogueNode.dialogueOptions, HandleOptionSelected);
 
-			_dialogueOptionController.CreateButtons(_currentDialogueNode.dialogueOptions, OnOptionSelected);
-
-			// Find the first button
-			GameObject firstButton = _dialogueOptionController.GetFirstButton();
-			if (firstButton != null)
-			{
-				// Set it as selected / focus using Unity EventSystem
-				EventSystem.current.SetSelectedGameObject(firstButton);
-			}
-		}
+		GameObject firstButton = _dialogueOptionController.GetFirstButton();
+		if (firstButton != null && EventSystem.current != null)
+			EventSystem.current.SetSelectedGameObject(firstButton);
 	}
 
-	// Callback Function passed to the Buttons (activates on button click)
-	private void OnOptionSelected(DialogueOption selectedOption)
+	private void HandleOptionSelected(DialogueOption selectedOption)
 	{
-		// Check if the buffer time has passed
-		if (Time.unscaledTime < _optionSelectionBufferTimer) return;
+		if (selectedOption == null || Time.unscaledTime < _optionSelectionBufferTimer) return;
 
-		// Tell the Option ControllerEntity to delete the options
+		// 1. Leave choice-wait mode and clear option buttons
 		_isWaitingChoice = false;
-		_dialogueOptionController.ClearOptions();
+		_dialogueOptionController?.ClearOptions();
 
-		// 1. Execute the options events 
+		// 2. Execute option actions while CurrentSpeaker is still valid (e.g., opening a shop)
 		if (selectedOption.optionEvents != null)
+		{
 			foreach (DialogueAction optionEvent in selectedOption.optionEvents)
-				if (optionEvent != null)
-					optionEvent.Execute();
+				optionEvent?.Execute();
+		}
 
-		// 2. Advance to the next node through its _skillNodeID
-		if (!string.IsNullOrEmpty(selectedOption.targetNodeID))
+		// 3. Branch to the target dialogue node if one is linked
+		if (!string.IsNullOrEmpty(selectedOption.targetNodeID) && _currentDialogueGroup != null)
 		{
 			DialogueNode nextNode = _currentDialogueGroup.GetNodeByID(selectedOption.targetNodeID);
 			if (nextNode != null)
@@ -179,29 +198,32 @@ public class DialogueManager : MonoBehaviour
 				_currentDialogueNode = nextNode;
 				_currentLineIndex = 0;
 				UpdateDisplay();
-			} else
-			{
-				Debug.LogError($"DialogueManager: Could not find node with ID {selectedOption.targetNodeID}");
-				CloseDialogue();
+				return;
 			}
-		} else // 3. Close the dialogue if there is no next node
-		{
-			CloseDialogue();
+
+			Debug.LogError($"DialogueManager: Could not find node with ID '{selectedOption.targetNodeID}'.");
 		}
+
+		// 4. Close the dialogue session if there is no valid next node
+		CloseDialogue();
+	}
+
+	#endregion
+
+	#region CLEANUP
+
+	private void HandleForcedClose(GameObject closedMenu)
+	{
+		if (_dialogueUI != null && closedMenu == _dialogueUI.DialoguePanel)
+			ResetDialogueState();
 	}
 
 	private void CloseDialogue()
 	{
-		EventBus.RequestCloseMenu(_dialogueUI.DialoguePanel);
-		ResetDialogueState(); // Clean up logic instantly!
-	}
+		if (_dialogueUI != null)
+			EventBus.RequestCloseMenu(_dialogueUI.DialoguePanel);
 
-	private void HandleForcedClose(GameObject closedMenu)
-	{
-		if (closedMenu == _dialogueUI.DialoguePanel)
-		{
-			ResetDialogueState();
-		}
+		ResetDialogueState();
 	}
 
 	private void ResetDialogueState()
@@ -210,7 +232,9 @@ public class DialogueManager : MonoBehaviour
 		_currentDialogueGroup = null;
 		_currentDialogueNode = null;
 		_isWaitingChoice = false;
-		_dialogueOptionController.ClearOptions();
+		_dialogueOptionController?.ClearOptions();
 		_currentSpeaker = null;
 	}
+
+	#endregion
 }

@@ -1,55 +1,106 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UI;
 /// <summary>
-/// Handles the UI of the quest menu and displaying QuestUI's
+/// Manages the Quest Menu UI panel and spawns <see cref="QuestUI"/> entries for active quests.
 /// </summary>
 public class QuestMenuUI : MonoBehaviour
 {
-	// Start is called once before the first execution of Update after the MonoBehaviour is created
 	[Header("References")]
 	[SerializeField] private GameObject questMenuPanel;
-	[SerializeField] private GameObject questSoMenuPanel;
-	[SerializeField] private GameObject questMenuPrefab;
-	[SerializeField] private Image questPanel;
 	[SerializeField] private GameObject questSoPanel;
 	[SerializeField] private GameObject questPrefab;
 
-	private List<GameObject> _spawnedUIElements = new List<GameObject>();
+	private readonly List<GameObject> _spawnedUIElements = new List<GameObject>();
+	private bool _isDirty = true;
 
-	private void OnEnable() => EventBus.OnUpdateQuestRequested += RefreshUI;
-	private void OnDisable() => EventBus.OnUpdateQuestRequested -= RefreshUI;
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Opens or closes the quest menu panel in response to player input.
+	/// </summary>
+	public void ToggleMenu(InputAction.CallbackContext context)
+	{
+		if (!context.performed || questMenuPanel == null)
+			return;
+
+		if (!questMenuPanel.activeSelf)
+			EventBus.RequestOpenMenu(questMenuPanel);
+		else
+			EventBus.RequestCloseMenu(questMenuPanel);
+	}
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void OnEnable()
+	{
+		EventBus.OnUpdateQuestRequested += HandleQuestsUpdated;
+		EventBus.OnMenuOpenRequested += HandleMenuOpened;
+
+		if (questMenuPanel != null && questMenuPanel.activeInHierarchy && _isDirty)
+			RefreshUI();
+	}
+
+	private void OnDisable()
+	{
+		EventBus.OnUpdateQuestRequested -= HandleQuestsUpdated;
+		EventBus.OnMenuOpenRequested -= HandleMenuOpened;
+	}
+
+	#endregion
+
+	#region UI_REFRESH
+
+	private void HandleQuestsUpdated()
+	{
+		// Skip destroying and instantiating UI entries while the quest panel is hidden
+		if (questMenuPanel != null && !questMenuPanel.activeInHierarchy)
+		{
+			_isDirty = true;
+			return;
+		}
+
+		RefreshUI();
+	}
+
+	private void HandleMenuOpened(GameObject openedMenu)
+	{
+		if (openedMenu == questMenuPanel && _isDirty)
+			RefreshUI();
+	}
 
 	private void RefreshUI()
 	{
-		// 1. Wipe out the old visual elements
-		foreach (GameObject uiElement in _spawnedUIElements)
-			Destroy(uiElement);
+		_isDirty = false;
+
+		// 1. Destroy previously spawned quest entries
+		for (int i = 0; i < _spawnedUIElements.Count; i++)
+		{
+			if (_spawnedUIElements[i] != null)
+				Destroy(_spawnedUIElements[i]);
+		}
 		_spawnedUIElements.Clear();
 
-		// 2. Safety Check
-		if (QuestManager.Instance == null) return;
+		// 2. Validate manager and UI prefab references
+		if (QuestManager.Instance == null || questPrefab == null || questSoPanel == null)
+			return;
 
-		// 3. Loop through dictionary
+		// 3. Instantiate and populate an entry for each active quest
 		foreach (QuestActive activeQuest in QuestManager.Instance.ActiveQuestDictionary.Values)
 		{
+			if (activeQuest == null)
+				continue;
+
 			GameObject newQuestVisual = Instantiate(questPrefab, questSoPanel.transform);
 
 			if (newQuestVisual.TryGetComponent(out QuestUI questVisualComponent))
-			{
 				questVisualComponent.Setup(activeQuest);
-				questVisualComponent.UpdateProgressText(activeQuest);
-			}
 
 			_spawnedUIElements.Add(newQuestVisual);
 		}
 	}
 
-	public void ToggleMenu(InputAction.CallbackContext context)
-	{
-		if (!context.performed) return;
-		if (!questMenuPanel.activeSelf) EventBus.RequestOpenMenu(questMenuPanel);
-		else if (questMenuPanel.activeSelf) EventBus.RequestCloseMenu(questMenuPanel);
-	}
+	#endregion
 }

@@ -1,8 +1,9 @@
-﻿using UnityEngine;
+using UnityEngine;
 /// <summary>
-/// An optional interaction point for IInteractable objects to implement
+/// Optional interface for <see cref="IInteractable"/> objects that provide a custom world-space
+/// interaction anchor for proximity checks instead of using their root transform position.
 /// </summary>
 public interface IInteractionPointProvider
 {
-	public Vector2 GetInteractionPoint();
+	Vector2 GetInteractionPoint();
 }

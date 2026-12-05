@@ -1,19 +1,17 @@
 using System;
+using UnityEngine;
 /// <summary>
-/// An instance of an item.
-/// Holds changable data about an item.
+/// Runtime instance of an item holding mutable per-stack state alongside its static ItemDataSo blueprint.
 /// </summary>
 [Serializable]
 public class ItemInstance
 {
-	public int stackSize; // Tracks current Amount in this instance
-
-	//future properties will go here
+	[field: SerializeField] public ItemDataSo DataSo { get; private set; }
+	public int stackSize;
 
 	public ItemInstance(ItemDataSo itemDataSo, int amount = 1)
 	{
 		DataSo = itemDataSo;
-		stackSize = amount;
+		stackSize = Mathf.Max(1, amount);
 	}
-	public ItemDataSo DataSo { get; private set; }
 }

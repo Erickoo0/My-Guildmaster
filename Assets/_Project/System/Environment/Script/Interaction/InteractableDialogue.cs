@@ -1,38 +1,50 @@
 using UnityEngine;
 /// <summary>
-/// A interactable component for props to display dialogue.
+/// Interactable component that allows world props (signs, books, statues) to trigger
+/// dialogue using either a full <see cref="DialogueGroup"/> asset or inline dialogue strings.
 /// </summary>
 public class InteractableDialogue : MonoBehaviour, IInteractable, ISpeaker
 {
+	[Header("Settings")]
 	[SerializeField] private bool _isInteractable = true;
 
 	[Header("Dialogue Data")]
 	[SerializeField] private string _dialogueName;
-
-	[Header("Use either strings or dialogue group")]
+	[Tooltip("Optional inline dialogue lines used when no DialogueGroup asset is assigned.")]
 	[SerializeField] private string[] _dialogueLines;
 	[SerializeField] private DialogueGroup _dialogueGroup;
+
 	private Sprite _dialoguePortrait;
 	private DialogueGroup _runTimeDialogueGroup;
 
-	private void Awake()
+	#region PRIVATE_HELPERS
+
+	private void GenerateRuntimeDialogueGroup()
 	{
-		// Set the potrait
-		_dialoguePortrait = GetComponent<SpriteRenderer>().sprite;
+		// 1. Allocate an in-memory DialogueGroup for simple inline string dialogues
+		_runTimeDialogueGroup = ScriptableObject.CreateInstance<DialogueGroup>();
+
+		// 2. Wrap the configured lines in a default "Intro" node
+		DialogueNode tempNode = new DialogueNode
+		{
+			nodeID = "Intro",
+			dialogueLines = _dialogueLines,
+			dialogueOptions = new DialogueOption[0],
+			isImportant = false,
+			selectionWeight = 10f
+		};
+
+		// 3. Register the node on the runtime group
+		_runTimeDialogueGroup.DialogueNodes.Add(tempNode);
 	}
 
-	public bool CanInteract() => _isInteractable && (_dialogueGroup != null || _dialogueLines.Length > 0);
+	#endregion
 
-	public void Interact(ControllerPlayer controllerPlayer)
-	{
-		if (!CanInteract())
-			return;
-
-		DialogueManager.Instance.StartDialogue(this, controllerPlayer);
-	}
+	#region PROPERTIES
 
 	public string DialogueName => _dialogueName;
 	public Sprite DialoguePortrait => _dialoguePortrait;
+
 	public DialogueGroup CurrentDialogueGroup
 	{
 		get
@@ -40,34 +52,51 @@ public class InteractableDialogue : MonoBehaviour, IInteractable, ISpeaker
 			if (_dialogueGroup != null)
 				return _dialogueGroup;
 
-			if (_runTimeDialogueGroup != null)
-				return _runTimeDialogueGroup;
+			if (_runTimeDialogueGroup == null)
+				GenerateRuntimeDialogueGroup();
 
-			GenerateRuntimeDialogueGroup();
 			return _runTimeDialogueGroup;
 		}
 	}
 
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		// Cache the prop's sprite as its dialogue portrait (checking children as fallback)
+		if (TryGetComponent(out SpriteRenderer spriteRenderer) || (spriteRenderer = GetComponentInChildren<SpriteRenderer>()) != null)
+			_dialoguePortrait = spriteRenderer.sprite;
+	}
+
+	private void OnDestroy()
+	{
+		// Runtime ScriptableObject instances are not auto-destroyed with their owning MonoBehaviour
+		if (_runTimeDialogueGroup != null)
+			Destroy(_runTimeDialogueGroup);
+	}
+
+	#endregion
+
+	#region PUBLIC_API
+
+	public bool CanInteract() =>
+		_isInteractable && (_dialogueGroup != null || (_dialogueLines != null && _dialogueLines.Length > 0));
+
+	/// <summary>
+	/// Starts dialogue for this prop when interaction is allowed.
+	/// </summary>
+	public void Interact(ControllerPlayer controllerPlayer)
+	{
+		if (!CanInteract()) return;
+		DialogueManager.Instance?.StartDialogue(this);
+	}
+
+	/// <summary>
+	/// Enables or disables player interaction with this dialogue prop.
+	/// </summary>
 	public void SetInteractable(bool value) => _isInteractable = value;
 
-	private void GenerateRuntimeDialogueGroup()
-	{
-		// 1. Create a blank DialogueGroup SO in memory
-		_runTimeDialogueGroup = ScriptableObject.CreateInstance<DialogueGroup>();
-
-		// 2. Create a standard DialogueNode for the text
-		DialogueNode tempNode = new DialogueNode()
-		{
-			nodeID = "Intro",
-			dialogueLines = _dialogueLines,
-
-			// proviide some default values
-			dialogueOptions = new DialogueOption[0],
-			isImportant = false,
-			selectionWeight = 10f
-		};
-
-		// 3. Inject the new node into the blank DialogueGroup
-		_runTimeDialogueGroup.DialogueNodes.Add(tempNode);
-	}
+	#endregion
 }

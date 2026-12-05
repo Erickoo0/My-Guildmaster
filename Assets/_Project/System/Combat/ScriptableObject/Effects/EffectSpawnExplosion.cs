@@ -2,75 +2,134 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Object = UnityEngine.Object;
+
+/// <summary>
+/// Spawns an AOE explosion prefab at the impact point.
+/// By default, resolves all hits instantaneously on the spawn frame and disables its hitbox immediately
+/// while the VFX finishes playing. Set IsLingering to true for persistent ground/zone AOEs.
+/// </summary>
 [Serializable]
 public class EffectSpawnExplosion : Effect
 {
 	[Header("Explosion Settings")]
 	[field: SerializeField] public GameObject Prefab { get; private set; }
+	[Tooltip("Total lifetime of the spawned explosion GameObject (allows VFX particles to finish playing).")]
 	[field: SerializeField] public float Duration { get; private set; } = 0.5f;
 	[field: SerializeField] public float Scale { get; private set; } = 1f;
+
+	[Header("Lingering AOE Settings")]
+	[Tooltip("If false (default), hits all targets in radius instantly on impact and immediately disables the hitbox. If true, the hitbox remains active for HitboxDuration.")]
+	[field: SerializeField] public bool IsLingering { get; private set; } = false;
+	[Tooltip("Active hitbox lifetime when IsLingering is enabled. If <= 0, uses Duration.")]
+	[field: SerializeField] public float HitboxDuration { get; private set; } = 0.5f;
 
 	[Header("Explosion Impact Settings")]
 	[SerializeReference, SubclassSelector] public List<Effect> EffectsList = new List<Effect>();
 
-	public override List<Effect> GetNestedEffects() => EffectsList;
+	#region EFFECT_EXECUTION
 
+	/// <summary>
+	/// Spawns, configures, and activates the explosion AOE prefab at the payload's impact location.
+	/// </summary>
 	public override bool Execute(EffectPayload effectPayload)
 	{
 		if (Prefab == null) return false;
 
-		// 1. Determine spawn location based on the payload's impact context
+		// 1. Determine spawn location from the payload's impact context
 		Vector3 spawnPosition = effectPayload.HitImpactPoint != Vector2.zero
 			? (Vector3)effectPayload.HitImpactPoint
 			: effectPayload.TargetPosition;
 
-		// 2. Spawn the explosion
+		// 2. Spawn the explosion prefab, apply scale, and validate its HitBoxAOE component
 		GameObject explosionInstance = Object.Instantiate(Prefab, spawnPosition, Quaternion.identity);
 		explosionInstance.transform.localScale *= Scale;
-		Object.Destroy(explosionInstance, Duration);
 
-		// 3. Bundle and Pass the data
-		if (explosionInstance.TryGetComponent(out HitBoxAOE hitBox))
+		if (!explosionInstance.TryGetComponent(out HitBoxAOE hitBox))
 		{
-			CombatContext combatContext = new CombatContext
-			{
-				User = effectPayload.User,
-				EffectsList = EffectsList,
-				SkillDataInstance = effectPayload.SkillDataInstance,
-				SkillDamageBase = effectPayload.SkillDamageBase
-			};
-
-			HitBoxSettings hitBoxSettings = new HitBoxSettings
-			{
-				MaxEnemiesHit = 999, // AOEs typically hit everything in radius
-				HitOncePerTarget = true,
-				DestroyOnMaxHits = false, // Lifetime handles destruction, not hit count
-				HitImpact = effectPayload.HitImpact,
-				InheritedTargetsList = effectPayload.HitTargets // Pass the memory chain!
-			};
-
-			hitBox.Setup(combatContext, hitBoxSettings);
-			hitBox.EnableHitBox = true;
-			return true;
+			Debug.LogError($"[EffectSpawnExplosion] Prefab '{Prefab.name}' does not have a HitBoxAOE component.");
+			Object.Destroy(explosionInstance);
+			return false;
 		}
 
-		return false;
+		// 3. Configure combat context, trigger hit detection, and schedule cleanup
+		ConfigureExplosionHitBox(hitBox, effectPayload);
+		ActivateExplosionHitBox(hitBox);
+		ScheduleExplosionCleanup(explosionInstance);
+
+		return true;
 	}
 
+	/// <summary>
+	/// Returns a deep clone of this explosion effect and its nested impact effects.
+	/// </summary>
 	public override Effect Clone()
 	{
-		List<Effect> clonedExplosionEffects = new List<Effect>();
-		if (EffectsList != null)
-			foreach (Effect effect in EffectsList)
-				if (effect != null)
-					clonedExplosionEffects.Add(effect.Clone());
-
 		return new EffectSpawnExplosion
 		{
 			Prefab = Prefab,
 			Duration = Duration,
 			Scale = Scale,
-			EffectsList = clonedExplosionEffects
+			IsLingering = IsLingering,
+			HitboxDuration = HitboxDuration,
+			EffectsList = CloneList(EffectsList)
 		};
 	}
+
+	/// <summary>
+	/// Exposes nested impact effects so skill-tree modifiers can modify them.
+	/// </summary>
+	public override List<Effect> GetNestedEffects() => EffectsList;
+
+	#endregion
+
+	#region HELPERS
+
+	private void ConfigureExplosionHitBox(HitBoxAOE hitBox, EffectPayload effectPayload)
+	{
+		// Preserve IsBonusHit and HitTargets memory chain from the triggering impact
+		CombatContext combatContext = new CombatContext
+		{
+			User = effectPayload.User,
+			EffectsList = EffectsList,
+			SkillDataInstance = effectPayload.SkillDataInstance,
+			SkillDamageBase = effectPayload.SkillDamageBase,
+			IsBonusHit = effectPayload.IsBonusHit
+		};
+
+		HitBoxSettings hitBoxSettings = new HitBoxSettings
+		{
+			MaxEnemiesHit = 999,
+			HitOncePerTarget = true,
+			DestroyOnMaxHits = false,
+			InheritedTargetsList = effectPayload.HitTargets
+		};
+
+		hitBox.Setup(combatContext, hitBoxSettings);
+	}
+
+	private void ActivateExplosionHitBox(HitBoxAOE hitBox)
+	{
+		if (IsLingering)
+		{
+			hitBox.EnableHitBox = true;
+			hitBox.TriggerInstantHit(disableAfterHit: false);
+
+			float activeDuration = HitboxDuration > 0f ? HitboxDuration : Duration;
+			if (activeDuration > 0f && (Duration <= 0f || activeDuration < Duration))
+				hitBox.DisableAfter(activeDuration);
+		} else
+		{
+			hitBox.TriggerInstantHit(disableAfterHit: true);
+		}
+	}
+
+	private void ScheduleExplosionCleanup(GameObject explosionInstance)
+	{
+		if (Duration > 0f)
+			Object.Destroy(explosionInstance, Duration);
+		else
+			Object.Destroy(explosionInstance);
+	}
+
+	#endregion
 }

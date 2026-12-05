@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 /// <summary>
-/// Handles displaying the crafting system ui and crafting items
+/// Manages displaying the crafting station UI, recipe ingredients, and crafting triggers.
 /// </summary>
 public class CraftingStationUI : MonoBehaviour
 {
@@ -20,66 +20,94 @@ public class CraftingStationUI : MonoBehaviour
 	[SerializeField] private TextMeshProUGUI _itemDescription;
 	[SerializeField] private Image _itemIcon;
 	[SerializeField] private Button _craftButton;
-	private List<GameObject> _activeResourceSlotsList = new List<GameObject>();
 
-	private List<CraftingRecipeSlotUI> _recipeSlotsList = new List<CraftingRecipeSlotUI>();
+	private readonly List<GameObject> _activeResourceSlotsList = new List<GameObject>();
+	private readonly List<CraftingRecipeSlotUI> _recipeSlotsList = new List<CraftingRecipeSlotUI>();
 	private ItemDataSo _selectedRecipe;
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Toggles the crafting menu open or closed in response to player input.
+	/// </summary>
+	public void ToggleMenu(InputAction.CallbackContext context)
+	{
+		if (!context.performed)
+			return;
+
+		if (!_menuPanel.activeSelf)
+			EventBus.RequestOpenMenu(_menuPanel);
+		else
+			EventBus.RequestCloseMenu(_menuPanel);
+	}
+
+	#endregion
+
+	#region UNITY_LIFECYCLE
 
 	private void Start()
 	{
-		EventBus.OnCraftingRecipeUnlocked += CreateRecipeSlotUI;
-		ItemStoragePlayer.Instance.OnSlotUpdated += HandleInventoryUpdated; // To turn the craft button on/off
-		_craftButton.onClick.AddListener(OnCraftButtonClicked);
+		// 1. Subscribe to recipe, inventory, and craft button events
+		EventBus.OnCraftingRecipeUnlocked += HandleRecipeUnlocked;
+		ItemStoragePlayer.Instance.OnSlotUpdated += HandleInventoryUpdated;
+		_craftButton.onClick.AddListener(HandleCraftButtonClicked);
 
-		// 1. Spawn all initial unlocked recipeSlotUI
+		// 2. Spawn slots for all initially unlocked crafting recipes
 		foreach (ItemDataSo recipe in CraftingRecipeManager.Instance.UnlockedRecipesList)
 			CreateRecipeSlotUI(recipe);
 
-		// 2. Clear item details
+		// 3. Reset item detail display
 		ClearItemDetails();
 	}
 
 	private void OnDestroy()
 	{
-		EventBus.OnCraftingRecipeUnlocked -= CreateRecipeSlotUI;
+		EventBus.OnCraftingRecipeUnlocked -= HandleRecipeUnlocked;
 		ItemStoragePlayer.Instance.OnSlotUpdated -= HandleInventoryUpdated;
 	}
 
-	/// <summary>
-	/// Create a new recipe slot UI for the given recipe
-	/// </summary>
-	private void CreateRecipeSlotUI(ItemDataSo newRecipe)
-	{
-		// 1. Create the recipeSlotUI
-		GameObject newRecipeSlot = Instantiate(_recipeSlotPrefab, _recipeSlotContainer);
+	#endregion
 
-		// 2. Get the property and assign the data
-		if (newRecipeSlot.TryGetComponent(out CraftingRecipeSlotUI slotUI))
-		{
-			slotUI.Setup(newRecipe);
+	#region EVENT_HANDLERS
 
-			// Listen for when this specific recipe slot is clicked
-			slotUI.OnRecipeSelected += HandleRecipeSelected;
+	private void HandleRecipeUnlocked(ItemDataSo newRecipe) => CreateRecipeSlotUI(newRecipe);
 
-			// 3. Add to the list
-			_recipeSlotsList.Add(slotUI);
-		}
-	}
-
-	// Used to dispose the event variable
 	private void HandleInventoryUpdated(int _) => RefreshItemDetails();
 
 	private void HandleRecipeSelected(CraftingRecipeSlotUI selectedSlot, ItemDataSo recipe)
 	{
+		// 1. Update selected recipe metadata
 		_selectedRecipe = recipe;
-
-		// 1. Update item details
 		_itemName.text = recipe.ItemName;
 		_itemDescription.text = recipe.ItemDescription;
 		_itemIcon.sprite = recipe.ItemIcon[0];
 
-		// 2. Evaluate if we can press the craft button
+		// 2. Refresh ingredient counts and craft button interactability
 		RefreshItemDetails();
+	}
+
+	private void HandleCraftButtonClicked()
+	{
+		if (_selectedRecipe != null)
+			EventBus.RequestCraftItem(_selectedRecipe);
+	}
+
+	#endregion
+
+	#region UI_CONSTRUCTION
+
+	private void CreateRecipeSlotUI(ItemDataSo newRecipe)
+	{
+		// 1. Instantiate recipe slot prefab
+		GameObject newRecipeSlot = Instantiate(_recipeSlotPrefab, _recipeSlotContainer);
+
+		// 2. Configure recipe slot and listen for selection
+		if (newRecipeSlot.TryGetComponent(out CraftingRecipeSlotUI slotUI))
+		{
+			slotUI.Setup(newRecipe);
+			slotUI.OnRecipeSelected += HandleRecipeSelected;
+			_recipeSlotsList.Add(slotUI);
+		}
 	}
 
 	private void RefreshItemDetails()
@@ -91,19 +119,19 @@ public class CraftingStationUI : MonoBehaviour
 			Destroy(resourceSlotUI);
 		_activeResourceSlotsList.Clear();
 
-		// 2. Safety Check
+		// 2. Validate selected recipe
 		if (_selectedRecipe == null || !_selectedRecipe.TryGetProperty(out ItemPropertyCraftingRecipe recipe))
 		{
 			_craftButton.interactable = false;
 			return;
 		}
 
-		// 3. Spawn new resouece slot prefabs and pass them the inventory counts
+		// 3. Spawn ingredient slots and populate player inventory counts
 		foreach (ItemPropertyCraftingRecipe.ResourceRequirement requirement in recipe.RequiredResourcesList)
 		{
 			int totalFound = 0;
 
-			// 4. Get the total ingredients found in inventory
+			// 4. Count matching ingredients in player inventory
 			for (int i = 0; i < ItemStoragePlayer.Instance.StorageCapacity; i++)
 			{
 				ItemInstance item = ItemStoragePlayer.Instance.GetItem(i);
@@ -111,15 +139,15 @@ public class CraftingStationUI : MonoBehaviour
 					totalFound += item.stackSize;
 			}
 
-			// 5. Create the prefab and add it to the list
+			// 5. Instantiate resource slot UI and track it
 			GameObject resourceSlotUI = Instantiate(_reosurceSlotPrefab, _resourceSlotContainer);
 			_activeResourceSlotsList.Add(resourceSlotUI);
 
-			// 6. Pass the data to the prefab
+			// 6. Populate resource slot visuals and counts
 			if (resourceSlotUI.TryGetComponent(out CraftingResourceSlotUI resourceSlot))
 				resourceSlot.Setup(requirement.ItemDataSo, requirement.Amount, totalFound);
 
-			// 7. Refresh the craft button
+			// 7. Update craft button interactability
 			_craftButton.interactable = CraftingStationManager.Instance.HasResources(recipe);
 		}
 	}
@@ -133,20 +161,5 @@ public class CraftingStationUI : MonoBehaviour
 		_craftButton.interactable = false;
 	}
 
-	private void OnCraftButtonClicked()
-	{
-		if (_selectedRecipe != null)
-			EventBus.RequestCraftItem(_selectedRecipe);
-	}
-
-	public void ToggleMenu(InputAction.CallbackContext context)
-	{
-		if (!context.performed)
-			return;
-
-		if (!_menuPanel.activeSelf)
-			EventBus.RequestOpenMenu(_menuPanel);
-		else
-			EventBus.RequestCloseMenu(_menuPanel);
-	}
+	#endregion
 }

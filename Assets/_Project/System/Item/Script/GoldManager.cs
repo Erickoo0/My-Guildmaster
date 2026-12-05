@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -15,6 +16,18 @@ public class GoldManager : MonoBehaviour, ISaveable
 	public static GoldManager Instance { get; private set; }
 	public int CurrentGold => _playerGold;
 
+	#region PRIVATE_HELPERS
+
+	private void RefreshGoldUI()
+	{
+		if (_goldText != null)
+			_goldText.text = _playerGold.ToString();
+	}
+
+	#endregion
+
+	#region UNITY_LIFECYCLE
+
 	private void Awake()
 	{
 		if (Instance != null && Instance != this)
@@ -22,17 +35,40 @@ public class GoldManager : MonoBehaviour, ISaveable
 			Destroy(gameObject);
 			return;
 		}
-		Instance = this;
 
+		Instance = this;
 		RefreshGoldUI();
 	}
 
+	private void OnDestroy()
+	{
+		if (Instance == this)
+			Instance = null;
+	}
+
+	#endregion
+
 	#region SAVE_AND_LOAD
 
-	public void PopulateSaveData(SaveData saveData) => saveData.GoldCurrent = _playerGold;
+	/// <summary>
+	/// Stores the player's current gold balance in <paramref name="saveData"/>.
+	/// </summary>
+	public void PopulateSaveData(SaveData saveData)
+	{
+		if (saveData == null)
+			return;
 
+		saveData.GoldCurrent = _playerGold;
+	}
+
+	/// <summary>
+	/// Restores the player's gold balance from <paramref name="saveData"/> and refreshes listeners.
+	/// </summary>
 	public void LoadFromSaveData(SaveData saveData)
 	{
+		if (saveData == null)
+			return;
+
 		_playerGold = Mathf.Max(0, saveData.GoldCurrent);
 		RefreshGoldUI();
 		EventBus.NotifyGoldChanged(_playerGold);
@@ -43,29 +79,38 @@ public class GoldManager : MonoBehaviour, ISaveable
 	#region CURRENCY_OPERATIONS
 
 	/// <summary>
-	/// Returns true if the player has at least the requested gold amount.
+	/// Returns true if <paramref name="amount"/> is non-negative and the player has at least that much gold.
 	/// </summary>
-	public bool CanAfford(int amount) => amount <= 0 || _playerGold >= amount;
+	public bool CanAfford(int amount)
+	{
+		if (amount < 0)
+			return false;
+
+		return _playerGold >= amount;
+	}
 
 	/// <summary>
-	/// Adds gold to the player's balance and updates HUD/listeners.
+	/// Adds gold to the player's balance (clamped to <see cref="int.MaxValue"/>) and updates HUD/listeners.
 	/// </summary>
 	public void AddGold(int amount)
 	{
 		if (amount <= 0)
 			return;
 
-		_playerGold += amount;
+		_playerGold = (int)Math.Min(int.MaxValue, (long)_playerGold + amount);
 		RefreshGoldUI();
 		EventBus.NotifyGoldChanged(_playerGold);
 	}
 
 	/// <summary>
-	/// Attempts to deduct the specified gold amount. Returns false without modifying gold if insufficient.
+	/// Attempts to deduct the specified gold amount. Returns false without modifying gold if negative or insufficient.
 	/// </summary>
 	public bool TrySpendGold(int amount)
 	{
-		if (amount <= 0)
+		if (amount < 0)
+			return false;
+
+		if (amount == 0)
 			return true;
 
 		if (!CanAfford(amount))
@@ -88,12 +133,6 @@ public class GoldManager : MonoBehaviour, ISaveable
 		_playerGold = Mathf.Max(0, _playerGold - amount);
 		RefreshGoldUI();
 		EventBus.NotifyGoldChanged(_playerGold);
-	}
-
-	private void RefreshGoldUI()
-	{
-		if (_goldText != null)
-			_goldText.text = _playerGold.ToString();
 	}
 
 	#endregion

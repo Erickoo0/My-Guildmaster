@@ -2,24 +2,22 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 /// <summary>
-/// Handles brewing of Alchemy Recipes on an individual alchemy station prop.
+/// Handles brewing of alchemy recipes on an individual alchemy station prop.
 /// Composes a WorkerStationProp component for local worker assignment and per-station speed scaling.
 /// </summary>
 [RequireComponent(typeof(WorkerStationProp))]
 public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 {
-	[Header("Interaction")]
-	[SerializeField] private bool _interactable = true;
 
-	[Header("Worker System")]
+	[Header("References")]
 	[SerializeField] private WorkerStationProp _workerStationProp;
-
-	[Header("Brewing")]
 	[SerializeField] private GameObject _brewingProgressBar;
 	[SerializeField] private Image _brewingProgressBarFill;
 
-	private readonly ItemInstance[] _itemSlot = new ItemInstance[1];
+	[Header("Settings")]
+	[SerializeField] private bool _interactable = true;
 
+	private readonly ItemInstance[] _itemSlot = new ItemInstance[1];
 	private float _brewDuration;
 	private float _brewTimer;
 	private ItemDataSo _brewingItem;
@@ -27,10 +25,14 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 	public IWorkerStation WorkerStation => _workerStationProp;
 	public bool IsBrewing { get; private set; }
 	public float BrewProgress => IsBrewing && _brewDuration > 0f ? _brewTimer/_brewDuration : 0f;
+	public event Action<int> OnSlotUpdated;
+	public int StorageCapacity => 1;
+	public bool CanDropToWorld => false;
+
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
-		// Cache the composed WorkerStationProp component if not manually assigned in the Inspector
 		if (_workerStationProp == null)
 			_workerStationProp = GetComponent<WorkerStationProp>();
 
@@ -44,17 +46,23 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 			_brewingProgressBar.SetActive(false);
 	}
 
-	private void Update() => BrewUpdate();
+	private void Update()
+	{
+		if (PauseManager.IsGamePaused)
+			return;
 
-	public int StorageCapacity => 1;
-	public bool CanDropToWorld => false;
+		BrewUpdate();
+	}
 
-	public event Action<int> OnSlotUpdated;
+	#endregion
 
 	#region INTERACTION_LOGIC
 
 	public bool CanInteract() => _interactable;
 
+	/// <summary>
+	/// Opens the alchemy station UI bound to this station instance.
+	/// </summary>
 	public void Interact(ControllerPlayer player = null)
 	{
 		if (!CanInteract())
@@ -69,14 +77,23 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 
 	public ItemInstance GetItem(int index) => _itemSlot[0];
 
+	/// <summary>
+	/// Assigns an item to the station output slot and notifies storage listeners.
+	/// </summary>
 	public void SetItem(int index, ItemInstance item)
 	{
 		_itemSlot[0] = item;
 		RefreshSlot(0);
 	}
 
-	public void SwapItems(int indexA, int indexB) {} // Single output slot; swapping not used
+	public void SwapItems(int indexA, int indexB)
+	{
+		// Single output slot; swapping is not applicable
+	}
 
+	/// <summary>
+	/// Spawns the output slot item into the world at <paramref name="spawnPosition"/> and clears the slot.
+	/// </summary>
 	public void DropItems(int index, Vector3 spawnPosition)
 	{
 		// 1. Check if output slot is empty
@@ -102,25 +119,7 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 
 	#endregion
 
-	#region BREWING_LOGIC
-
-	private void BrewUpdate()
-	{
-		if (!IsBrewing)
-			return;
-
-		// 1. Tick brew timer scaled by workers assigned to this specific alchemy station
-		float brewWorkMultiplier = _workerStationProp != null ? _workerStationProp.GetWorkMultiplier() : 1f;
-		_brewTimer += Time.deltaTime*brewWorkMultiplier;
-
-		// 2. Update world-space progress bar
-		if (_brewingProgressBar != null && _brewingProgressBarFill != null)
-			_brewingProgressBarFill.fillAmount = BrewProgress;
-
-		// 3. Complete brewing once duration is reached
-		if (_brewTimer >= _brewDuration)
-			FinishBrewing();
-	}
+	#region BREWING_API
 
 	/// <summary>
 	/// Validates output slot and ingredients, consumes resources, and starts brewing the recipe.
@@ -160,19 +159,6 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 		Debug.Log($"AlchemyStationManager: Started brewing {itemToBrew.ItemName}. Takes {_brewDuration} seconds.");
 	}
 
-	private void FinishBrewing()
-	{
-		// 1. Place finished item in the output slot
-		IsBrewing = false;
-		SetItem(0, new ItemInstance(_brewingItem, 1));
-		Debug.Log($"AlchemyStationManager: Finished brewing {_brewingItem.ItemName}");
-
-		// 2. Reset active brewing references and hide world-space progress bar
-		_brewingItem = null;
-		if (_brewingProgressBar != null)
-			_brewingProgressBar.SetActive(false);
-	}
-
 	/// <summary>
 	/// Checks whether the player's inventory contains enough ingredients for the given recipe.
 	/// </summary>
@@ -200,6 +186,41 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 		}
 
 		return true;
+	}
+
+	#endregion
+
+	#region BREWING_HELPERS
+
+	private void BrewUpdate()
+	{
+		if (!IsBrewing)
+			return;
+
+		// 1. Tick brew timer scaled by workers assigned to this specific alchemy station
+		float brewWorkMultiplier = _workerStationProp != null ? _workerStationProp.GetWorkMultiplier() : 1f;
+		_brewTimer += Time.deltaTime*brewWorkMultiplier;
+
+		// 2. Update world-space progress bar
+		if (_brewingProgressBar != null && _brewingProgressBarFill != null)
+			_brewingProgressBarFill.fillAmount = BrewProgress;
+
+		// 3. Complete brewing once duration is reached
+		if (_brewTimer >= _brewDuration)
+			FinishBrewing();
+	}
+
+	private void FinishBrewing()
+	{
+		// 1. Place finished item in the output slot
+		IsBrewing = false;
+		SetItem(0, new ItemInstance(_brewingItem, 1));
+		Debug.Log($"AlchemyStationManager: Finished brewing {_brewingItem.ItemName}");
+
+		// 2. Reset active brewing references and hide world-space progress bar
+		_brewingItem = null;
+		if (_brewingProgressBar != null)
+			_brewingProgressBar.SetActive(false);
 	}
 
 	private void ConsumeResources(ItemPropertyAlchemyRecipe recipe)

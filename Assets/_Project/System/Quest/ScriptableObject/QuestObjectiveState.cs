@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 /// <summary>
-/// Defines a objective as needing a Requirement class to be met.
+/// State-based quest objective satisfied whenever its configured <see cref="Requirement"/> is met.
 /// </summary>
 [Serializable]
 public class QuestObjectiveState : QuestObjectiveBase
@@ -11,9 +11,10 @@ public class QuestObjectiveState : QuestObjectiveBase
 	public override bool IsCountBased => false;
 	public override int RequiredAmount => -1;
 
-	public override bool IsConditionMet()
-	{
-		if (requirement == null) return false;
-		return requirement.IsMet();
-	}
+	public override bool IsConditionMet() => requirement != null && requirement.IsMet();
+
+	public override bool IsComplete(int currentProgress) => IsConditionMet();
+
+	public override string GetProgressText(int currentProgress) =>
+		requirement != null ? requirement.GetProgressText() : "Incomplete";
 }

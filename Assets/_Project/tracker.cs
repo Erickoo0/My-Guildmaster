@@ -1,17 +1,21 @@
 using UnityEngine;
-
-// This single line fixes the race condition with Cinemachine
+/// <summary>
+/// Smoothly tracks the player target before Cinemachine updates to prevent sub-pixel camera jitter.
+/// </summary>
+// Runs before Cinemachine to avoid update-order race conditions
 [DefaultExecutionOrder(-100)]
 public class PixelPerfectProxy : MonoBehaviour
 {
+	[Header("References")]
 	public Transform playerTarget;
 
-	[Header("Camera Speed (Lower is faster)")]
+	[Header("Camera Settings")]
+	[Tooltip("Smoothing time for following the target; lower values track faster.")]
 	public float smoothTime = 0.15f;
 
-	private Vector2 velocity = Vector2.zero;
+	private Vector2 _velocity = Vector2.zero;
 
-	void Start()
+	private void Start()
 	{
 		if (playerTarget != null)
 		{
@@ -19,23 +23,22 @@ public class PixelPerfectProxy : MonoBehaviour
 		}
 	}
 
-	void LateUpdate()
+	private void LateUpdate()
 	{
-		if (playerTarget == null) return;
+		if (playerTarget == null)
+			return;
 
-		// 1. Smoothly track the player using continuous float math
-		Vector2 newPos = Vector2.SmoothDamp(transform.position, playerTarget.position, ref velocity, smoothTime);
+		// 1. Smoothly damp toward the player's current position
+		Vector2 newPos = Vector2.SmoothDamp(transform.position, playerTarget.position, ref _velocity, smoothTime);
 
-		// 2. Micro-snap to kill the infinite sub-pixel crawl.
-		// 0.005 units is incredibly microscopic. It stops the math curve 
-		// from running infinitely without the human eye ever seeing the jump.
+		// 2. Snap within a microscopic threshold to prevent infinite sub-pixel drift
 		if (Vector2.Distance(newPos, playerTarget.position) < 0.005f)
 		{
 			newPos = playerTarget.position;
-			velocity = Vector2.zero;
+			_velocity = Vector2.zero;
 		}
 
-		// 3. Apply position while strictly preserving your Z-axis (prevents 3D camera fighting)
+		// 3. Apply the updated XY coordinates while preserving the proxy's Z depth
 		transform.position = new Vector3(newPos.x, newPos.y, transform.position.z);
 	}
 }

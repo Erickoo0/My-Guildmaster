@@ -1,11 +1,9 @@
+using System;
 using UnityEngine;
-
 /// <summary>
-/// Static Blueprint for one dependency requirement for a SkillNode.
-/// This class is stored in the SkillNode's _prerequisites list.
-/// Evaluates against a SkillTreeLedger.'
+/// Static blueprint representing one prerequisite dependency for a SkillNode.
 /// </summary>
-[System.Serializable]
+[Serializable]
 public class SkillNodePrerequisite
 {
 	[SerializeField] private string _requiredSkillNodeID;
@@ -17,18 +15,13 @@ public class SkillNodePrerequisite
 	public int RequiredSkillPoints => _requiredSkillPoints;
 
 	/// <summary>
-	/// Checks whether the required node has enough points allocated in the given SkillTreeLedger.
+	/// Returns true when the required node has at least RequiredSkillPoints allocated in the ledger.
 	/// </summary>
 	public bool CheckRequiredSkillNodeIsMet(SkillTreeLedger ledger)
 	{
-		if (ledger == null)
-			return false;
+		if (ledger == null) return false;
+		if (string.IsNullOrWhiteSpace(_requiredSkillNodeID)) return true;
 
-		// If there is no required node, return true
-		if (string.IsNullOrWhiteSpace(_requiredSkillNodeID))
-			return true;
-
-		// Compare the ledger's allocated points to the required points'
 		return ledger.GetAllocatedSkillPoints(_requiredSkillNodeID) >= _requiredSkillPoints;
 	}
 }

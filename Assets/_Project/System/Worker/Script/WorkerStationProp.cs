@@ -19,50 +19,8 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 	private readonly List<WorkerHired> _assignedWorkersList = new List<WorkerHired>();
 	private readonly List<string> _workPOIIds = new List<string>();
 
-	private void Awake()
-	{
-		InitializeWorkPOIs();
-	}
+	#region PRIVATE_HELPERS
 
-	private void Start()
-	{
-		if (WorkerStationRegistry.Instance != null)
-			WorkerStationRegistry.Instance.RegisterStation(this);
-	}
-
-	private void OnDestroy()
-	{
-		// 1. Unassign all workers through WorkerManager so EventBus notifies open UIs and redirects worker NPCs
-		if (WorkerManager.Instance != null)
-		{
-			WorkerManager.Instance.UnassignWorkersFromStation(this);
-		} else
-		{
-			// Fallback during scene teardown if WorkerManager was already destroyed
-			for (int i = _assignedWorkersList.Count - 1; i >= 0; i--)
-				_assignedWorkersList[i].AssignWorker(null);
-		}
-
-		// 2. Remove this station from the global station registry
-		if (WorkerStationRegistry.Instance != null)
-			WorkerStationRegistry.Instance.UnregisterStation(this);
-	}
-
-	private void OnValidate() => _maxWorkerCount = Mathf.Max(0, _maxWorkerCount);
-
-	public string StationDisplayName => _stationName;
-	public WorkerAssignmentType StationType => _stationType;
-	public int WorkerMaxCount => _maxWorkerCount;
-	public int WorkerCurrentCount => _assignedWorkersList.Count;
-	public IReadOnlyList<WorkerHired> AssignedWorkersList => _assignedWorkersList;
-	public IReadOnlyList<string> WorkPOIIds => _workPOIIds;
-
-	#region WORK_POINTS
-
-	/// <summary>
-	/// Ensures every work POI on this station has a unique registered ID in POIRegistry.
-	/// Handles multiple runtime-placed stations instantiated from the same prefab.
-	/// </summary>
 	private void InitializeWorkPOIs()
 	{
 		// 1. Clear cached work POI IDs
@@ -99,7 +57,55 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 
 	#endregion
 
-	#region WORKER_STATION
+	#region PROPERTIES
+
+	public string StationDisplayName => _stationName;
+	public WorkerAssignmentType StationType => _stationType;
+	public int WorkerMaxCount => _maxWorkerCount;
+	public int WorkerCurrentCount => _assignedWorkersList.Count;
+	public IReadOnlyList<WorkerHired> AssignedWorkersList => _assignedWorkersList;
+	public IReadOnlyList<string> WorkPOIIds => _workPOIIds;
+
+	#endregion
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		InitializeWorkPOIs();
+	}
+
+	private void Start()
+	{
+		if (WorkerStationRegistry.Instance != null)
+			WorkerStationRegistry.Instance.RegisterStation(this);
+	}
+
+	private void OnDestroy()
+	{
+		// Unassign all workers through WorkerManager so EventBus notifies open UIs and redirects worker NPCs
+		if (WorkerManager.Instance != null)
+		{
+			WorkerManager.Instance.UnassignWorkersFromStation(this);
+		} else
+		{
+			// Fallback during scene teardown if WorkerManager was already destroyed
+			for (int i = _assignedWorkersList.Count - 1; i >= 0; i--)
+				_assignedWorkersList[i].AssignWorker(null);
+		}
+
+		// Remove this station from the global station registry
+		if (WorkerStationRegistry.Instance != null)
+			WorkerStationRegistry.Instance.UnregisterStation(this);
+	}
+
+#if UNITY_EDITOR
+	private void OnValidate() => _maxWorkerCount = Mathf.Max(0, _maxWorkerCount);
+#endif
+
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Adds a worker to this station if capacity allows. Should be invoked through WorkerManager/WorkerHired.

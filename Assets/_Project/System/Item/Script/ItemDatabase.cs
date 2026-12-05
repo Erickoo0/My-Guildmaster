@@ -5,24 +5,30 @@ using UnityEditor;
 #endif
 
 /// <summary>
-/// SO that holds a dictionary of all ItemDataSO
+/// ScriptableObject catalog that indexes all <see cref="ItemDataSo"/> assets by their unique <see cref="ItemDataSo.ItemID"/>.
 /// </summary>
 [CreateAssetMenu(fileName = "ItemDatabase", menuName = "Item/Database")]
 public class ItemDatabase : ScriptableObject
 {
 	[Tooltip("Auto-populated list of all items. Do not manage manually.")]
-	public List<ItemDataSo> allItems;
+	public List<ItemDataSo> allItems = new List<ItemDataSo>();
 
-	// Key: Items String ID
-	// Value: Items ItemData
 	private Dictionary<string, ItemDataSo> _itemDictionary;
 
+	private void OnEnable() => _itemDictionary = null;
+
+	/// <summary>
+	/// Rebuilds the runtime lookup dictionary from <see cref="allItems"/>.
+	/// </summary>
 	public void Initialize()
 	{
-		// Create a fresh dictionary
+		// 1. Create a fresh lookup dictionary
 		_itemDictionary = new Dictionary<string, ItemDataSo>();
 
-		// Loop through every item in the database
+		if (allItems == null)
+			return;
+
+		// 2. Register every valid item by its unique ID
 		foreach (ItemDataSo itemData in allItems)
 		{
 			if (itemData == null)
@@ -30,7 +36,13 @@ public class ItemDatabase : ScriptableObject
 				Debug.LogWarning("[ItemDatabase] ItemData is null!");
 				continue;
 			}
-			// Pairs itemID to itemData, returns warning if itemID has already been previously used
+
+			if (string.IsNullOrEmpty(itemData.ItemID))
+			{
+				Debug.LogWarning($"[ItemDatabase] Item '{itemData.name}' is missing an ItemID and was skipped.");
+				continue;
+			}
+
 			if (!_itemDictionary.TryAdd(itemData.ItemID, itemData))
 			{
 				Debug.LogWarning($"[ItemDatabase] Duplicate Item ID found: {itemData.ItemID}. IDs must be unique!");
@@ -38,25 +50,34 @@ public class ItemDatabase : ScriptableObject
 		}
 	}
 
+	/// <summary>
+	/// Returns the <see cref="ItemDataSo"/> matching <paramref name="itemID"/>, or null if not found.
+	/// </summary>
 	public ItemDataSo GetItem(string itemID)
 	{
-		// Safety Check: If the dictionary hasn't been built yet, build it now
-		if (_itemDictionary == null) Initialize();
+		if (string.IsNullOrEmpty(itemID))
+			return null;
 
-		// If the ID exists, returns the Item, else return null
-		// ReSharper disable once PossibleNullReferenceException
+		if (_itemDictionary == null)
+			Initialize();
+
 		return _itemDictionary.GetValueOrDefault(itemID);
 	}
 
-    #if UNITY_EDITOR
+#if UNITY_EDITOR
+	/// <summary>
+	/// Scans the Unity project for all <see cref="ItemDataSo"/> assets and repopulates <see cref="allItems"/>.
+	/// </summary>
 	[ContextMenu("Refresh Database")]
 	public void AutoPopulateDatabase()
 	{
+		// 1. Reset the item list and invalidate the cached lookup table
+		allItems ??= new List<ItemDataSo>();
 		allItems.Clear();
+		_itemDictionary = null;
 
-		// Find every asset in the project of type ItemDataSo
+		// 2. Find and load every ItemDataSo asset in the project
 		string[] guids = AssetDatabase.FindAssets($"t:{nameof(ItemDataSo)}");
-
 		foreach (string guid in guids)
 		{
 			string path = AssetDatabase.GUIDToAssetPath(guid);
@@ -68,9 +89,9 @@ public class ItemDatabase : ScriptableObject
 			}
 		}
 
-		// Tell Unity we changed this file so it remembers to save the new list
+		// 3. Mark the asset dirty so Unity saves the updated list
 		EditorUtility.SetDirty(this);
 		Debug.Log($"[ItemDatabase] Successfully auto-populated {allItems.Count} items.");
 	}
-    #endif
+#endif
 }

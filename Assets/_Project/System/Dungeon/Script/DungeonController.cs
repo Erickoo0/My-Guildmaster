@@ -2,6 +2,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+/// <summary>
+/// Coordinates dungeon lifecycle, endless scaling rounds, and total enemies remaining across waves.
+/// </summary>
 public class DungeonController : MonoBehaviour
 {
 
@@ -13,9 +16,22 @@ public class DungeonController : MonoBehaviour
 	private int _currentRound;
 	private DungeonZone _currentZone;
 	private DungeonEnemyTracker _dungeonEnemyTracker;
-	[Header("References")]
 	private DungeonSpawner _dungeonSpawner;
-	private bool _isDungeonActive = false;
+	private bool _isDungeonActive;
+	private Coroutine _roundRoutine;
+
+	/// <summary>
+	/// Total enemies remaining in the current round (currently alive plus unspawned waves).
+	/// </summary>
+	public int TotalEnemiesRemaining =>
+		(_dungeonEnemyTracker != null ? _dungeonEnemyTracker.ActiveEnemyCount : 0) +
+		(_dungeonSpawner != null ? _dungeonSpawner.PendingSpawnCount : 0);
+	public event Action OnDungeonStarted;
+	public event Action OnDungeonEnded;
+	public event Action<int> OnRoundStarted;
+	public event Action<int> OnEnemiesRemainingChanged;
+
+	#region LIFECYCLE
 
 	private void Awake()
 	{
@@ -25,97 +41,228 @@ public class DungeonController : MonoBehaviour
 
 	private void Start()
 	{
-		if (LocationManager.Instance == null)
-			return;
-
-		LocationManager.Instance.OnLocationChanged += CheckIfDungeon;
+		// 1. Subscribe to location, enemy tracker, and spawner events
+		if (LocationManager.Instance != null)
+			LocationManager.Instance.OnLocationChanged += HandleLocationChanged;
 
 		if (_dungeonEnemyTracker != null)
-			_dungeonEnemyTracker.OnAllEnemiesCleared += StartNextRound;
+		{
+			_dungeonEnemyTracker.OnAllEnemiesCleared += HandleAllEnemiesCleared;
+			_dungeonEnemyTracker.OnEnemyCountChanged += HandleTrackerEnemyCountChanged;
+		}
 
-		// Force a check on startup in case we are already in the dungeon when hitting 'Play'
-		CheckIfDungeon(LocationManager.Instance.CurrentLocation);
+		if (_dungeonSpawner != null)
+		{
+			_dungeonSpawner.OnSpawningCompleted += HandleSpawningCompleted;
+			_dungeonSpawner.OnPendingSpawnCountChanged += HandlePendingSpawnCountChanged;
+		}
+
+		// 2. Check current location on startup in case Play starts inside a dungeon
+		if (LocationManager.Instance != null)
+			HandleLocationChanged(LocationManager.Instance.CurrentLocation);
 	}
 
-	private void OnDisable()
+	private void OnDestroy()
 	{
 		if (LocationManager.Instance != null)
-			LocationManager.Instance.OnLocationChanged -= CheckIfDungeon;
+			LocationManager.Instance.OnLocationChanged -= HandleLocationChanged;
 
 		if (_dungeonEnemyTracker != null)
-			_dungeonEnemyTracker.OnAllEnemiesCleared -= StartNextRound;
+		{
+			_dungeonEnemyTracker.OnAllEnemiesCleared -= HandleAllEnemiesCleared;
+			_dungeonEnemyTracker.OnEnemyCountChanged -= HandleTrackerEnemyCountChanged;
+		}
+
+		if (_dungeonSpawner != null)
+		{
+			_dungeonSpawner.OnSpawningCompleted -= HandleSpawningCompleted;
+			_dungeonSpawner.OnPendingSpawnCountChanged -= HandlePendingSpawnCountChanged;
+		}
 	}
 
-	public event Action OnDungeonStarted;
-	public event Action OnDungeonEnded;
-	public event Action<int> OnRoundStarted;
+	#endregion
 
-	private void CheckIfDungeon(GameLocation newLocation)
+	#region DUNGEON_FLOW
+
+	private void HandleLocationChanged(GameLocationSo newLocation)
 	{
+		if (newLocation == null)
+		{
+			if (_isDungeonActive)
+				StopAndResetDungeon();
+			return;
+		}
+
 		if (dungeonLibrary == null || dungeonLibrary.Count == 0)
 			return;
 
+		// 1. Find a dungeon definition matching the new location
+		DungeonData foundDungeon = dungeonLibrary.Find(d => d != null && d.dungeonLocation == newLocation);
 
-		// 1. Checks if the new location is a dungeon by checking the dungeon library
-		DungeonData foundDungeon = dungeonLibrary.Find(d => d.dungeonLocation == newLocation);
-
-		// 2. If a dungeon is found, check if the associated zone (GameObject) is registered and exists
+		// 2. Start the dungeon if its zone is registered, or stop the active dungeon when leaving
 		if (foundDungeon != null)
 		{
 			if (DungeonZone.Registry.TryGetValue(newLocation, out DungeonZone foundZone))
 			{
-				// 3. If both are found, start the dungeon
+				// Ignore duplicate location notifications for the currently active dungeon
+				if (_isDungeonActive && _currentDungeon == foundDungeon && _currentZone == foundZone)
+					return;
+
+				// Clean up any previous dungeon before entering a different one
+				if (_isDungeonActive)
+					StopAndResetDungeon();
+
 				StartDungeon(foundDungeon, foundZone);
 			} else
 			{
-				Debug.Log($"DungeonController: {newLocation} is a dungeon, but the associated zone is not registered.");
+				Debug.LogWarning($"[DungeonController] {newLocation} is configured as a dungeon, but no DungeonZone is registered.");
+
+				if (_isDungeonActive)
+					StopAndResetDungeon();
 			}
 		} else if (_isDungeonActive)
+		{
 			StopAndResetDungeon();
+		}
 	}
 
 	private void StartDungeon(DungeonData dungeon, DungeonZone zone)
 	{
+		// 1. Initialize dungeon state
 		_currentDungeon = dungeon;
 		_currentZone = zone;
 		_currentRound = 1;
 		_isDungeonActive = true;
 
-		StartCoroutine(BeginRoundRoutine());
-		OnRoundStarted?.Invoke(_currentRound);
+		// 2. Notify listeners that the dungeon has started before dispatching Round 1 state
 		OnDungeonStarted?.Invoke();
+
+		// 3. Begin the first round
+		BeginCurrentRound();
 	}
 
 	private void StopAndResetDungeon()
 	{
-		StopAllCoroutines();
+		// 1. Stop any pending round delay coroutine
+		if (_roundRoutine != null)
+		{
+			StopCoroutine(_roundRoutine);
+			_roundRoutine = null;
+		}
 
+		// 2. Reset dungeon state
 		_isDungeonActive = false;
 		_currentRound = 0;
 		_currentDungeon = null;
 		_currentZone = null;
 
-		_dungeonSpawner.StopSpawning();
-		_dungeonEnemyTracker.ClearDungeon();
+		// 3. Stop spawning, clear tracked enemies, and notify listeners
+		_dungeonSpawner?.StopSpawning();
+		_dungeonEnemyTracker?.ClearDungeon();
+		OnEnemiesRemainingChanged?.Invoke(0);
 		OnDungeonEnded?.Invoke();
 	}
 
-	private void StartNextRound()
-	{
-		if (!_isDungeonActive) return;
+	#endregion
 
-		_currentRound++;
-		Debug.Log($"[DungeonController] All enemies cleared. Starting Round {_currentRound}!");
-		StartCoroutine(BeginRoundRoutine());
+	#region ROUND_CONTROL
+
+	private void BeginCurrentRound()
+	{
+		if (!_isDungeonActive || _currentDungeon == null)
+			return;
+
+		// 1. Calculate total enemies for this round and pre-register the pending count
+		int totalToSpawn = Mathf.Max(
+			1,
+			_currentDungeon.baseEnemyCount + ((_currentRound - 1)*_currentDungeon.enemiesPerRoundScaling));
+
+		_dungeonSpawner?.PrepareRound(totalToSpawn);
+
+		// 2. Notify HUD listeners of the new round and full enemies-remaining count
 		OnRoundStarted?.Invoke(_currentRound);
+		NotifyEnemiesRemainingChanged();
+
+		// 3. Start the pause-aware pre-round delay before spawning Wave 1
+		if (_roundRoutine != null)
+			StopCoroutine(_roundRoutine);
+
+		_roundRoutine = StartCoroutine(BeginRoundRoutine(totalToSpawn));
 	}
 
-	private IEnumerator BeginRoundRoutine()
+	private IEnumerator BeginRoundRoutine(int totalToSpawn)
 	{
-		yield return new WaitForSeconds(_currentDungeon.delayBetweenRounds);
+		// 1. Wait for the inter-round delay while respecting game pause
+		float delay = _currentDungeon != null ? _currentDungeon.delayBetweenRounds : 0f;
+		float elapsed = 0f;
+		while (elapsed < delay)
+		{
+			if (!PauseManager.IsGamePaused)
+				elapsed += Time.deltaTime;
+			yield return null;
+		}
 
-		int totalToSpawn = _currentDungeon.baseEnemyCount + ((_currentRound - 1)*_currentDungeon.enemiesPerRoundScaling);
+		_roundRoutine = null;
 
+		// 2. Guard against the dungeon ending during the delay
+		if (!_isDungeonActive || _currentDungeon == null || _currentZone == null || _dungeonSpawner == null)
+			yield break;
+
+		// 3. Begin spawning waves for the round
 		_dungeonSpawner.StartSpawning(_currentDungeon, _currentZone, _currentRound, totalToSpawn);
 	}
+
+	private void HandleTrackerEnemyCountChanged(int _) => NotifyEnemiesRemainingChanged();
+	private void HandlePendingSpawnCountChanged() => NotifyEnemiesRemainingChanged();
+
+	private void HandleAllEnemiesCleared()
+	{
+		if (!_isDungeonActive)
+			return;
+
+		// Wait until all scheduled waves for this round have finished spawning
+		if (_dungeonSpawner != null && _dungeonSpawner.IsSpawning)
+			return;
+
+		TryAdvanceRound();
+	}
+
+	private void HandleSpawningCompleted(int enemiesSpawned)
+	{
+		if (!_isDungeonActive)
+			return;
+
+		NotifyEnemiesRemainingChanged();
+
+		// Abort the dungeon instead of spinning empty rounds if nothing could spawn
+		if (enemiesSpawned <= 0)
+		{
+			Debug.LogWarning("[DungeonController] Round ended with 0 enemies spawned. Stopping dungeon.");
+			StopAndResetDungeon();
+			return;
+		}
+
+		// Advance immediately if the player already killed every spawned enemy before the final wave ended
+		if (_dungeonEnemyTracker == null || _dungeonEnemyTracker.ActiveEnemyCount == 0)
+			TryAdvanceRound();
+	}
+
+	private void NotifyEnemiesRemainingChanged()
+	{
+		if (!_isDungeonActive)
+			return;
+
+		OnEnemiesRemainingChanged?.Invoke(TotalEnemiesRemaining);
+	}
+
+	private void TryAdvanceRound()
+	{
+		if (!_isDungeonActive)
+			return;
+
+		_currentRound++;
+		BeginCurrentRound();
+	}
+
+	#endregion
 }

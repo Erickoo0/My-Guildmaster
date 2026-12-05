@@ -11,15 +11,20 @@ public class NPCScheduleController : MonoBehaviour
 	private const int WorkStartHour = 8;   // 8:00 AM
 	private const int WorkEndHour = 17;    // 5:00 PM
 	private const int HobbyEndHour = 21;   // 9:00 PM
-
 	private int _lastCheckedHour = -1;
+
 	private NPCController _npcController;
+
 	public State CurrentScheduledState { get; private set; }
+
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
 		_npcController = GetComponent<NPCController>();
 	}
+
+	private void OnEnable() => EventBus.OnWorldTimeChanged += HandleTimeChanged;
 
 	private void Start()
 	{
@@ -28,9 +33,9 @@ public class NPCScheduleController : MonoBehaviour
 			EvaluateCurrentSchedule();
 	}
 
-	private void OnEnable() => EventBus.OnWorldTimeChanged += HandleTimeChanged;
-
 	private void OnDisable() => EventBus.OnWorldTimeChanged -= HandleTimeChanged;
+
+	#endregion
 
 	#region SCHEDULE_EVALUATION
 

@@ -1,84 +1,109 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+/// <summary>
+/// Manages the player's equipped skill slots, input hold tracking, and skill activation checks.
+/// </summary>
 public class SkillControllerPlayer : SkillControllerBase
 {
-	[Header("SkillControllerPlayer Skill Loadout")]
+	[Header("Player Skill Loadout")]
 	[Tooltip("Slot 0: M1, Slot 1: Q, Slot 2: E, Slot 3: R, Slot 4: F")]
 	[SerializeReference, SubclassSelector] private List<PlayerSkillStateBase> _skillSlots = new List<PlayerSkillStateBase>(5);
-	private readonly bool[] _skillKeyHeld = new bool[5];
 
-	[Header("References")]
 	private ControllerPlayer _controllerPlayer;
+	private bool[] _isSkillKeyHeld;
 
 	public IReadOnlyList<PlayerSkillStateBase> SkillSlots => _skillSlots;
+
+	#region LIFECYCLE
 
 	protected override void Awake()
 	{
 		base.Awake();
-
-		// Cache references
 		_controllerPlayer = GetComponent<ControllerPlayer>();
+		_isSkillKeyHeld = new bool[Mathf.Max(5, _skillSlots?.Count ?? 0)];
 	}
 
 	private void Start()
 	{
-		// Loop through Skill Slots and call Setup
-		foreach (PlayerSkillStateBase skillState in SkillSlots)
+		if (_controllerPlayer == null || _skillSlots == null) return;
+
+		foreach (PlayerSkillStateBase skillState in _skillSlots)
 			skillState?.Setup(_controllerPlayer, _controllerPlayer.StateMachine);
 	}
 
 	private void OnDestroy()
 	{
-		// Loop through Skill Slots and call OnDestroy
-		foreach (PlayerSkillStateBase spellState in SkillSlots)
-			spellState?.OnDestroy();
+		if (_skillSlots == null) return;
+
+		foreach (PlayerSkillStateBase skillState in _skillSlots)
+			skillState?.OnDestroy();
 	}
 
+	#endregion
+
+	#region PUBLIC_API
+
 	/// <summary>
-	/// Returns true only if all conditions are met.
-	/// Key is being held down, spell is not on cooldown, the player is not in dash state, and the player has enough mana.
+	/// Updates key hold tracking and enters the requested skill state if placement mode, state, cooldown, and mana checks pass.
 	/// </summary>
 	public void TryTriggerSkill(int skillKeyIndex, InputAction.CallbackContext context)
 	{
-		// Safety Check
-		if (SkillSlots == null || skillKeyIndex < 0 || skillKeyIndex >= SkillSlots.Count || SkillSlots[skillKeyIndex] == null) return;
-
-		// Check if in prop place mode
-		if (PlacementManager.Instance.IsPlacementMode)
+		// 1. Validate slot bounds and controller references
+		if (_skillSlots == null || skillKeyIndex < 0 || skillKeyIndex >= _skillSlots.Count || _skillSlots[skillKeyIndex] == null)
 			return;
 
-		// 1. Track key input state 
-		if (context.started || context.performed) _skillKeyHeld[skillKeyIndex] = true;
-		else if (context.canceled) _skillKeyHeld[skillKeyIndex] = false;
+		// Always clear key-held state on release so entering placement mode cannot leave a slot stuck
+		if (context.canceled)
+		{
+			if (skillKeyIndex < _isSkillKeyHeld.Length)
+				_isSkillKeyHeld[skillKeyIndex] = false;
+			return;
+		}
+
+		// 2. Block skill activation while in prop placement mode
+		if (PlacementManager.Instance != null && PlacementManager.Instance.IsPlacementMode)
+			return;
+
+		// 3. Track held input state and only trigger casts on performed callbacks
+		if ((context.started || context.performed) && skillKeyIndex < _isSkillKeyHeld.Length)
+			_isSkillKeyHeld[skillKeyIndex] = true;
+
 		if (!context.performed) return;
 
-		// 2. Assign the intended skill
-		PlayerSkillStateBase intendedPlayerSkill = SkillSlots[skillKeyIndex];
-		if (intendedPlayerSkill.SkillDataInstance == null) return;
+		// 4. Resolve the intended skill and guard against uninitialized references
+		PlayerSkillStateBase intendedPlayerSkill = _skillSlots[skillKeyIndex];
+		if (intendedPlayerSkill.SkillDataInstance == null || _controllerPlayer?.StateMachine == null)
+			return;
 
-		// 4. Check current player state 
+		// 5. Block casting while dashing or already executing a skill
 		if (_controllerPlayer.StateMachine.CurrentState == _controllerPlayer.DashState ||
 			_controllerPlayer.StateMachine.CurrentState is PlayerSkillStateBase)
 			return;
 
-		// 3. Check localized cooldown of intended skill
+		// 6. Check skill cooldown and mana cost
 		if (IsSkillOnCooldown(intendedPlayerSkill.SkillDataInstance.ID, intendedPlayerSkill.SkillDataInstance.Cooldown))
 			return;
 
-		// 5. Check mana
-		if (_controllerPlayer.StatProvider.EntityMana == null
-			|| !_controllerPlayer.StatProvider.EntityMana.HasEnoughMp(intendedPlayerSkill.MpCost))
+		Mana entityMana = _controllerPlayer.StatProvider?.EntityMana;
+		if (entityMana == null || !entityMana.HasEnoughMp(intendedPlayerSkill.MpCost))
 			return;
 
-		// 5. Execute Spell
+		// 7. Transition into the skill state
 		intendedPlayerSkill.CurrentSlotIndex = skillKeyIndex;
 		_controllerPlayer.StateMachine.ChangeState(intendedPlayerSkill);
 	}
 
+	/// <summary>
+	/// Returns true while the input bound to the given skill slot index is held down.
+	/// </summary>
 	public bool IsSkillKeyHeld(int skillKeyIndex)
 	{
-		if (skillKeyIndex < 0 || skillKeyIndex >= _skillKeyHeld.Length) return false;
-		return _skillKeyHeld[skillKeyIndex];
+		if (_isSkillKeyHeld == null || skillKeyIndex < 0 || skillKeyIndex >= _isSkillKeyHeld.Length)
+			return false;
+
+		return _isSkillKeyHeld[skillKeyIndex];
 	}
+
+	#endregion
 }

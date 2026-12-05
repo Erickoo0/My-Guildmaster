@@ -1,38 +1,35 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.Events;
 /// <summary>
-/// Generic interactable component for all prop objects
-/// Hooks into UnityEvents to easily assign responses in the inspector.
+/// Generic interactable component for world props that invokes Inspector-bound <see cref="UnityEvent"/> callbacks.
 /// </summary>
 public class InteractableProp : MonoBehaviour, IInteractable, IInteractionPointProvider
 {
-	[SerializeField] private bool isInteractable = true;
+	[Header("References")]
 	[Tooltip("Optional. If null, will use the object's transform position.")]
 	[SerializeField] private Transform interactionPoint;
+
+	[Header("Settings")]
+	[SerializeField] private bool isInteractable = true;
 	[Tooltip("The method to call when the object is interacted with.")]
 	[SerializeField] private UnityEvent onInteract;
 
 	public bool CanInteract() => isInteractable;
 
+	/// <summary>
+	/// Invokes the configured interaction event when interaction is allowed.
+	/// </summary>
 	public void Interact(ControllerPlayer controllerPlayer)
 	{
 		if (!CanInteract()) return;
-		onInteract?.Invoke(); // Triggers whatever functionality is hooked up in the Unity Editor
+		onInteract?.Invoke();
 	}
 
-	public Vector2 GetInteractionPoint()
-	{
-		if (interactionPoint != null)
-			return interactionPoint.position;
-
-		return transform.position;
-	}
+	public Vector2 GetInteractionPoint() =>
+		interactionPoint != null ? interactionPoint.position : transform.position;
 
 	/// <summary>
-	/// Used to set the interactable state of the object.
+	/// Enables or disables player interaction with this prop.
 	/// </summary>
-	public void SetInteractable(bool value)
-	{
-		isInteractable = value;
-	}
+	public void SetInteractable(bool value) => isInteractable = value;
 }

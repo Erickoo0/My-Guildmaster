@@ -1,5 +1,8 @@
 using System;
 using UnityEngine;
+/// <summary>
+/// Combat requirement that checks whether the context mob's current target is within the configured distance range.
+/// </summary>
 [Serializable]
 public class RequirementTargetRange : Requirement
 {
@@ -8,16 +11,18 @@ public class RequirementTargetRange : Requirement
 
 	public override bool IsMet(GameObject context = null)
 	{
-		// Safety Check
-		if (context == null) return false;
+		if (context == null)
+			return false;
 
-		// 1. Check if the context is a mob
-		if (!context.TryGetComponent(out ControllerEntity mob)) return false;
+		// 1. Verify the context represents an entity controller
+		if (!context.TryGetComponent(out ControllerEntity mob))
+			return false;
 
-		// 2. Check Target Validation
-		if (mob.CurrentTarget == null) return false;
+		// 2. Ensure the entity currently has an active target
+		if (mob.CurrentTarget == null)
+			return false;
 
-		// 3. Perform range check
+		// 3. Check whether the target lies within the configured range bounds
 		float distanceToTarget = Vector2.Distance(mob.transform.position, mob.CurrentTarget.transform.position);
 		return distanceToTarget >= minimumRange && distanceToTarget <= maximumRange;
 	}

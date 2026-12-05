@@ -18,13 +18,15 @@ public class WorkerAssignedPanelUI : MonoBehaviour
 
 	private IWorkerStation _boundStation;
 
+	#region LIFECYCLE
+
 	private void OnEnable()
 	{
-		// 1. Subscribe to worker and station registry updates via EventBus
-		EventBus.OnWorkerDataChanged += RefreshUI;
+		// Subscribe to worker and station registry updates via EventBus
+		EventBus.OnWorkerDataChanged += HandleWorkerDataChanged;
 		EventBus.OnWorkerStationRegistryChanged += HandleRegistryChanged;
 
-		// 2. Auto-bind for global stations or refresh the already-bound local station
+		// Auto-bind for global stations or refresh the already-bound local station
 		if (_boundStation == null && _autobindStationType != WorkerAssignmentType.None)
 			BindStationByType(_autobindStationType);
 		else
@@ -33,11 +35,13 @@ public class WorkerAssignedPanelUI : MonoBehaviour
 
 	private void OnDisable()
 	{
-		EventBus.OnWorkerDataChanged -= RefreshUI;
+		EventBus.OnWorkerDataChanged -= HandleWorkerDataChanged;
 		EventBus.OnWorkerStationRegistryChanged -= HandleRegistryChanged;
 	}
 
-	#region BINDING
+	#endregion
+
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Binds this panel to a specific world station instance (used by local stations such as Alchemy).
@@ -68,29 +72,6 @@ public class WorkerAssignedPanelUI : MonoBehaviour
 		_boundStation = null;
 		RefreshUI();
 	}
-
-	private void HandleRegistryChanged()
-	{
-		bool isCurrentStationValid = WorkerStationRegistry.Instance != null
-			&& WorkerStationRegistry.Instance.IsStationRegistered(_boundStation);
-
-		// 1. For auto-bound global stations, only re-bind if we do not currently have a valid station
-		if (_autobindStationType != WorkerAssignmentType.None)
-		{
-			if (!isCurrentStationValid)
-				BindStationByType(_autobindStationType);
-
-			return;
-		}
-
-		// 2. For directly bound local stations, unbind if the station was destroyed or unregistered
-		if (_boundStation != null && !isCurrentStationValid)
-			UnbindStation();
-	}
-
-	#endregion
-
-	#region UI
 
 	/// <summary>
 	/// Rebuilds assigned worker slots, empty capacity slots, title, and capacity display.
@@ -132,6 +113,31 @@ public class WorkerAssignedPanelUI : MonoBehaviour
 			for (int i = 0; i < emptySlotCount; i++)
 				Instantiate(_emptySlotPrefab, _workerAssignedSlotContainer);
 		}
+	}
+
+	#endregion
+
+	#region PRIVATE_HELPERS
+
+	private void HandleWorkerDataChanged() => RefreshUI();
+
+	private void HandleRegistryChanged()
+	{
+		bool isCurrentStationValid = WorkerStationRegistry.Instance != null
+			&& WorkerStationRegistry.Instance.IsStationRegistered(_boundStation);
+
+		// For auto-bound global stations, only re-bind if we do not currently have a valid station
+		if (_autobindStationType != WorkerAssignmentType.None)
+		{
+			if (!isCurrentStationValid)
+				BindStationByType(_autobindStationType);
+
+			return;
+		}
+
+		// For directly bound local stations, unbind if the station was destroyed or unregistered
+		if (_boundStation != null && !isCurrentStationValid)
+			UnbindStation();
 	}
 
 	private void ClearSlots()

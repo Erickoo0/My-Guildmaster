@@ -2,9 +2,9 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 /// <summary>
-/// Handles displaying a single required AlchemyResourceSlotUI in the alchemy menu
+/// Displays a single required ingredient slot in the alchemy station menu and supplies hover tooltip data.
 /// </summary>
-public class AlchemyResourceSlotUI : MonoBehaviour
+public class AlchemyResourceSlotUI : MonoBehaviour, ITooltipTarget
 {
 	[Header("References")]
 	[SerializeField] private Image _icon;
@@ -12,21 +12,39 @@ public class AlchemyResourceSlotUI : MonoBehaviour
 	[SerializeField] private TextMeshProUGUI _amount;
 
 	public ItemDataSo ResourceData { get; private set; }
+	public bool HasTooltipData => ResourceData != null;
+	public string TooltipTitle => ResourceData != null ? ResourceData.ItemName : string.Empty;
+	public string TooltipDescription => ResourceData != null ? ResourceData.ItemDescription : string.Empty;
 
+	/// <summary>
+	/// Populates the required ingredient's icon, name, and owned/required count.
+	/// </summary>
 	public void Setup(ItemDataSo itemData, int requiredAmount, int currentAmount)
 	{
 		ResourceData = itemData;
+		if (itemData == null)
+			return;
 
-		_icon.sprite = itemData.ItemIcon[0];
-		_name.text = itemData.ItemName;
+		// 1. Apply the ingredient icon and display name
+		if (_icon != null)
+			_icon.sprite = itemData.PrimaryIcon;
 
-		string colorTag = currentAmount >= requiredAmount ? "<color=#ffffff>" : "<color=#ff4444>";
-		_amount.text = $"{colorTag}{currentAmount} / {requiredAmount}</color>";
+		if (_name != null)
+		{
+			_name.text = itemData.ItemName;
+			// Force TextMeshPro to calculate the updated text bounds before rebuilding layout
+			_name.ForceMeshUpdate();
+		}
 
-		// 1. Force TextMeshPro to instantly calculate the height of the new text
-		_name.ForceMeshUpdate();
+		// 2. Format the owned versus required count with availability color coding
+		if (_amount != null)
+		{
+			string colorTag = currentAmount >= requiredAmount ? "<color=#ffffff>" : "<color=#ff4444>";
+			_amount.text = $"{colorTag}{currentAmount} / {requiredAmount}</color>";
+		}
 
-		// 2. Force the Layout Group to rebuild the spacing right now, instead of waiting for the next frame
-		LayoutRebuilder.ForceRebuildLayoutImmediate(GetComponent<RectTransform>());
+		// 3. Rebuild layout immediately so dynamic text bounds take effect
+		if (TryGetComponent(out RectTransform rectTransform))
+			LayoutRebuilder.ForceRebuildLayoutImmediate(rectTransform);
 	}
 }

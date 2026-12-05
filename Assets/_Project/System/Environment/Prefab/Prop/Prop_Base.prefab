@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 9080155588698329965}
   - component: {fileID: 2628203806090008378}
   - component: {fileID: 2351277226227970697}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Prop_Base
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -80,7 +80,7 @@ SpriteRenderer:
   m_LightmapParameters: {fileID: 0}
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: -2028734109
-  m_SortingLayer: 4
+  m_SortingLayer: 3
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 0}
