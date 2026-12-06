@@ -15,6 +15,10 @@ public class WorkerRecruitSlotUI : MonoBehaviour
 	[SerializeField] private TextMeshProUGUI _salary;
 	[SerializeField] private TextMeshProUGUI _sustenanceRequired;
 	[SerializeField] private Button _slotButton;
+	[SerializeField] private UIFeedbackButton _uiFeedbackButton;
+	Action<WorkerHired> _onSlotSelected;
+
+	private WorkerHired _workerHired;
 
 	private void OnDestroy()
 	{
@@ -39,7 +43,16 @@ public class WorkerRecruitSlotUI : MonoBehaviour
 		_sustenanceRequired.text = $"{workerHired.SustenanceRequiredPerDay}";
 
 		// 2. Wire slot selection callback
+		_workerHired = workerHired;
+		_onSlotSelected = onSlotSelected;
 		_slotButton.onClick.RemoveAllListeners();
-		_slotButton.onClick.AddListener(() => onSlotSelected?.Invoke(workerHired));
+		_slotButton.onClick.AddListener(OnButtonClick);
+	}
+
+	private void OnButtonClick()
+	{
+		_uiFeedbackButton.PlaySuccessPunch();
+		_onSlotSelected?.Invoke(_workerHired);
+
 	}
 }

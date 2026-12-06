@@ -145,8 +145,9 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 
 		// 2. Spring back to hover scale if the pointer is still over the button, otherwise return to base scale
 		bool shouldReturnToHover = _isHovered && _enableHoverScale && CanAnimatePointerFeedback();
+		TweenCallback onComplete = _isHovered ? null : () => SetSortOverride(false, 0); // Only call if not hovering
 		Vector3 targetScale = shouldReturnToHover ? _baseScale*_hoverScale : _baseScale;
-		AnimateScale(targetScale, _releaseDuration, Ease.OutBack, _releaseOvershoot, onComplete: () => SetSortOverride(false, 0));
+		AnimateScale(targetScale, _releaseDuration, Ease.OutBack, _releaseOvershoot, onComplete: onComplete);
 	}
 
 	#endregion
