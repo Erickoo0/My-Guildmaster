@@ -16,6 +16,11 @@ public class WorkerHiredSlotUI : MonoBehaviour
 	[SerializeField] private TextMeshProUGUI _assignment;
 	[SerializeField] private TextMeshProUGUI _status;
 	[SerializeField] private Button _slotButton;
+	[SerializeField] private UIFeedbackButton _uiFeedbackButton;
+	[SerializeField] private UIFeedbackHighlight _uiFeedbackHighlight;
+
+	private Action<WorkerHired> _onSlotSelected;
+	private WorkerHired _workerHired;
 
 	private void OnDestroy()
 	{
@@ -31,6 +36,9 @@ public class WorkerHiredSlotUI : MonoBehaviour
 		if (workerHired == null)
 			return;
 
+		_workerHired = workerHired;
+		_onSlotSelected = onSlotSelected;
+
 		// 1. Populate identity and stats
 		_workerPortrait.sprite = workerHired.WorkerPortrait;
 		_workerName.text = workerHired.WorkerName;
@@ -45,6 +53,23 @@ public class WorkerHiredSlotUI : MonoBehaviour
 
 		// 3. Wire slot selection callback
 		_slotButton.onClick.RemoveAllListeners();
-		_slotButton.onClick.AddListener(() => onSlotSelected?.Invoke(workerHired));
+		_slotButton.onClick.AddListener(OnButtonClick);
+	}
+
+	/// <summary>
+	/// Restore highlight state after list rebuilds
+	/// </summary>
+	public void SelectVisual(bool instant = false)
+	{
+		if (_uiFeedbackHighlight != null)
+			_uiFeedbackHighlight.SelectSlot(instant);
+	}
+
+	private void OnButtonClick()
+	{
+		if (_uiFeedbackButton != null)
+			_uiFeedbackButton.PlaySuccessPunch();
+
+		_onSlotSelected?.Invoke(_workerHired);
 	}
 }

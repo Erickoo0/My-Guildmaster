@@ -64,7 +64,9 @@ public class WorkerUI : MonoBehaviour
 
 	private readonly MenuType _menuType = MenuType.Worker;
 	private WorkerUITab _currentTab = WorkerUITab.Recruits;
+	private UISelectionGroup _recruitsContainerSelectionGroup;
 	private WorkerHired _selectedWorker;
+	private UISelectionGroup _workerContainerSelectionGroup;
 
 	/// <summary>
 	/// Tabs available inside the Worker Menu UI.
@@ -75,6 +77,12 @@ public class WorkerUI : MonoBehaviour
 
 	private void Start()
 	{
+		if (_recruitsContainerSelectionGroup == null && _recruitSlotContainer != null)
+			_recruitsContainerSelectionGroup = _recruitSlotContainer.GetComponent<UISelectionGroup>();
+
+		if (_workerContainerSelectionGroup == null && _workerSlotContainer != null)
+			_workerContainerSelectionGroup = _workerSlotContainer.GetComponent<UISelectionGroup>();
+
 		// 1. Subscribe to EventBus notifications
 		EventBus.OnMenuToggleRequested += HandleMenuToggle;
 		EventBus.OnTotalSustenanceChanged += HandleTotalSustenanceChanged;
@@ -236,12 +244,17 @@ public class WorkerUI : MonoBehaviour
 		if (_recruitSlotContainer == null || _recruitSlotPrefab == null)
 			return;
 
+		_recruitsContainerSelectionGroup?.ClearSelection(instant: true);
 		ClearSlots(_recruitSlotContainer);
 
 		foreach (WorkerHired workerData in WorkerManager.Instance.RecruitPoolList)
 		{
 			WorkerRecruitSlotUI recruitSlotUI = Instantiate(_recruitSlotPrefab, _recruitSlotContainer);
 			recruitSlotUI.Setup(workerData, SelectWorker);
+
+			// Restore slot highlight silently if this recruit was selected before refresh
+			if (_currentTab == WorkerUITab.Recruits && workerData == _selectedWorker)
+				recruitSlotUI.SelectVisual(true);
 		}
 	}
 
@@ -250,12 +263,16 @@ public class WorkerUI : MonoBehaviour
 		if (_workerSlotContainer == null || _workerSlotPrefab == null)
 			return;
 
+		_workerContainerSelectionGroup?.ClearSelection(true);
 		ClearSlots(_workerSlotContainer);
 
 		foreach (WorkerHired workerData in WorkerManager.Instance.HiredWorkersList)
 		{
 			WorkerHiredSlotUI workerSlotUI = Instantiate(_workerSlotPrefab, _workerSlotContainer);
 			workerSlotUI.Setup(workerData, SelectWorker);
+
+			if (_currentTab == WorkerUITab.Workers && workerData == _selectedWorker)
+				workerSlotUI.SelectVisual(true);
 		}
 	}
 
@@ -351,6 +368,8 @@ public class WorkerUI : MonoBehaviour
 	private void ClearWorkerDetails()
 	{
 		_selectedWorker = null;
+		_recruitsContainerSelectionGroup.ClearSelection(true);
+		_workerContainerSelectionGroup.ClearSelection(true);
 
 		// 1. Reset recruit details panel
 		_recruitPortrait.sprite = null;

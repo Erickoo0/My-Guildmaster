@@ -1,33 +1,97 @@
 using DG.Tweening;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 /// <summary>
 /// Adds a visual highlight state (border highlight, background tint, gentle punch) for any selectable UI slots.
 /// </summary>
-public class UIFeedbackHighlight : MonoBehaviour
+public class UIFeedbackHighlight : MonoBehaviour, IPointerClickHandler
 {
 	[Header("References")]
 	[SerializeField] private Image _highlightImage;
 	[Tooltip("Background tint that swaps between normal and selected colors.")]
 	[SerializeField] private Image _backgroundTintedImage;
 
+	[Header("Selection Settings")]
+	[SerializeField] private bool _selectOnClick = true;
+
 	[Header("Visual Settings")]
-	[SerializeField, Range(0f, 1f)] private float _selectedHighlightAlpha;
-	[SerializeField] private float _fadeDuration;
+	[SerializeField, Range(0f, 1f)] private float _selectedHighlightAlpha = 1f;
+	[SerializeField, Min(0.01f)] private float _fadeDuration = 0.2f;
 	[SerializeField] private Color _normalBackgroundTint = Color.white;
 	[SerializeField] private Color _selectedBackgroundTint = new Color(1f, 0.95f, 0.82f, 1f);
-	private Tween _backgroundTintTween;
 
+	private Tween _backgroundTintTween;
+	private Button _button;
 	private Tween _highlightTween;
 
 	private bool _isInitialized;
 	private bool _isSelected;
-	private Tween _punchTween;
+	private UISelectionGroup _selectionGroup;
 
+	#region EVENT_HANDLERS
+
+	public void OnPointerClick(PointerEventData eventData)
+	{
+		if (!_selectOnClick || eventData.button != PointerEventData.InputButton.Left)
+			return;
+
+		InitializeBaseState();
+
+		// 1. Do nothing if button is not interactable
+		if (_button != null && !_button.interactable)
+			return;
+
+		// 2. Select the slot
+		SelectSlot(instant: false);
+	}
+
+	#endregion
+
+	#region UNITY_LIFECYCLE
+
+	private void Awake()
+	{
+		InitializeBaseState();
+	}
+
+	private void OnEnable()
+	{
+		// Snap visuals on reopen so a tab closed mid-fade never stays stuck at partial alpha
+		if (_isInitialized)
+			ApplyVisualsImmediate();
+	}
+
+	private void OnDisable()
+	{
+		KillActiveTweens();
+	}
+
+	private void OnDestroy()
+	{
+		KillActiveTweens();
+		if (_selectionGroup != null)
+			_selectionGroup.NotifySlotDestroyed(this);
+	}
+
+	#endregion
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Updates this slot's visual selection state.
+	/// Selects this slot through <see cref"UISelectionGroup"/> and unselects previous selected slot.
+	/// </summary>
+	public void SelectSlot(bool instant = false)
+	{
+		InitializeBaseState();
+
+		if (_selectionGroup != null)
+			_selectionGroup.SelectSlot(this, instant);
+		else
+			SetSelected(true, instant);
+	}
+
+	/// <summary>
+	/// Updates this slot's visual selection state (Twseen and Selection Highlight).
 	/// Pass <paramref name="instant"/> = true during list rebuilds to avoid re-playing selection animations on refresh.
 	/// </summary>
 	public void SetSelected(bool isSelected, bool instant = false)
@@ -74,31 +138,18 @@ public class UIFeedbackHighlight : MonoBehaviour
 
 	#endregion
 
-	#region UNITY_LIFECYCLE
-
-	private void Awake()
-	{
-		InitializeBaseState();
-	}
-
-	private void OnDisable()
-	{
-		KillActiveTweens();
-	}
-
-	private void OnDestroy()
-	{
-		KillActiveTweens();
-	}
-
-	#endregion
-
 	#region HELPERS
 
 	private void InitializeBaseState()
 	{
 		if (_isInitialized)
 			return;
+
+		if (_button == null)
+			_button = GetComponent<Button>();
+
+		if (_selectionGroup == null)
+			_selectionGroup = GetComponentInParent<UISelectionGroup>(true);
 
 		ApplyVisualsImmediate();
 		_isInitialized = true;

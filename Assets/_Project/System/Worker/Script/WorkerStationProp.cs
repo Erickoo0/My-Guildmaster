@@ -108,7 +108,7 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Adds a worker to this station if capacity allows. Should be invoked through WorkerManager/WorkerHired.
+	/// Adds a worker to this station if capacity allows. Should be invoked through WorkerManager/_workerHired.
 	/// </summary>
 	public bool AssignWorker(WorkerHired worker)
 	{
@@ -120,7 +120,7 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 	}
 
 	/// <summary>
-	/// Removes a worker from this station. Should be invoked through WorkerManager/WorkerHired.
+	/// Removes a worker from this station. Should be invoked through WorkerManager/_workerHired.
 	/// </summary>
 	public bool UnassignWorker(WorkerHired worker)
 	{

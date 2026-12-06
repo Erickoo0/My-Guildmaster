@@ -16,8 +16,9 @@ public class WorkerRecruitSlotUI : MonoBehaviour
 	[SerializeField] private TextMeshProUGUI _sustenanceRequired;
 	[SerializeField] private Button _slotButton;
 	[SerializeField] private UIFeedbackButton _uiFeedbackButton;
-	Action<WorkerHired> _onSlotSelected;
+	[SerializeField] private UIFeedbackHighlight _uiFeedbackHighlight;
 
+	private Action<WorkerHired> _onSlotSelected;
 	private WorkerHired _workerHired;
 
 	private void OnDestroy()
@@ -34,6 +35,9 @@ public class WorkerRecruitSlotUI : MonoBehaviour
 		if (workerHired == null)
 			return;
 
+		_workerHired = workerHired;
+		_onSlotSelected = onSlotSelected;
+
 		// 1. Populate recruit visuals and stat labels
 		_workerPortrait.sprite = workerHired.WorkerPortrait;
 		_workerName.text = workerHired.WorkerName;
@@ -43,16 +47,24 @@ public class WorkerRecruitSlotUI : MonoBehaviour
 		_sustenanceRequired.text = $"{workerHired.SustenanceRequiredPerDay}";
 
 		// 2. Wire slot selection callback
-		_workerHired = workerHired;
-		_onSlotSelected = onSlotSelected;
 		_slotButton.onClick.RemoveAllListeners();
 		_slotButton.onClick.AddListener(OnButtonClick);
 	}
 
+	/// <summary>
+	/// Restore highlight state after list rebuilds
+	/// </summary>
+	public void SelectVisual(bool instant = false)
+	{
+		if (_uiFeedbackHighlight != null)
+			_uiFeedbackHighlight.SelectSlot(instant);
+	}
+
 	private void OnButtonClick()
 	{
-		_uiFeedbackButton.PlaySuccessPunch();
-		_onSlotSelected?.Invoke(_workerHired);
+		if (_uiFeedbackButton != null)
+			_uiFeedbackButton.PlaySuccessPunch();
 
+		_onSlotSelected?.Invoke(_workerHired);
 	}
 }
