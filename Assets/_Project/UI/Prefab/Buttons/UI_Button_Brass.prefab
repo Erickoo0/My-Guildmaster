@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 4736366893122493638}
   - component: {fileID: 3716830499518219437}
   - component: {fileID: 1735926284672244394}
+  - component: {fileID: 4953256240694796264}
   m_Layer: 5
   m_Name: UI_Button_Brass
   m_TagString: Untagged
@@ -75,3 +76,50 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &4953256240694796264
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3024903795944335627}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 387f9b2ffda4c054183cb67893b823a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UIFeedbackButton
+  _targetVisual: {fileID: 0}
+  _hoverBorder: {fileID: 0}
+  _button: {fileID: 0}
+  _enableHoverScale: 1
+  _hoverScale: 1.06
+  _hoverEnterDuration: 0.12
+  _hoverExitDuration: 0.1
+  _hoverOvershoot: 1.3
+  _hoverBorderAlpha: 1
+  _pressScale: 0.94
+  _pressDuration: 0.06
+  _releaseDuration: 0.15
+  _releaseOvershoot: 1.4
+  _shakeDuration: 0.2
+  _shakeStrengthX: 6
+  _shakeVibrato: 18
+  _punchStrength: 0.1
+  _punchDuration: 0.2
+  _playBurstOnClick: 0
+  _useCustomBurstPreset: 0
+  _customBurstPreset:
+    ParticleSprites: []
+    ColorMin: {r: 1, g: 0.94, b: 0.72, a: 1}
+    ColorMax: {r: 1, g: 1, b: 1, a: 1}
+    Count: 7
+    ParticleSize: 16
+    MinDistance: 35
+    MaxDistance: 85
+    VerticalBias: 15
+    MinLifetime: 0.35
+    MaxLifetime: 0.55
+    StartScale: 1
+    EndScale: 0.25
+  _bringToFrontOnHover: 1
+  _hoverSortingOrder: 10

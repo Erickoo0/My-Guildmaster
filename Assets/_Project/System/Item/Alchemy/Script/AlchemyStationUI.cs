@@ -29,14 +29,27 @@ public class AlchemyStationUI : MonoBehaviour
 
 	private readonly List<GameObject> _activeResourceSlotsList = new List<GameObject>();
 	private readonly List<AlchemyRecipeSlotUI> _recipeSlotsList = new List<AlchemyRecipeSlotUI>();
+
+	private UIFeedbackButton _brewButtonFeedback;
 	private AlchemyStationManager _currentAlchemyStation;
+	private UISelectionGroup _recipeSelectionGroup;
 	private ItemDataSo _selectedRecipe;
+	private UIFeedbackSpawnStaggered _uiFeedbackSpawnStaggered;
 
 	#region UNITY_LIFECYCLE
 
 	private void Start()
 	{
-		// 1. Subscribe to EventBus, inventory, and button events
+		// 1. Cache optional UI juice components
+		if (_brewButton != null)
+			_brewButtonFeedback = _brewButton.GetComponent<UIFeedbackButton>();
+
+		if (_recipeSlotContainer != null)
+			_recipeSelectionGroup = _recipeSlotContainer.GetComponent<UISelectionGroup>();
+
+		_uiFeedbackSpawnStaggered = GetComponent<UIFeedbackSpawnStaggered>();
+
+		// 2. Subscribe to EventBus, inventory, and button events
 		EventBus.OnAlchemyStationOpenRequested += HandleStationOpened;
 		EventBus.OnMenuClosed += HandleMenuClosed;
 		EventBus.OnAlchemyRecipeUnlocked += HandleRecipeUnlocked;
@@ -47,14 +60,14 @@ public class AlchemyStationUI : MonoBehaviour
 		if (_brewButton != null)
 			_brewButton.onClick.AddListener(HandleBrewButtonClicked);
 
-		// 2. Populate initially unlocked alchemy recipes
+		// 3. Populate initially unlocked alchemy recipes
 		if (AlchemyRecipeManager.Instance != null)
 		{
 			foreach (ItemDataSo recipe in AlchemyRecipeManager.Instance.UnlockedRecipesList)
 				CreateRecipeSlotUI(recipe);
 		}
 
-		// 3. Reset item detail display
+		// 4. Reset item detail display
 		ClearItemDetails();
 	}
 
@@ -146,11 +159,15 @@ public class AlchemyStationUI : MonoBehaviour
 		if (_workerAssignedPanelUI != null)
 			_workerAssignedPanelUI.BindStation(_currentAlchemyStation.WorkerStation);
 
-		// 5. Open the menu and refresh recipe details
-		if (!_menuPanel.activeSelf)
+		// 5. Open the menu, refresh details, and stagger recipe slot entrance
+		bool wasClosed = !_menuPanel.activeSelf;
+		if (wasClosed)
 			EventBus.RequestOpenMenu(_menuPanel);
 
 		RefreshItemDetails();
+
+		if (wasClosed)
+			_uiFeedbackSpawnStaggered?.PlayEntranceFromContainer(_recipeSlotContainer);
 	}
 
 	private void HandleMenuClosed(GameObject closedMenu)
@@ -161,8 +178,19 @@ public class AlchemyStationUI : MonoBehaviour
 
 	private void HandleBrewButtonClicked()
 	{
-		if (_selectedRecipe != null && _currentAlchemyStation != null)
-			_currentAlchemyStation.TryBrew(_selectedRecipe);
+		// 1. Validate selected recipe and bound station
+		if (_selectedRecipe == null || _currentAlchemyStation == null)
+		{
+			_brewButtonFeedback?.PlayErrorShake(emitParticles: true);
+			return;
+		}
+
+		// 2. Attempt to start brewing and trigger matching tactile + particle feedback
+		bool started = _currentAlchemyStation.TryBrew(_selectedRecipe);
+		if (started)
+			_brewButtonFeedback?.PlaySuccessPunch(emitParticles: true);
+		else
+			_brewButtonFeedback?.PlayErrorShake(emitParticles: true);
 	}
 
 	#endregion
@@ -191,7 +219,10 @@ public class AlchemyStationUI : MonoBehaviour
 		foreach (GameObject resourceSlotUI in _activeResourceSlotsList)
 		{
 			if (resourceSlotUI != null)
+			{
+				resourceSlotUI.SetActive(false);
 				Destroy(resourceSlotUI);
+			}
 		}
 		_activeResourceSlotsList.Clear();
 
@@ -251,6 +282,7 @@ public class AlchemyStationUI : MonoBehaviour
 	private void ClearItemDetails()
 	{
 		_selectedRecipe = null;
+		_recipeSelectionGroup?.ClearSelection(instant: true);
 		_itemIcon.color = Color.clear;
 		_itemName.text = "";
 		_itemDescription.text = "";

@@ -10,8 +10,21 @@ public class AlchemyRecipeSlotUI : MonoBehaviour, ITooltipTarget
 	[Header("References")]
 	[SerializeField] private Image _itemIcon;
 	[SerializeField] private Button _recipeButton;
+	[SerializeField] private UIFeedbackButton _uiFeedbackButton;
 
 	public ItemDataSo RecipeData { get; private set; }
+
+	private void Awake()
+	{
+		if (_uiFeedbackButton == null)
+			_uiFeedbackButton = _recipeButton != null ? _recipeButton.GetComponent<UIFeedbackButton>() : GetComponent<UIFeedbackButton>();
+	}
+
+	private void OnDestroy()
+	{
+		if (_recipeButton != null)
+			_recipeButton.onClick.RemoveAllListeners();
+	}
 	public bool HasTooltipData => RecipeData != null;
 	public string TooltipTitle => RecipeData != null ? RecipeData.ItemName : string.Empty;
 	public string TooltipDescription => RecipeData != null ? RecipeData.ItemDescription : string.Empty;
@@ -33,11 +46,15 @@ public class AlchemyRecipeSlotUI : MonoBehaviour, ITooltipTarget
 			if (_itemIcon != null)
 				_itemIcon.sprite = recipeData.PrimaryIcon;
 
-			// 3. Hook up the recipe selection click listener
+			// 3. Hook up the recipe selection click listener without particle emission
 			if (_recipeButton != null)
 			{
 				_recipeButton.onClick.RemoveAllListeners();
-				_recipeButton.onClick.AddListener(() => OnRecipeSelected?.Invoke(this, RecipeData));
+				_recipeButton.onClick.AddListener(() =>
+				{
+					_uiFeedbackButton?.PlaySuccessPunch(emitParticles: false);
+					OnRecipeSelected?.Invoke(this, RecipeData);
+				});
 			}
 		}
 	}

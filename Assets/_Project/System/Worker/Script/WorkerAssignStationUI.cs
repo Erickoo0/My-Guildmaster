@@ -10,6 +10,13 @@ public class WorkerAssignStationUI : MonoBehaviour
 	[Header("References")]
 	[SerializeField] private TextMeshProUGUI _stationName;
 	[SerializeField] private Button _stationButton;
+	[SerializeField] private UIFeedbackButton _uiFeedbackButton;
+
+	private void Awake()
+	{
+		if (_uiFeedbackButton == null)
+			_uiFeedbackButton = _stationButton != null ? _stationButton.GetComponent<UIFeedbackButton>() : GetComponent<UIFeedbackButton>();
+	}
 
 	private void OnDestroy()
 	{
@@ -31,8 +38,15 @@ public class WorkerAssignStationUI : MonoBehaviour
 		_stationName.text = $"{station.StationDisplayName}{suffix}";
 
 		// 2. Disable selection if station is full or worker is already assigned here
+		if (_stationButton == null)
+			return;
+
 		_stationButton.interactable = !isFull && !isAlreadyAssignedHere;
 		_stationButton.onClick.RemoveAllListeners();
-		_stationButton.onClick.AddListener(() => onSelected?.Invoke(station));
+		_stationButton.onClick.AddListener(() =>
+		{
+			_uiFeedbackButton?.PlaySuccessPunch(emitParticles: false);
+			onSelected?.Invoke(station);
+		});
 	}
 }

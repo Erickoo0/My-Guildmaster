@@ -23,6 +23,7 @@ public class ResearchNodeUI : MonoBehaviour
 	[SerializeField] private Image _icon;
 	[SerializeField] private TextMeshProUGUI _displayName;
 	[SerializeField] private Image _tint;
+	[SerializeField] private UIFeedbackButton _uiFeedbackButton;
 
 	[Header("State Colors")]
 	[SerializeField] private Color _colorLocked = new Color(0.45f, 0.45f, 0.45f, 0.2f);
@@ -35,6 +36,12 @@ public class ResearchNodeUI : MonoBehaviour
 	private ResearchNode _researchNode;
 
 	#region LIFECYCLE
+
+	private void Awake()
+	{
+		if (_uiFeedbackButton == null)
+			_uiFeedbackButton = _button != null ? _button.GetComponent<UIFeedbackButton>() : GetComponent<UIFeedbackButton>();
+	}
 
 	private void OnDestroy()
 	{
@@ -150,6 +157,7 @@ public class ResearchNodeUI : MonoBehaviour
 		if (_researchNode == null)
 			return;
 
+		_uiFeedbackButton?.PlaySuccessPunch(emitParticles: false);
 		_onResearchNodeSelected?.Invoke(_researchNode);
 	}
 

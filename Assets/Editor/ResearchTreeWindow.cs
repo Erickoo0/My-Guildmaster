@@ -4,10 +4,10 @@ using UnityEngine;
 public class ResearchTreeWindow : EditorWindow
 {
 
-	private readonly Vector2 CANVAS_SIZE = new Vector2(1300f, 585f);
+	private readonly Vector2 CANVAS_SIZE = new Vector2(548f, 702f);
 	private readonly float GRID_SNAP = 10f;
 	// --- UI DIMENSION SETTINGS ---
-	private readonly Vector2 NODE_SIZE = new Vector2(40f, 40f); // Widened slightly to fit Research names
+	private readonly Vector2 NODE_SIZE = new Vector2(64f, 64f); // Widened slightly to fit Research names
 	private GUIStyle _bgStyle;
 	// -----------------------------
 

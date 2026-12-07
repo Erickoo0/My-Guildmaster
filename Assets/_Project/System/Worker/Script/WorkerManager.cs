@@ -21,7 +21,7 @@ public enum WorkerAssignmentType
 
 /// <summary>
 /// Tracks a worker's availability and assignment state.
-/// Upkeep penalties (IsHungry, IsUnpaid) are tracked independently on WorkerHired.
+/// Upkeep penalties (IsHungry, IsUnpaid) are tracked independently on _workerHired.
 /// </summary>
 public enum WorkerStatus
 {

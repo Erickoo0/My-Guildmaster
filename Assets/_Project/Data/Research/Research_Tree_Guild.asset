@@ -19,7 +19,7 @@ MonoBehaviour:
     _displayName: Guild Tier 1
     _icon: {fileID: 0}
     _description: Upgrades Guild to Tier 1
-    _position: {x: -0, y: 200}
+    _position: {x: -0, y: 190}
     _researchTime: 10
     _prerequisitesList: []
     _rewardsList: []
@@ -27,7 +27,7 @@ MonoBehaviour:
     _displayName: Guild Tier 2
     _icon: {fileID: 0}
     _description: Upgrades Guild to Tier 2
-    _position: {x: 0, y: 40}
+    _position: {x: -0, y: 40}
     _researchTime: 10
     _prerequisitesList:
     - _requiredResearchNodeID: ResearchNode_Guild_Tier_1
@@ -36,7 +36,7 @@ MonoBehaviour:
     _displayName: Guild Tier 3
     _icon: {fileID: 0}
     _description: Upgrades Guild to Tier 3
-    _position: {x: 0, y: -120}
+    _position: {x: -0, y: -180}
     _researchTime: 10
     _prerequisitesList:
     - _requiredResearchNodeID: ResearchNode_Guild_Tier_2
@@ -45,7 +45,7 @@ MonoBehaviour:
     _displayName: Alchemy
     _icon: {fileID: 0}
     _description: Unlocks the Alchemy Station and basic potion recipes
-    _position: {x: 100, y: 200}
+    _position: {x: 170, y: 190}
     _researchTime: 10
     _prerequisitesList:
     - _requiredResearchNodeID: ResearchNode_Guild_Tier_1
@@ -57,7 +57,7 @@ MonoBehaviour:
     _displayName: Storage
     _icon: {fileID: 0}
     _description: Unlocks the Chest recipe
-    _position: {x: -110, y: 200}
+    _position: {x: -170, y: 190}
     _researchTime: 10
     _prerequisitesList:
     - _requiredResearchNodeID: ResearchNode_Guild_Tier_1
@@ -67,7 +67,7 @@ MonoBehaviour:
     _displayName: Advanced Storage
     _icon: {fileID: 0}
     _description: Unlocks larger chests
-    _position: {x: -110, y: 40}
+    _position: {x: -170, y: 40}
     _researchTime: 10
     _prerequisitesList:
     - _requiredResearchNodeID: ResearchNode_Guild_Tier_2
@@ -79,7 +79,7 @@ MonoBehaviour:
     _displayName: Advanced Alchemy
     _icon: {fileID: 0}
     _description: Unlocks more advanced alchemy recipes
-    _position: {x: 100, y: 40}
+    _position: {x: 170, y: 40}
     _researchTime: 10
     _prerequisitesList:
     - _requiredResearchNodeID: ResearchNode_Guild_Tier_2
@@ -93,7 +93,7 @@ MonoBehaviour:
     _displayName: Alchemy Expert
     _icon: {fileID: 0}
     _description: Improves Alchemy brewing speeds and improves recipe costs
-    _position: {x: 190, y: 20}
+    _position: {x: 170, y: -40}
     _researchTime: 10
     _prerequisitesList:
     - _requiredResearchNodeID: ResearchNode_Tier2_Alchemy_Advanced
@@ -111,7 +111,7 @@ MonoBehaviour:
     _displayName: Worker Efficiency 2
     _icon: {fileID: 0}
     _description: Improves Workers growth rate
-    _position: {x: -110, y: -120}
+    _position: {x: -110, y: -180}
     _researchTime: 10
     _prerequisitesList:
     - _requiredResearchNodeID: ResearchNode_Guild_Tier_3
@@ -121,7 +121,7 @@ MonoBehaviour:
     _displayName: Glyph Research
     _icon: {fileID: 0}
     _description: Unlocks the ability to research powerful glyphs
-    _position: {x: 100, y: -120}
+    _position: {x: 110, y: -180}
     _researchTime: 10
     _prerequisitesList:
     - _requiredResearchNodeID: ResearchNode_Guild_Tier_3

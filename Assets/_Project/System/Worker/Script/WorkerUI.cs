@@ -63,8 +63,16 @@ public class WorkerUI : MonoBehaviour
 	[SerializeField] private WorkerAssignStationUI _assignStationPrefab;
 
 	private readonly MenuType _menuType = MenuType.Worker;
+	private UIFeedbackButton _assignButtonFeedback;
 	private WorkerUITab _currentTab = WorkerUITab.Recruits;
+
+	private UIFeedbackButton _hireButtonFeedback;
+	private UISelectionGroup _recruitsContainerSelectionGroup;
+	private UIFeedbackButton _releaseButtonFeedback;
 	private WorkerHired _selectedWorker;
+	private UIFeedbackSpawnStaggered _uiFeedbackSpawnStaggered;
+	private UIFeedbackButton _unassignButtonFeedback;
+	private UISelectionGroup _workerContainerSelectionGroup;
 
 	/// <summary>
 	/// Tabs available inside the Worker Menu UI.
@@ -75,14 +83,36 @@ public class WorkerUI : MonoBehaviour
 
 	private void Start()
 	{
-		// 1. Subscribe to EventBus notifications
+		// 1. Resolve optional UI juice components on containers and action buttons
+		if (_recruitsContainerSelectionGroup == null && _recruitSlotContainer != null)
+			_recruitsContainerSelectionGroup = _recruitSlotContainer.GetComponent<UISelectionGroup>();
+
+		if (_workerContainerSelectionGroup == null && _workerSlotContainer != null)
+			_workerContainerSelectionGroup = _workerSlotContainer.GetComponent<UISelectionGroup>();
+
+		if (_uiFeedbackSpawnStaggered == null)
+			_uiFeedbackSpawnStaggered = GetComponent<UIFeedbackSpawnStaggered>();
+
+		if (_hireButton != null)
+			_hireButtonFeedback = _hireButton.GetComponent<UIFeedbackButton>();
+
+		if (_unassignButton != null)
+			_unassignButtonFeedback = _unassignButton.GetComponent<UIFeedbackButton>();
+
+		if (_releaseButton != null)
+			_releaseButtonFeedback = _releaseButton.GetComponent<UIFeedbackButton>();
+
+		if (_assignButton != null)
+			_assignButtonFeedback = _assignButton.GetComponent<UIFeedbackButton>();
+
+		// 2. Subscribe to EventBus notifications
 		EventBus.OnMenuToggleRequested += HandleMenuToggle;
 		EventBus.OnTotalSustenanceChanged += HandleTotalSustenanceChanged;
 		EventBus.OnWorkerDataChanged += HandleWorkerDataChanged;
 		EventBus.OnWorkerStationRegistryChanged += HandleStationRegistryChanged;
 		EventBus.OnGoldChanged += HandleGoldChanged;
 
-		// 2. Wire up menu buttons
+		// 3. Wire up menu buttons
 		_hireButton.onClick.AddListener(HireWorker);
 		_unassignButton.onClick.AddListener(UnassignWorker);
 		_assignButton.onClick.AddListener(ToggleStationDropdown);
@@ -90,7 +120,7 @@ public class WorkerUI : MonoBehaviour
 		_recruitTabButton.onClick.AddListener(() => SwitchTab(WorkerUITab.Recruits));
 		_workerTabButton.onClick.AddListener(() => SwitchTab(WorkerUITab.Workers));
 
-		// 3. Initialize displayed guild info and default tab
+		// 4. Initialize displayed guild info and default tab
 		if (WorkerManager.Instance != null)
 			UpdateSustenanceDisplay(WorkerManager.Instance.CurrentSustenance);
 
@@ -160,6 +190,7 @@ public class WorkerUI : MonoBehaviour
 
 		EventBus.RequestWorkerAssign(_selectedWorker, station);
 		CloseStationDropdown();
+		_assignButtonFeedback?.PlaySuccessPunch(emitParticles: true);
 	}
 
 	#endregion
@@ -168,10 +199,10 @@ public class WorkerUI : MonoBehaviour
 
 	private void SwitchTab(WorkerUITab tab)
 	{
-		// Reset any currently selected worker before changing views
+		// 1. Reset any currently selected worker before changing views
 		ClearWorkerDetails();
 
-		// Toggle list panels, detail panels, tab buttons, and header text
+		// 2. Toggle list panels, detail panels, tab buttons, and header text
 		bool isShowingRecruits = tab == WorkerUITab.Recruits;
 
 		_recruitPanel.SetActive(isShowingRecruits);
@@ -185,6 +216,13 @@ public class WorkerUI : MonoBehaviour
 		_header.text = isShowingRecruits ? "Recruits" : "Workers";
 
 		_currentTab = tab;
+
+		// 3. Play spawn animation
+		Transform activeContainer = isShowingRecruits ? _recruitSlotContainer : _workerSlotContainer;
+		_uiFeedbackSpawnStaggered?.PlayEntranceFromContainer(activeContainer);
+
+
+
 	}
 
 	private void UpdateSustenanceDisplay(int totalSustenance)
@@ -236,12 +274,17 @@ public class WorkerUI : MonoBehaviour
 		if (_recruitSlotContainer == null || _recruitSlotPrefab == null)
 			return;
 
+		_recruitsContainerSelectionGroup?.ClearSelection(instant: true);
 		ClearSlots(_recruitSlotContainer);
 
 		foreach (WorkerHired workerData in WorkerManager.Instance.RecruitPoolList)
 		{
 			WorkerRecruitSlotUI recruitSlotUI = Instantiate(_recruitSlotPrefab, _recruitSlotContainer);
 			recruitSlotUI.Setup(workerData, SelectWorker);
+
+			// Restore slot highlight silently if this recruit was selected before refresh
+			if (_currentTab == WorkerUITab.Recruits && workerData == _selectedWorker)
+				recruitSlotUI.SelectVisual(true);
 		}
 	}
 
@@ -250,12 +293,16 @@ public class WorkerUI : MonoBehaviour
 		if (_workerSlotContainer == null || _workerSlotPrefab == null)
 			return;
 
+		_workerContainerSelectionGroup?.ClearSelection(true);
 		ClearSlots(_workerSlotContainer);
 
 		foreach (WorkerHired workerData in WorkerManager.Instance.HiredWorkersList)
 		{
 			WorkerHiredSlotUI workerSlotUI = Instantiate(_workerSlotPrefab, _workerSlotContainer);
 			workerSlotUI.Setup(workerData, SelectWorker);
+
+			if (_currentTab == WorkerUITab.Workers && workerData == _selectedWorker)
+				workerSlotUI.SelectVisual(true);
 		}
 	}
 
@@ -265,7 +312,12 @@ public class WorkerUI : MonoBehaviour
 			return;
 
 		for (int i = container.childCount - 1; i >= 0; i--)
-			Destroy(container.GetChild(i).gameObject);
+		{
+			// Disable immediately so any active entrance tweens stop before Destroy runs at end of frame
+			GameObject child = container.GetChild(i).gameObject;
+			child.SetActive(false);
+			Destroy(child);
+		}
 	}
 
 	private void SelectWorker(WorkerHired worker)
@@ -351,6 +403,8 @@ public class WorkerUI : MonoBehaviour
 	private void ClearWorkerDetails()
 	{
 		_selectedWorker = null;
+		_recruitsContainerSelectionGroup?.ClearSelection(true);
+		_workerContainerSelectionGroup?.ClearSelection(true);
 
 		// 1. Reset recruit details panel
 		_recruitPortrait.sprite = null;
@@ -388,40 +442,60 @@ public class WorkerUI : MonoBehaviour
 
 	private void HireWorker()
 	{
+		// 1. Validate selection and gold affordability
 		if (_selectedWorker == null)
-			return;
-
-		// Verify affordability before clearing UI selection
-		if (GoldManager.Instance != null && !GoldManager.Instance.CanAfford(_selectedWorker.HireCost))
 		{
-			UpdateHireButtonInteractable();
+			_hireButtonFeedback?.PlayErrorShake(emitParticles: true);
 			return;
 		}
 
-		// Clear selection before requesting so RefreshUI does not re-render the removed recruit
+		if (GoldManager.Instance != null && !GoldManager.Instance.CanAfford(_selectedWorker.HireCost))
+		{
+			UpdateHireButtonInteractable();
+			_hireButtonFeedback?.PlayErrorShake(emitParticles: true);
+			return;
+		}
+
+		// 2. Clear selection before requesting so RefreshUI does not re-render the removed recruit
 		WorkerHired workerToHire = _selectedWorker;
 		ClearWorkerDetails();
 		EventBus.RequestWorkerHire(workerToHire);
+
+		// 3. Play celebratory feedback on the Hire button
+		_hireButtonFeedback?.PlaySuccessPunch(emitParticles: true);
 	}
 
 	private void UnassignWorker()
 	{
-		if (_selectedWorker == null)
+		// 1. Validate that the selected worker is currently assigned to a station
+		if (_selectedWorker == null || _selectedWorker.AssignmentType == WorkerAssignmentType.None)
+		{
+			_unassignButtonFeedback?.PlayErrorShake(emitParticles: true);
 			return;
+		}
 
+		// 2. Clear assignment and play confirmation feedback
 		CloseStationDropdown();
 		EventBus.RequestWorkerAssign(_selectedWorker, null);
+		_unassignButtonFeedback?.PlaySuccessPunch(emitParticles: true);
 	}
 
 	private void ReleaseWorker()
 	{
+		// 1. Validate worker selection
 		if (_selectedWorker == null)
+		{
+			_releaseButtonFeedback?.PlayErrorShake(emitParticles: true);
 			return;
+		}
 
-		// Clear selection before requesting so RefreshUI does not re-render the released worker
+		// 2. Clear selection before requesting so RefreshUI does not re-render the released worker
 		WorkerHired workerToRelease = _selectedWorker;
 		ClearWorkerDetails();
 		EventBus.RequestWorkerRelease(workerToRelease);
+
+		// 3. Play confirmation feedback on the Release button
+		_releaseButtonFeedback?.PlaySuccessPunch(emitParticles: true);
 	}
 
 	#endregion
@@ -462,6 +536,9 @@ public class WorkerUI : MonoBehaviour
 			bool isAlreadyAssigned = _selectedWorker != null && _selectedWorker.CurrentStation == station;
 			stationOptionUI.Setup(station, isAlreadyAssigned, HandleStationOptionSelected);
 		}
+
+		// Play spawn animation
+		_uiFeedbackSpawnStaggered?.PlayEntranceFromContainer(_stationOptionsContainer);
 	}
 
 	#endregion

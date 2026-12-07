@@ -7,7 +7,6 @@ using UnityEngine;
 public class WorkerAssignedPanelUI : MonoBehaviour
 {
 	[Header("References")]
-	[SerializeField] private TextMeshProUGUI _title;
 	[SerializeField] private TextMeshProUGUI _stationCapacity;
 	[SerializeField] private Transform _workerAssignedSlotContainer;
 	[SerializeField] private WorkerAssignedSlotUI _workerAssignedSlotUIPrefab;
@@ -146,7 +145,11 @@ public class WorkerAssignedPanelUI : MonoBehaviour
 			return;
 
 		for (int i = _workerAssignedSlotContainer.childCount - 1; i >= 0; i--)
-			Destroy(_workerAssignedSlotContainer.GetChild(i).gameObject);
+		{
+			GameObject child = _workerAssignedSlotContainer.GetChild(i).gameObject;
+			child.SetActive(false);
+			Destroy(child);
+		}
 	}
 
 	#endregion

@@ -33,10 +33,12 @@ public class SkillTreeUI : MonoBehaviour
 	private readonly List<RectTransform> _connectionLinesList = new List<RectTransform>();
 	private readonly Dictionary<string, Vector2> _nodePositions = new Dictionary<string, Vector2>();
 	private readonly List<SkillNodeUI> _skillNodesUIList = new List<SkillNodeUI>();
+	private readonly List<RectTransform> _staggerTargetsBuffer = new List<RectTransform>();
 
 	private SkillTree _currentSkillTree;
 	private int _currentSlotIndex;
 	private SkillTreeLedger _skillTreeLedger;
+	private UIFeedbackSpawnStaggered _uiFeedbackSpawnStaggered;
 
 	#region PUBLIC_API
 
@@ -62,6 +64,11 @@ public class SkillTreeUI : MonoBehaviour
 	#endregion
 
 	#region LIFECYCLE
+
+	private void Awake()
+	{
+		_uiFeedbackSpawnStaggered = GetComponent<UIFeedbackSpawnStaggered>();
+	}
 
 	private void Start()
 	{
@@ -166,6 +173,19 @@ public class SkillTreeUI : MonoBehaviour
 		SpawnSkillNodes();
 		DrawPrerequisiteConnections();
 		RefreshAllNodesUI();
+
+		// 5. Stagger only node RectTransforms so prerequisite connection lines are not animated
+		if (_uiFeedbackSpawnStaggered != null)
+		{
+			_staggerTargetsBuffer.Clear();
+			for (int i = 0; i < _skillNodesUIList.Count; i++)
+			{
+				if (_skillNodesUIList[i] != null && _skillNodesUIList[i].transform is RectTransform nodeRect)
+					_staggerTargetsBuffer.Add(nodeRect);
+			}
+
+			_uiFeedbackSpawnStaggered.PlayEntrance(_staggerTargetsBuffer);
+		}
 	}
 
 	private void DisplayEmptySlotHeader(PlayerSkillStateBase activeSkillState)
@@ -282,13 +302,19 @@ public class SkillTreeUI : MonoBehaviour
 		foreach (SkillNodeUI nodeUI in _skillNodesUIList)
 		{
 			if (nodeUI != null)
+			{
+				nodeUI.gameObject.SetActive(false);
 				Destroy(nodeUI.gameObject);
+			}
 		}
 
 		foreach (RectTransform line in _connectionLinesList)
 		{
 			if (line != null)
+			{
+				line.gameObject.SetActive(false);
 				Destroy(line.gameObject);
+			}
 		}
 
 		_skillNodesUIList.Clear();
