@@ -66,6 +66,7 @@ public class WorkerUI : MonoBehaviour
 	private WorkerUITab _currentTab = WorkerUITab.Recruits;
 	private UISelectionGroup _recruitsContainerSelectionGroup;
 	private WorkerHired _selectedWorker;
+	private UIFeedbackSpawnStaggered _uiFeedbackSpawnStaggered;
 	private UISelectionGroup _workerContainerSelectionGroup;
 
 	/// <summary>
@@ -82,6 +83,9 @@ public class WorkerUI : MonoBehaviour
 
 		if (_workerContainerSelectionGroup == null && _workerSlotContainer != null)
 			_workerContainerSelectionGroup = _workerSlotContainer.GetComponent<UISelectionGroup>();
+
+		if (_uiFeedbackSpawnStaggered == null)
+			_uiFeedbackSpawnStaggered = GetComponent<UIFeedbackSpawnStaggered>();
 
 		// 1. Subscribe to EventBus notifications
 		EventBus.OnMenuToggleRequested += HandleMenuToggle;
@@ -176,10 +180,10 @@ public class WorkerUI : MonoBehaviour
 
 	private void SwitchTab(WorkerUITab tab)
 	{
-		// Reset any currently selected worker before changing views
+		// 1. Reset any currently selected worker before changing views
 		ClearWorkerDetails();
 
-		// Toggle list panels, detail panels, tab buttons, and header text
+		// 2. Toggle list panels, detail panels, tab buttons, and header text
 		bool isShowingRecruits = tab == WorkerUITab.Recruits;
 
 		_recruitPanel.SetActive(isShowingRecruits);
@@ -193,6 +197,13 @@ public class WorkerUI : MonoBehaviour
 		_header.text = isShowingRecruits ? "Recruits" : "Workers";
 
 		_currentTab = tab;
+
+		// 3. Play spawn animation
+		Transform activeContainer = isShowingRecruits ? _recruitSlotContainer : _workerSlotContainer;
+		_uiFeedbackSpawnStaggered?.PlayEntranceFromContainer(activeContainer);
+
+
+
 	}
 
 	private void UpdateSustenanceDisplay(int totalSustenance)
@@ -282,7 +293,13 @@ public class WorkerUI : MonoBehaviour
 			return;
 
 		for (int i = container.childCount - 1; i >= 0; i--)
+		{
+			// To quickly disable spawn animaitons
+			GameObject child = container.GetChild(i).gameObject;
+			child.SetActive(false);
+
 			Destroy(container.GetChild(i).gameObject);
+		}
 	}
 
 	private void SelectWorker(WorkerHired worker)
@@ -481,6 +498,9 @@ public class WorkerUI : MonoBehaviour
 			bool isAlreadyAssigned = _selectedWorker != null && _selectedWorker.CurrentStation == station;
 			stationOptionUI.Setup(station, isAlreadyAssigned, HandleStationOptionSelected);
 		}
+
+		// Play spawn animaiton
+		_uiFeedbackSpawnStaggered?.PlayEntranceFromContainer(_stationOptionsContainer);
 	}
 
 	#endregion

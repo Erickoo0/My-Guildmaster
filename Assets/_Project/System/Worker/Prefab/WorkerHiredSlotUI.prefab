@@ -608,6 +608,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2352749751225704831}
   - component: {fileID: 6643560868380788047}
+  - component: {fileID: 5925413913810444706}
   m_Layer: 5
   m_Name: WorkerHiredSlotUI
   m_TagString: Untagged
@@ -633,7 +634,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 100, y: 100}
+  m_SizeDelta: {x: 532, y: 156}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &6643560868380788047
 MonoBehaviour:
@@ -657,6 +658,18 @@ MonoBehaviour:
   _slotButton: {fileID: 3706596456939598144}
   _uiFeedbackButton: {fileID: 8367885943593724388}
   _uiFeedbackHighlight: {fileID: 8453507083135247583}
+--- !u!225 &5925413913810444706
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 979467585955349773}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1189576504420447326
 GameObject:
   m_ObjectHideFlags: 0

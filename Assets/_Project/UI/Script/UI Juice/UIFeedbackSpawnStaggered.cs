@@ -17,13 +17,6 @@ public class UIFeedbackSpawnStaggered : MonoBehaviour
 	[Header("Fade Settings")]
 	[SerializeField] private bool _fadeCanvasGroup = true;
 
-	#region PUBLIC_API
-
-	public void PlayEntrance(IReadOnlyList<RectTransform> targets)
-	{}
-
-	#endregion
-
 	#region HELPERS
 
 	private void AnimateSingleTarget(RectTransform target, float delay)
@@ -57,6 +50,55 @@ public class UIFeedbackSpawnStaggered : MonoBehaviour
 			.SetEase(Ease.OutQuad)
 			.SetUpdate(true)
 			.SetLink(canvasGroup.gameObject);
+	}
+
+	#endregion
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Animates an explicit list of slots.
+	/// </summary>
+	public void PlayEntrance(IReadOnlyList<RectTransform> targets)
+	{
+		if (targets == null || targets.Count == 0)
+			return;
+
+		// 1. Iterate through the list of targets
+		for (int i = 0; i < targets.Count; i++)
+		{
+			RectTransform target = targets[i];
+			if (target == null || !target.gameObject.activeInHierarchy)
+				continue;
+
+			float delay = Mathf.Min(i*_staggerDelay, _staggerDelayCap);
+			AnimateSingleTarget(target, delay);
+		}
+	}
+
+	/// <summary>
+	/// Animates all active direct children of a container.
+	/// </summary>
+	public void PlayEntranceFromContainer(Transform container)
+	{
+		if (container == null)
+			return;
+
+		int visibleIndex = 0;
+
+		for (int i = 0; i < container.childCount; i++)
+		{
+			Transform child = container.GetChild(i);
+			if (child == null || !child.gameObject.activeInHierarchy)
+				continue;
+
+			if (child is RectTransform rectTarget)
+			{
+				float delay = Mathf.Min(visibleIndex*_staggerDelay, _staggerDelayCap);
+				AnimateSingleTarget(rectTarget, delay);
+				visibleIndex++;
+			}
+		}
 	}
 
 	#endregion
