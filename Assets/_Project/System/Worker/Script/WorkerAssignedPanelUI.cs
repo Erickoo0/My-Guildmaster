@@ -7,7 +7,6 @@ using UnityEngine;
 public class WorkerAssignedPanelUI : MonoBehaviour
 {
 	[Header("References")]
-	[SerializeField] private TextMeshProUGUI _title;
 	[SerializeField] private TextMeshProUGUI _stationCapacity;
 	[SerializeField] private Transform _workerAssignedSlotContainer;
 	[SerializeField] private WorkerAssignedSlotUI _workerAssignedSlotUIPrefab;
