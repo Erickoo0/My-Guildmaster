@@ -122,32 +122,40 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 	#region BREWING_API
 
 	/// <summary>
-	/// Validates output slot and ingredients, consumes resources, and starts brewing the recipe.
+	/// Validates station state, output slot, and ingredients, consumes resources, and starts brewing the recipe.
+	/// Returns true if brewing started; otherwise false.
 	/// </summary>
-	public void TryBrew(ItemDataSo itemToBrew)
+	public bool TryBrew(ItemDataSo itemToBrew)
 	{
-		// 1. Verify the item has an Alchemy Recipe property
-		if (itemToBrew == null || !itemToBrew.TryGetProperty(out ItemPropertyAlchemyRecipe recipe))
-			return;
+		// 1. Prevent starting while the station is already brewing
+		if (IsBrewing)
+		{
+			Debug.Log("AlchemyStationManager: Station is already brewing.");
+			return false;
+		}
 
-		// 2. Prevent starting if the output slot already holds a brewed item
+		// 2. Verify the item has an Alchemy Recipe property
+		if (itemToBrew == null || !itemToBrew.TryGetProperty(out ItemPropertyAlchemyRecipe recipe))
+			return false;
+
+		// 3. Prevent starting if the output slot already holds a brewed item
 		if (_itemSlot[0] != null)
 		{
 			Debug.Log("AlchemyStationManager: Output slot is already full.");
-			return;
+			return false;
 		}
 
-		// 3. Prevent starting if the player lacks required ingredients
+		// 4. Prevent starting if the player lacks required ingredients
 		if (!HasResources(recipe))
 		{
 			Debug.Log($"AlchemyStationManager: Not enough resources to brew {itemToBrew.ItemName}.");
-			return;
+			return false;
 		}
 
-		// 4. Consume ingredients from player inventory
+		// 5. Consume ingredients from player inventory
 		ConsumeResources(recipe);
 
-		// 5. Initialize brewing state and show progress bar
+		// 6. Initialize brewing state and show progress bar
 		_brewingItem = itemToBrew;
 		_brewDuration = recipe.BrewingTime;
 		_brewTimer = 0f;
@@ -157,6 +165,7 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 			_brewingProgressBar.SetActive(true);
 
 		Debug.Log($"AlchemyStationManager: Started brewing {itemToBrew.ItemName}. Takes {_brewDuration} seconds.");
+		return true;
 	}
 
 	/// <summary>

@@ -145,7 +145,11 @@ public class WorkerAssignedPanelUI : MonoBehaviour
 			return;
 
 		for (int i = _workerAssignedSlotContainer.childCount - 1; i >= 0; i--)
-			Destroy(_workerAssignedSlotContainer.GetChild(i).gameObject);
+		{
+			GameObject child = _workerAssignedSlotContainer.GetChild(i).gameObject;
+			child.SetActive(false);
+			Destroy(child);
+		}
 	}
 
 	#endregion

@@ -27,11 +27,26 @@ public class ResearchUI : MonoBehaviour
 	private readonly List<RectTransform> _connectionLinesList = new List<RectTransform>();
 	private readonly Dictionary<string, Vector2> _researchNodePositionsList = new Dictionary<string, Vector2>();
 	private readonly List<ResearchNodeUI> _researchNodeUIList = new List<ResearchNodeUI>();
+	private readonly List<RectTransform> _staggerTargetsBuffer = new List<RectTransform>();
 	private bool _isTreeBuilt;
+	private UISelectionGroup _nodeSelectionGroup;
+	private UIFeedbackButton _researchButtonFeedback;
 
 	private ResearchNode _selectedResearchNode;
+	private UIFeedbackSpawnStaggered _uiFeedbackSpawnStaggered;
 
 	#region LIFECYCLE
+
+	private void Awake()
+	{
+		if (_researchNodeButton != null)
+			_researchButtonFeedback = _researchNodeButton.GetComponent<UIFeedbackButton>();
+
+		if (_researchNodeContainer != null)
+			_nodeSelectionGroup = _researchNodeContainer.GetComponent<UISelectionGroup>();
+
+		_uiFeedbackSpawnStaggered = GetComponent<UIFeedbackSpawnStaggered>();
+	}
 
 	private void OnEnable()
 	{
@@ -95,11 +110,20 @@ public class ResearchUI : MonoBehaviour
 
 	private void HandleResearchButtonClicked()
 	{
+		// 1. Reject clicks when no node is selected or ResearchManager is missing
 		if (_selectedResearchNode == null || ResearchManager.Instance == null)
+		{
+			_researchButtonFeedback?.PlayErrorShake(emitParticles: true);
 			return;
+		}
 
+		// 2. Attempt to start research and play matching tactile + particle feedback
 		// TryStartResearch notifies EventBus.OnResearchChanged on success, which triggers RefreshUI
-		ResearchManager.Instance.TryStartResearch(_selectedResearchNode.ID);
+		bool started = ResearchManager.Instance.TryStartResearch(_selectedResearchNode.ID);
+		if (started)
+			_researchButtonFeedback?.PlaySuccessPunch(emitParticles: true);
+		else
+			_researchButtonFeedback?.PlayErrorShake(emitParticles: true);
 	}
 
 	#endregion
@@ -108,11 +132,26 @@ public class ResearchUI : MonoBehaviour
 
 	private void OpenMenu()
 	{
+		// 1. Ensure the tree is constructed before displaying the menu
 		if (!_isTreeBuilt)
 			BuildResearchTree();
 
+		// 2. Open menu and synchronize current research visuals
 		EventBus.RequestOpenMenu(_researchMenu);
 		RefreshUI();
+
+		// 3. Stagger only node RectTransforms so prerequisite connection lines are not animated
+		if (_uiFeedbackSpawnStaggered != null)
+		{
+			_staggerTargetsBuffer.Clear();
+			for (int i = 0; i < _researchNodeUIList.Count; i++)
+			{
+				if (_researchNodeUIList[i] != null && _researchNodeUIList[i].transform is RectTransform nodeRect)
+					_staggerTargetsBuffer.Add(nodeRect);
+			}
+
+			_uiFeedbackSpawnStaggered.PlayEntrance(_staggerTargetsBuffer);
+		}
 	}
 
 	private void CloseMenu() => EventBus.RequestCloseMenu(_researchMenu);
@@ -307,21 +346,30 @@ public class ResearchUI : MonoBehaviour
 
 	private void ClearUI()
 	{
-		// 1. Destroy all instantiated node UIs
+		// 1. Clear active selection highlight before destroying nodes
+		_nodeSelectionGroup?.ClearSelection(instant: true);
+
+		// 2. Deactivate and destroy all instantiated node UIs
 		foreach (ResearchNodeUI researchNodeUI in _researchNodeUIList)
 		{
 			if (researchNodeUI != null)
+			{
+				researchNodeUI.gameObject.SetActive(false);
 				Destroy(researchNodeUI.gameObject);
+			}
 		}
 
-		// 2. Destroy all instantiated prerequisite connection lines
+		// 3. Deactivate and destroy all instantiated prerequisite connection lines
 		foreach (RectTransform connectionLine in _connectionLinesList)
 		{
 			if (connectionLine != null)
+			{
+				connectionLine.gameObject.SetActive(false);
 				Destroy(connectionLine.gameObject);
+			}
 		}
 
-		// 3. Clear cached collections and reset selection
+		// 4. Clear cached collections and reset selection
 		_researchNodeUIList.Clear();
 		_researchNodePositionsList.Clear();
 		_connectionLinesList.Clear();

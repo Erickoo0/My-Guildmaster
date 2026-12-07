@@ -25,15 +25,15 @@ public class UIFeedbackSpawnStaggered : MonoBehaviour
 		target.DOKill();
 		target.localScale = Vector3.one*_startScale;
 
-		// 2. Ease smoothly to full scale with a soft overshoot
+		// 2. Ease smoothly to full scale with a soft overshoot, snapping to full scale if disabled mid-animation
 		target
 			.DOScale(Vector3.one, _duration)
 			.SetDelay(delay)
 			.SetEase(Ease.OutBack, _overshoot)
 			.SetUpdate(true)
-			.SetLink(target.gameObject);
+			.SetLink(target.gameObject, LinkBehaviour.CompleteAndKillOnDisable);
 
-		// 3. Optionally fade in a CanvasGroup if one is attached to the target or its parent slot
+		// 3. Optionally fade in a CanvasGroup if one is attached to the target
 		if (!_fadeCanvasGroup)
 			return;
 
@@ -49,7 +49,7 @@ public class UIFeedbackSpawnStaggered : MonoBehaviour
 			.SetDelay(delay)
 			.SetEase(Ease.OutQuad)
 			.SetUpdate(true)
-			.SetLink(canvasGroup.gameObject);
+			.SetLink(canvasGroup.gameObject, LinkBehaviour.CompleteAndKillOnDisable);
 	}
 
 	#endregion
@@ -64,7 +64,7 @@ public class UIFeedbackSpawnStaggered : MonoBehaviour
 		if (targets == null || targets.Count == 0)
 			return;
 
-		// 1. Iterate through the list of targets
+		// 1. Iterate through the list of targets and stagger each entrance
 		for (int i = 0; i < targets.Count; i++)
 		{
 			RectTransform target = targets[i];

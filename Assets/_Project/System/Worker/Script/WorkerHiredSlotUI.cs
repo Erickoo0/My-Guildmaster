@@ -22,6 +22,15 @@ public class WorkerHiredSlotUI : MonoBehaviour
 	private Action<WorkerHired> _onSlotSelected;
 	private WorkerHired _workerHired;
 
+	private void Awake()
+	{
+		if (_uiFeedbackButton == null)
+			_uiFeedbackButton = _slotButton != null ? _slotButton.GetComponent<UIFeedbackButton>() : GetComponent<UIFeedbackButton>();
+
+		if (_uiFeedbackHighlight == null)
+			_uiFeedbackHighlight = _slotButton != null ? _slotButton.GetComponent<UIFeedbackHighlight>() : GetComponent<UIFeedbackHighlight>();
+	}
+
 	private void OnDestroy()
 	{
 		if (_slotButton != null)
@@ -57,7 +66,7 @@ public class WorkerHiredSlotUI : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Restore highlight state after list rebuilds
+	/// Restores highlight state after list rebuilds.
 	/// </summary>
 	public void SelectVisual(bool instant = false)
 	{
@@ -67,9 +76,7 @@ public class WorkerHiredSlotUI : MonoBehaviour
 
 	private void OnButtonClick()
 	{
-		if (_uiFeedbackButton != null)
-			_uiFeedbackButton.PlaySuccessPunch();
-
+		_uiFeedbackButton?.PlaySuccessPunch(emitParticles: false);
 		_onSlotSelected?.Invoke(_workerHired);
 	}
 }

@@ -3,10 +3,10 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 /// <summary>
-/// Adds a gentle scale, subtle upward lift, and optional highlight fade whent he pointer hovers over an element.
+/// Adds a gentle scale, subtle upward lift, and optional highlight fade when the pointer hovers over an element.
 /// For clickable buttons use <see cref="UIFeedbackButton"/> instead.
 /// </summary>
-/// /// <remarks>
+/// <remarks>
 /// DOTween Quick Reference used in this script:
 /// - <c>DOScale / DOAnchorPos / DOFade</c>: Smoothly interpolates a property from its current value to a target over time.
 /// - <c>SetEase(Ease.OutBack, overshoot)</c>: Gently passes the target value and settles back (cozy spring feel).
@@ -29,17 +29,18 @@ public class UIFeedbackHover : MonoBehaviour, IPointerEnterHandler, IPointerExit
 	[SerializeField, Range(0, 1f)] private float _hoverBorderAlpha = 1f;
 
 	[Header("Sorting Settings")]
-	[SerializeField] private bool _bringToFrontOnHover = true;
+	[SerializeField] private bool _bringToFrontOnHover;
 	[SerializeField] private int _hoverSortingOrder = 10;
-	private Vector2 _baseAnchoredPosition;
 
+	private Vector2 _baseAnchoredPosition;
 	private Vector3 _baseScale;
+	private bool _hasActivePositionOffset;
 	private Tween _hoverBorderTween;
 	private bool _isInitialized;
 	private Tween _moveTween;
 	private Canvas _overrideCanvas;
 
-	// Track individual tweens instead of calling DOKill() on the Transform so other components tweens dont get interupted
+	// Track individual tweens instead of calling DOKill() on the Transform so other components' tweens do not get interrupted
 	private Tween _scaleTween;
 
 	#region UNITY_LIFECYCLE
@@ -76,18 +77,22 @@ public class UIFeedbackHover : MonoBehaviour, IPointerEnterHandler, IPointerExit
 		// 2. Gently scale up with a soft overshoot
 		AnimateScale(_baseScale*_hoverScale, _hoverEnterDuration, Ease.OutBack, _hoverOvershoot);
 
-		// 3. Apply vertical lift
-		if (_hoverLiftY != 0)
+		// 3. Apply vertical lift, capturing live resting position only when not already lifted
+		if (_hoverLiftY != 0f)
 		{
-			Vector2 targetPosition = _baseAnchoredPosition + new Vector2(0f, _hoverLiftY);
+			if (!_hasActivePositionOffset)
+			{
+				_baseAnchoredPosition = _targetVisual.anchoredPosition;
+				_hasActivePositionOffset = true;
+			}
 
+			Vector2 targetPosition = _baseAnchoredPosition + new Vector2(0f, _hoverLiftY);
 			AnimatePosition(targetPosition, _hoverEnterDuration, Ease.OutCubic);
 		}
 
 		// 4. Fade in highlight hover border
 		if (_hoverBorder != null)
 			AnimateHoverBorder(_hoverBorderAlpha, _hoverEnterDuration);
-
 	}
 
 	public void OnPointerExit(PointerEventData eventData)
@@ -104,8 +109,14 @@ public class UIFeedbackHover : MonoBehaviour, IPointerEnterHandler, IPointerExit
 		AnimateScale(_baseScale, _hoverExitDuration, Ease.OutQuad, overshoot: 0f, onComplete: () => SetSortOverride(false, 0));
 
 		// 3. Smoothly return y position back to rest
-		if (_hoverLiftY != 0)
-			AnimatePosition(_baseAnchoredPosition, _hoverExitDuration, Ease.OutQuad);
+		if (_hasActivePositionOffset)
+		{
+			AnimatePosition(_baseAnchoredPosition, _hoverExitDuration, Ease.OutQuad, onComplete: () =>
+			{
+				_hasActivePositionOffset = false;
+				_moveTween = null;
+			});
+		}
 
 		// 4. Smoothly fade out hover border highlight
 		if (_hoverBorder != null)
@@ -125,11 +136,10 @@ public class UIFeedbackHover : MonoBehaviour, IPointerEnterHandler, IPointerExit
 		if (_targetVisual == null)
 			_targetVisual = transform as RectTransform;
 
-		// 1. Cache resting transform values
+		// 1. Cache resting scale (anchoredPosition is captured lazily on hover lift to stay safe with dynamic layouts)
 		if (_targetVisual != null)
 		{
 			_baseScale = _targetVisual.localScale;
-			_baseAnchoredPosition = _targetVisual.anchoredPosition;
 
 			// Cache or create a nested canvas for sorting
 			if (_bringToFrontOnHover)
@@ -160,11 +170,16 @@ public class UIFeedbackHover : MonoBehaviour, IPointerEnterHandler, IPointerExit
 		if (!_isInitialized)
 			return;
 
-		// 1. Restore transform values back to base values
+		// 1. Restore transform values back to base values (only reset anchoredPosition if a lift offset was active)
 		if (_targetVisual != null)
 		{
 			_targetVisual.localScale = _baseScale;
-			_targetVisual.anchoredPosition = _baseAnchoredPosition;
+
+			if (_hasActivePositionOffset)
+			{
+				_targetVisual.anchoredPosition = _baseAnchoredPosition;
+				_hasActivePositionOffset = false;
+			}
 		}
 
 		// 2. Ensure hover border is invisible
@@ -199,15 +214,20 @@ public class UIFeedbackHover : MonoBehaviour, IPointerEnterHandler, IPointerExit
 		_scaleTween = tween;
 	}
 
-	private void AnimatePosition(Vector2 targetPosition, float duration, Ease ease)
+	private void AnimatePosition(Vector2 targetPosition, float duration, Ease ease, TweenCallback onComplete = null)
 	{
 		KillMoveTween();
 
-		_moveTween = _targetVisual
+		Tweener tween = _targetVisual
 			.DOAnchorPos(targetPosition, duration)
 			.SetEase(ease)
 			.SetUpdate(true)
 			.SetLink(gameObject);
+
+		if (onComplete != null)
+			tween.OnComplete(onComplete);
+
+		_moveTween = tween;
 	}
 
 	private void AnimateHoverBorder(float targetAlpha, float duration)
@@ -224,15 +244,15 @@ public class UIFeedbackHover : MonoBehaviour, IPointerEnterHandler, IPointerExit
 			.SetLink(gameObject);
 	}
 
-	private void SetSortOverride(bool enabled, int sortingOrder)
+	private void SetSortOverride(bool isEnabled, int sortingOrder)
 	{
 		if (!_bringToFrontOnHover || _overrideCanvas == null)
 			return;
 
 		// Unity requires overrideSorting = true to be set BEFORE assigning sortingOrder
-		_overrideCanvas.overrideSorting = enabled;
+		_overrideCanvas.overrideSorting = isEnabled;
 
-		if (enabled)
+		if (isEnabled)
 			_overrideCanvas.sortingOrder = sortingOrder;
 	}
 

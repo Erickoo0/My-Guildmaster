@@ -25,6 +25,7 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 	[SerializeField] private Image _background;
 	[SerializeField] private TextMeshProUGUI _rankText;
 	[SerializeField] private TextMeshProUGUI _nameText;
+	[SerializeField] private UIFeedbackButton _uiFeedbackButton;
 
 	[Header("State Colors")]
 	[SerializeField] private Color _colorLocked = new Color(0.45f, 0.45f, 0.45f, 0.4f);
@@ -36,16 +37,6 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 	private SkillNode _skillNode;
 	private SkillTree _skillTree;
 	private SkillTreeLedger _skillTreeLedger;
-
-	#region LIFECYCLE
-
-	private void OnDestroy()
-	{
-		if (_button != null)
-			_button.onClick.RemoveListener(HandleAllocateRequested);
-	}
-
-	#endregion
 
 	public bool HasTooltipData => _skillNode != null;
 	public string TooltipTitle => _skillNode != null ? _skillNode.DisplayName : "Unknown SkillNode";
@@ -60,6 +51,22 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 			return $"{_skillNode.Description}\n\n<color=#a0a0a0>Rank: {allocatedPoints} / {_skillNode.SkillPointsMax}</color>";
 		}
 	}
+
+	#region LIFECYCLE
+
+	private void Awake()
+	{
+		if (_uiFeedbackButton == null)
+			_uiFeedbackButton = _button != null ? _button.GetComponent<UIFeedbackButton>() : GetComponent<UIFeedbackButton>();
+	}
+
+	private void OnDestroy()
+	{
+		if (_button != null)
+			_button.onClick.RemoveListener(HandleAllocateRequested);
+	}
+
+	#endregion
 
 	#region PUBLIC_API
 
@@ -123,10 +130,22 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 	/// </summary>
 	public void OnRefundRequested()
 	{
-		if (_skillNode == null || _skillTree == null || _skillTreeLedger == null) return;
+		// 1. Validate required skill tree references
+		if (_skillNode == null || _skillTree == null || _skillTreeLedger == null)
+		{
+			_uiFeedbackButton?.PlayErrorShake(emitParticles: true);
+			return;
+		}
 
+		// 2. Attempt refund and play matching tactile + particle feedback
 		if (_skillTree.TryRefundSkillPoint(_skillNode.ID, _skillTreeLedger))
+		{
+			_uiFeedbackButton?.PlaySuccessPunch(emitParticles: true);
 			_onSkillNodeChanged?.Invoke();
+		} else
+		{
+			_uiFeedbackButton?.PlayErrorShake(emitParticles: true);
+		}
 	}
 
 	#endregion
@@ -135,10 +154,22 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 
 	private void HandleAllocateRequested()
 	{
-		if (_skillNode == null || _skillTree == null || _skillTreeLedger == null) return;
+		// 1. Validate required skill tree references
+		if (_skillNode == null || _skillTree == null || _skillTreeLedger == null)
+		{
+			_uiFeedbackButton?.PlayErrorShake(emitParticles: true);
+			return;
+		}
 
+		// 2. Attempt allocation and play matching tactile + particle feedback
 		if (_skillTree.TryAllocateSkillPoint(_skillNode.ID, _skillTreeLedger))
+		{
+			_uiFeedbackButton?.PlaySuccessPunch(emitParticles: true);
 			_onSkillNodeChanged?.Invoke();
+		} else
+		{
+			_uiFeedbackButton?.PlayErrorShake(emitParticles: true);
+		}
 	}
 
 	private NodeState GetCurrentState()

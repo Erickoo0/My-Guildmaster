@@ -5,7 +5,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Adds tactile press-down squish, springy release, hover scale, and error shake / success punch for UI buttons.
 /// </summary>
-public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerUpHandler, IPointerDownHandler
+public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerUpHandler, IPointerDownHandler, IPointerClickHandler
 {
 	[Header("References")]
 	[SerializeField] private RectTransform _targetVisual;
@@ -30,17 +30,29 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 	[SerializeField, Min(0.01f)] private float _shakeDuration = 0.2f;
 	[SerializeField, Min(0.5f)] private float _shakeStrengthX = 6f;
 	[SerializeField, Min(1)] private int _shakeVibrato = 18;
+	[Tooltip("When enabled, clicking this button while Button.interactable is false plays an error shake and error burst.")]
+	[SerializeField] private bool _shakeOnDisabledClick;
 
 	[Header("Success Punch Settings")]
 	[SerializeField, Min(0.01f)] private float _punchStrength = 0.1f;
 	[SerializeField, Min(0.01f)] private float _punchDuration = 0.2f;
 
-	[Header("Sorting Settings")]
-	[SerializeField] private bool _bringToFrontOnHover = true;
-	[SerializeField] private int _hoverSortingOrder = 10;
-	private Vector2 _baseAnchoredPosition;
+	[Header("Particle Settings")]
+	[SerializeField] private bool _playBurstOnClick;
+	[SerializeField] private bool _playBurstOnSuccess = true;
+	[SerializeField] private bool _playBurstOnError = true;
+	[Tooltip("Optional preset asset for click and success bursts. Leave empty to use the default success preset.")]
+	[SerializeField] private UIParticleBurstPresetSo _successBurstPreset;
+	[Tooltip("Optional preset asset for error bursts. Leave empty to use the default error preset.")]
+	[SerializeField] private UIParticleBurstPresetSo _errorBurstPreset;
 
+	[Header("Sorting Settings")]
+	[SerializeField] private bool _bringToFrontOnHover;
+	[SerializeField] private int _hoverSortingOrder = 10;
+
+	private Vector2 _baseAnchoredPosition;
 	private Vector3 _baseScale;
+	private bool _hasActiveShakeOffset;
 	private Tween _hoverBorderTween;
 	private bool _isHovered;
 	private bool _isInitialized;
@@ -49,6 +61,7 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 
 	private Tween _scaleTween;
 	private Tween _shakeTween;
+	private bool _wasInteractable;
 
 	#region UNITY_LIFECYCLE
 
@@ -61,6 +74,7 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 	{
 		_isHovered = false;
 		_isPressed = false;
+		_wasInteractable = false;
 		KillActiveTweens();
 		ResetVisualsImmediate();
 	}
@@ -124,8 +138,9 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 		if (!CanAnimatePointerFeedback())
 			return;
 
-		// 1. Mark pressed state so pointer-exit while holding behaves cleanly
+		// 1. Mark pressed state so pointer-exit while holding and click validation behave cleanly
 		_isPressed = true;
+		_wasInteractable = true;
 
 		// 2. Squish button gently inwards
 		AnimateScale(_baseScale*_pressScale, _pressDuration, Ease.OutQuad);
@@ -145,9 +160,32 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 
 		// 2. Spring back to hover scale if the pointer is still over the button, otherwise return to base scale
 		bool shouldReturnToHover = _isHovered && _enableHoverScale && CanAnimatePointerFeedback();
-		TweenCallback onComplete = _isHovered ? null : () => SetSortOverride(false, 0); // Only call if not hovering
+		TweenCallback onComplete = _isHovered ? null : () => SetSortOverride(false, 0);
 		Vector3 targetScale = shouldReturnToHover ? _baseScale*_hoverScale : _baseScale;
 		AnimateScale(targetScale, _releaseDuration, Ease.OutBack, _releaseOvershoot, onComplete: onComplete);
+	}
+
+	public void OnPointerClick(PointerEventData eventData)
+	{
+		// 1. Capture whether the button was interactable on pointer down and reset the flag
+		bool canFire = _wasInteractable;
+		_wasInteractable = false;
+
+		if (eventData.button != PointerEventData.InputButton.Left)
+			return;
+
+		// 2. Optionally play denied feedback when clicking an un-interactable action button
+		if (!canFire)
+		{
+			if (_shakeOnDisabledClick && _button != null && !_button.interactable)
+				PlayErrorShake();
+
+			return;
+		}
+
+		// 3. Emit a burst on click when direct click bursts are enabled
+		if (_playBurstOnClick)
+			PlaySuccessBurst();
 	}
 
 	#endregion
@@ -155,19 +193,36 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Plays a brief horizontal shake to signal a denied or invalid action
+	/// Plays a brief horizontal shake to signal a denied or invalid action,
+	/// using this component's <c>_playBurstOnError</c> setting for particles.
 	/// </summary>
 	public void PlayErrorShake()
+	{
+		PlayErrorShake(_playBurstOnError);
+	}
+
+	/// <summary>
+	/// Plays a brief horizontal shake to signal a denied or invalid action,
+	/// with explicit control over whether error particles emit.
+	/// </summary>
+	public void PlayErrorShake(bool emitParticles)
 	{
 		InitializeBaseState();
 		if (_targetVisual == null)
 			return;
 
-		// 1. Kill any previous shake and snap back to base position so repeated shakes never drift sideways
-		KillShakeTween();
-		_targetVisual.anchoredPosition = _baseAnchoredPosition;
+		// 1. Reuse resting position if already mid-shake so rapid clicks never drift; otherwise capture live position
+		if (_hasActiveShakeOffset)
+		{
+			KillShakeTween();
+			_targetVisual.anchoredPosition = _baseAnchoredPosition;
+		} else
+		{
+			_baseAnchoredPosition = _targetVisual.anchoredPosition;
+			_hasActiveShakeOffset = true;
+		}
 
-		// 2. Shake horizontally
+		// 2. Shake horizontally and restore the resting position on completion
 		_shakeTween = _targetVisual
 			.DOShakeAnchorPos(
 				duration: _shakeDuration,
@@ -182,13 +237,30 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 			{
 				if (_targetVisual != null)
 					_targetVisual.anchoredPosition = _baseAnchoredPosition;
+
+				_hasActiveShakeOffset = false;
+				_shakeTween = null;
 			});
+
+		// 3. Optionally emit error burst particles
+		if (emitParticles)
+			PlayErrorBurst();
 	}
 
 	/// <summary>
-	/// Play a subtle celebratory scale punch for meaningful confirmations.
+	/// Plays a subtle celebratory scale punch for meaningful confirmations,
+	/// using this component's <c>_playBurstOnSuccess</c> setting for particles.
 	/// </summary>
 	public void PlaySuccessPunch()
+	{
+		PlaySuccessPunch(_playBurstOnSuccess);
+	}
+
+	/// <summary>
+	/// Plays a subtle celebratory scale punch for meaningful confirmations,
+	/// with explicit control over whether success particles emit.
+	/// </summary>
+	public void PlaySuccessPunch(bool emitParticles)
 	{
 		InitializeBaseState();
 		if (_targetVisual == null)
@@ -201,11 +273,60 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 			: _baseScale;
 		_targetVisual.localScale = restingScale;
 
-		// 2. Punch scale gently outwards
+		// 2. Punch scale gently outwards and restore sort override if no longer hovered
 		_scaleTween = _targetVisual
 			.DOPunchScale(Vector3.one*_punchStrength, _punchDuration, vibrato: 1, elasticity: 0.5f)
 			.SetUpdate(true)
-			.SetLink(gameObject);
+			.SetLink(gameObject)
+			.OnComplete(() =>
+			{
+				if (!_isHovered)
+					SetSortOverride(false, 0);
+			});
+
+		// 3. Optionally emit success burst particles
+		if (emitParticles)
+			PlaySuccessBurst();
+	}
+
+	/// <summary>
+	/// Emits a success particle burst at this button's position using the assigned preset or default success preset.
+	/// </summary>
+	public void PlaySuccessBurst()
+	{
+		if (UIFeedbackParticleBurst.Instance == null)
+			return;
+
+		Vector3 spawnPosition = _targetVisual != null ? _targetVisual.position : transform.position;
+
+		if (_successBurstPreset != null)
+			UIFeedbackParticleBurst.Instance.PlayBurst(spawnPosition, _successBurstPreset);
+		else
+			UIFeedbackParticleBurst.Instance.PlayDefaultBurst(spawnPosition);
+	}
+
+	/// <summary>
+	/// Emits an error particle burst at this button's position using the assigned error preset or default error preset.
+	/// </summary>
+	public void PlayErrorBurst()
+	{
+		if (UIFeedbackParticleBurst.Instance == null)
+			return;
+
+		Vector3 spawnPosition = _targetVisual != null ? _targetVisual.position : transform.position;
+
+		if (_errorBurstPreset != null)
+			UIFeedbackParticleBurst.Instance.PlayBurst(spawnPosition, _errorBurstPreset);
+		else
+			UIFeedbackParticleBurst.Instance.PlayDefaultErrorBurst(spawnPosition);
+	}
+
+	/// <summary>
+	/// Alias for <see cref="PlaySuccessBurst"/> kept for inspector UnityEvent compatibility.
+	/// </summary>
+	public void PlayParticleBurst()
+	{
+		PlaySuccessBurst();
 	}
 
 	#endregion
@@ -223,11 +344,10 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 		if (_button == null)
 			_button = GetComponent<Button>();
 
-		// 1. Cache resting transform values
+		// 1. Cache resting scale (anchoredPosition is captured lazily on shake so dynamic or layout-driven positions are never overwritten)
 		if (_targetVisual != null)
 		{
 			_baseScale = _targetVisual.localScale;
-			_baseAnchoredPosition = _targetVisual.anchoredPosition;
 
 			if (_bringToFrontOnHover)
 			{
@@ -257,11 +377,16 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 		if (!_isInitialized)
 			return;
 
-		// 1. Restore transform values back to base values
+		// 1. Restore scale and any active shake position offset back to base values
 		if (_targetVisual != null)
 		{
 			_targetVisual.localScale = _baseScale;
-			_targetVisual.anchoredPosition = _baseAnchoredPosition;
+
+			if (_hasActiveShakeOffset)
+			{
+				_targetVisual.anchoredPosition = _baseAnchoredPosition;
+				_hasActiveShakeOffset = false;
+			}
 		}
 
 		// 2. Ensure hover border is invisible
@@ -319,15 +444,15 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 			.SetLink(gameObject);
 	}
 
-	private void SetSortOverride(bool enabled, int sortingOrder)
+	private void SetSortOverride(bool isEnabled, int sortingOrder)
 	{
 		if (!_bringToFrontOnHover || _overrideCanvas == null)
 			return;
 
 		// Unity requires overrideSorting = true to be set BEFORE assigning sortingOrder
-		_overrideCanvas.overrideSorting = enabled;
+		_overrideCanvas.overrideSorting = isEnabled;
 
-		if (enabled)
+		if (isEnabled)
 			_overrideCanvas.sortingOrder = sortingOrder;
 	}
 

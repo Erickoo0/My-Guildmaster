@@ -29,7 +29,7 @@ public class UIFeedbackHighlight : MonoBehaviour, IPointerClickHandler
 	private bool _isSelected;
 	private UISelectionGroup _selectionGroup;
 
-	#region EVENT_HANDLERS
+	#region POINTER_EVENTS
 
 	public void OnPointerClick(PointerEventData eventData)
 	{
@@ -75,10 +75,11 @@ public class UIFeedbackHighlight : MonoBehaviour, IPointerClickHandler
 	}
 
 	#endregion
+
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Selects this slot through <see cref"UISelectionGroup"/> and unselects previous selected slot.
+	/// Selects this slot through <see cref="UISelectionGroup"/> and unselects the previously selected slot.
 	/// </summary>
 	public void SelectSlot(bool instant = false)
 	{
@@ -91,7 +92,7 @@ public class UIFeedbackHighlight : MonoBehaviour, IPointerClickHandler
 	}
 
 	/// <summary>
-	/// Updates this slot's visual selection state (Twseen and Selection Highlight).
+	/// Updates this slot's visual selection state (Tween and Selection Highlight).
 	/// Pass <paramref name="instant"/> = true during list rebuilds to avoid re-playing selection animations on refresh.
 	/// </summary>
 	public void SetSelected(bool isSelected, bool instant = false)
@@ -102,7 +103,7 @@ public class UIFeedbackHighlight : MonoBehaviour, IPointerClickHandler
 		if (!instant && _isSelected == isSelected)
 			return;
 
-		// 1. Set the slots state
+		// 1. Set the slot's selection state
 		_isSelected = isSelected;
 		KillActiveTweens();
 

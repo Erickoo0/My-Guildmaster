@@ -512,8 +512,6 @@ GameObject:
   - component: {fileID: 5509563418149781226}
   - component: {fileID: 670110930962899285}
   - component: {fileID: 253657242513321951}
-  - component: {fileID: 7874407852907855647}
-  - component: {fileID: 8643626243557966230}
   m_Layer: 5
   m_Name: Visuals
   m_TagString: Untagged
@@ -634,57 +632,6 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
---- !u!114 &7874407852907855647
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5539743758234966875}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 387f9b2ffda4c054183cb67893b823a6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UIFeedbackButton
-  _targetVisual: {fileID: 3006375737518990846}
-  _hoverBorder: {fileID: 7200575003607380712}
-  _button: {fileID: 253657242513321951}
-  _enableHoverScale: 1
-  _hoverScale: 1.05
-  _hoverEnterDuration: 0.12
-  _hoverExitDuration: 0.1
-  _hoverOvershoot: 1.3
-  _hoverBorderAlpha: 1
-  _pressScale: 1
-  _pressDuration: 0.06
-  _releaseDuration: 0.15
-  _releaseOvershoot: 1.4
-  _shakeDuration: 0.2
-  _shakeStrengthX: 6
-  _shakeVibrato: 18
-  _punchStrength: 0.1
-  _punchDuration: 0.2
-  _bringToFrontOnHover: 1
-  _hoverSortingOrder: 10
---- !u!114 &8643626243557966230
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5539743758234966875}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 44ff3f0918c21ab4281f66615ea09009, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UIFeedbackHighlight
-  _highlightImage: {fileID: 1122142940532324706}
-  _backgroundTintedImage: {fileID: 0}
-  _selectOnClick: 1
-  _selectedHighlightAlpha: 1
-  _fadeDuration: 0.2
-  _normalBackgroundTint: {r: 1, g: 1, b: 1, a: 1}
-  _selectedBackgroundTint: {r: 1, g: 0.95, b: 0.82, a: 1}
 --- !u!1 &5820294983730703236
 GameObject:
   m_ObjectHideFlags: 0
@@ -983,6 +930,8 @@ GameObject:
   - component: {fileID: 3115598736758985806}
   - component: {fileID: 9177733911026710559}
   - component: {fileID: 3400610694815020490}
+  - component: {fileID: 7824842547028066498}
+  - component: {fileID: 1113593567248208479}
   m_Layer: 5
   m_Name: WorkerRecruitSlotUI
   m_TagString: Untagged
@@ -1029,8 +978,8 @@ MonoBehaviour:
   _salary: {fileID: 4512455375826735520}
   _sustenanceRequired: {fileID: 1096285642890169116}
   _slotButton: {fileID: 253657242513321951}
-  _uiFeedbackButton: {fileID: 7874407852907855647}
-  _uiFeedbackHighlight: {fileID: 8643626243557966230}
+  _uiFeedbackButton: {fileID: 7824842547028066498}
+  _uiFeedbackHighlight: {fileID: 1113593567248208479}
 --- !u!225 &3400610694815020490
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -1043,6 +992,63 @@ CanvasGroup:
   m_Interactable: 1
   m_BlocksRaycasts: 1
   m_IgnoreParentGroups: 0
+--- !u!114 &7824842547028066498
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6864609843799227764}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 387f9b2ffda4c054183cb67893b823a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UIFeedbackButton
+  _targetVisual: {fileID: 3006375737518990846}
+  _hoverBorder: {fileID: 7200575003607380712}
+  _button: {fileID: 253657242513321951}
+  _enableHoverScale: 1
+  _hoverScale: 1.05
+  _hoverEnterDuration: 0.12
+  _hoverExitDuration: 0.1
+  _hoverOvershoot: 1.3
+  _hoverBorderAlpha: 1
+  _pressScale: 1
+  _pressDuration: 0.06
+  _releaseDuration: 0.15
+  _releaseOvershoot: 1.4
+  _shakeDuration: 0.2
+  _shakeStrengthX: 6
+  _shakeVibrato: 18
+  _shakeOnDisabledClick: 0
+  _punchStrength: 0.1
+  _punchDuration: 0.2
+  _playBurstOnClick: 0
+  _playBurstOnSuccess: 0
+  _playBurstOnError: 0
+  _successBurstPreset: {fileID: 0}
+  _errorBurstPreset: {fileID: 0}
+  _bringToFrontOnHover: 1
+  _hoverSortingOrder: 10
+--- !u!114 &1113593567248208479
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6864609843799227764}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 44ff3f0918c21ab4281f66615ea09009, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UIFeedbackHighlight
+  _highlightImage: {fileID: 1122142940532324706}
+  _backgroundTintedImage: {fileID: 0}
+  _selectOnClick: 1
+  _selectedHighlightAlpha: 1
+  _fadeDuration: 0.2
+  _normalBackgroundTint: {r: 1, g: 1, b: 1, a: 1}
+  _selectedBackgroundTint: {r: 1, g: 0.95, b: 0.82, a: 1}
 --- !u!1 &7236244754182296732
 GameObject:
   m_ObjectHideFlags: 0
