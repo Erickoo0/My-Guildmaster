@@ -199,6 +199,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2548840468350360986}
+  - component: {fileID: 3241977703596923950}
   m_Layer: 0
   m_Name: Audio Manager
   m_TagString: Untagged
@@ -221,6 +222,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 3451334370970425704}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3241977703596923950
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3537183671687120148}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d72497ed35f43834c8402a1b2550d2a3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AudioManager
+  _mainAudioMixer: {fileID: 24100000, guid: c303e61e065c5fc44bc1b786e7f2efbe, type: 2}
+  _bgmMixerGroup: {fileID: 8371690136302918987, guid: c303e61e065c5fc44bc1b786e7f2efbe, type: 2}
+  _sfxMixerGroup: {fileID: 5447967721140292972, guid: c303e61e065c5fc44bc1b786e7f2efbe, type: 2}
+  _volumeMasterParam: VolumeMaster
+  _volumeBgmParam: VolumeBgm
+  _volumeSfxParam: VolumeSfx
+  _sceneBgmList:
+  - SceneName: Main Menu
+    BgmClip: {fileID: 8300000, guid: 8e261ae0fa548804b815b21d462faa9e, type: 3}
+    Volume: 0.8
+  - SceneName: Main Scene
+    BgmClip: {fileID: 8300000, guid: e59ce8cb33a701641b6881cd1d5c0cef, type: 3}
+    Volume: 0.8
+  _defaultBgmFadeDuration: 1
+  _sfxPoolDefaultSize: 10
+  _sfxPoolMaxSize: 30
+  _defaultItemPickupSfx: {fileID: 0}
+  _defaultGoldPickupSfx: {fileID: 0}
+  _defaultDeathSfx: {fileID: 0}
 --- !u!1 &6853681275266201860
 GameObject:
   m_ObjectHideFlags: 0

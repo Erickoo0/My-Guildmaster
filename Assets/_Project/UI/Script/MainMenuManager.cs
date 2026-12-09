@@ -1,39 +1,59 @@
-using UnityEngine;
-#if UNITY_EDITOR
 using UnityEditor;
-#endif
-
+using UnityEngine;
+using UnityEngine.UI;
 /// <summary>
-/// Handles main menu button actions for starting a new game, loading a save, or exiting the application.
+/// Handles Main Menu navigation: starting a new game, loading an existing save,
+/// toggling the Settings panel, and exiting the application.
 /// </summary>
 public class MainMenuManager : MonoBehaviour
 {
 	[Header("References")]
-	[SerializeField] private GameObject mainMenuPanel;
+	[SerializeField] private GameObject _mainMenuPanel;
+	[SerializeField] private GameObject _settingsPanel;
+	[SerializeField] private Button _loadGameButton;
 
 	[Header("Scene Settings")]
 	[SerializeField] private string gameSceneName = "Main Scene";
 
-	private bool _isTransitioning;
+	#region UNITY_LIFECYCLE
 
-	private void OnEnable()
+	private void Start()
 	{
-		_isTransitioning = false;
+		// 1. Ensure main menu starts visible and settings menu starts hidden
+		ShowMainMenuPanel();
+
+		// 2. Disable Load Game button when no save file exists
+		RefreshLoadButtonState();
 	}
 
-	/// <summary>
-	/// Transitions into the game scene as a fresh save.
-	/// </summary>
-	public void OnNewGameButtonClicked() => TryTransitionScene(true);
+	#endregion
 
-	/// <summary>
-	/// Transitions into the game scene and loads the existing save.
-	/// </summary>
-	public void OnLoadButtonClicked() => TryTransitionScene(false);
+	#region PUBLIC_API
 
-	/// <summary>
-	/// Exits play mode in the Editor or quits the built application.
-	/// </summary>
+	public void OnNewGameButtonClicked() => TryTransitionToGame(isNewGame: true);
+
+	public void OnLoadButtonClicked()
+	{
+		if (SaveManager.Instance == null || !SaveManager.Instance.HasSaveFile())
+		{
+			RefreshLoadButtonState();
+			return;
+		}
+
+		TryTransitionToGame(isNewGame: false);
+	}
+
+	public void OnSettingsButtonClicked()
+	{
+		if (_mainMenuPanel != null)
+			_mainMenuPanel.SetActive(false);
+
+		if (_settingsPanel != null)
+			_settingsPanel.SetActive(true);
+	}
+
+	public void OnCloseSettingsButtonClicked() => ShowMainMenuPanel();
+
 	public void OnExitButtonClicked()
 	{
 #if UNITY_EDITOR
@@ -42,18 +62,38 @@ public class MainMenuManager : MonoBehaviour
 		Application.Quit();
 	}
 
-	private void TryTransitionScene(bool isNewGame)
+	#endregion
+
+	#region HELPERS
+
+	private void ShowMainMenuPanel()
 	{
-		if (_isTransitioning)
-			return;
+		if (_settingsPanel != null)
+			_settingsPanel.SetActive(false);
 
-		if (SaveManager.Instance == null)
-		{
-			Debug.LogWarning("MainMenuManager: SaveManager.Instance is null; cannot transition scene.");
-			return;
-		}
-
-		_isTransitioning = true;
-		//SaveManager.Instance.TransitionScene(gameSceneName, isNewGame);
+		if (_mainMenuPanel != null)
+			_mainMenuPanel.SetActive(true);
 	}
+
+	private void RefreshLoadButtonState()
+	{
+		if (_loadGameButton == null)
+			return;
+
+		bool hasSaveFile = SaveManager.Instance != null && SaveManager.Instance.HasSaveFile();
+		_loadGameButton.interactable = hasSaveFile;
+	}
+
+	private void TryTransitionToGame(bool isNewGame)
+	{
+		if (SceneTransitionManager.Instance == null)
+			return;
+
+		if (SceneTransitionManager.Instance.IsTransitioning)
+			return;
+
+		SceneTransitionManager.Instance.TransitionToGame(gameSceneName, isNewGame);
+	}
+
+	#endregion
 }

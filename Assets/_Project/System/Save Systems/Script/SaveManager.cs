@@ -94,7 +94,7 @@ public class SaveManager : MonoBehaviour
 	public void LoadGame()
 	{
 		// 1. Check if the file actually exists
-		if (!File.Exists(_savePath))
+		if (!HasSaveFile())
 		{
 			Debug.Log("SaveManager: No save file found.");
 			return;
