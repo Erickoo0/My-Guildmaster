@@ -54,6 +54,6 @@ public class MainMenuManager : MonoBehaviour
 		}
 
 		_isTransitioning = true;
-		SaveManager.Instance.TransitionScene(gameSceneName, isNewGame);
+		//SaveManager.Instance.TransitionScene(gameSceneName, isNewGame);
 	}
 }

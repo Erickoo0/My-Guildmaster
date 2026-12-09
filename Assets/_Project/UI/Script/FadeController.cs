@@ -6,11 +6,13 @@ using UnityEngine;
 [RequireComponent(typeof(CanvasGroup))]
 public class FadeController : MonoBehaviour
 {
+	[Header("References")]
+	[SerializeField] private CanvasGroup _fadeCanvas;
+
 	[Header("Fade Settings")]
 	[SerializeField, Min(0f)] private float fadeTime = 0.5f;
 	[SerializeField, Range(0f, 0.45f)] private float snapThreshold = 0.10f;
 
-	private CanvasGroup _fadeCanvas;
 	private int _fadeVersion;
 
 	public static FadeController Instance { get; private set; }
@@ -27,7 +29,6 @@ public class FadeController : MonoBehaviour
 		}
 
 		Instance = this;
-		_fadeCanvas = GetComponent<CanvasGroup>();
 	}
 
 	private void OnDestroy()
