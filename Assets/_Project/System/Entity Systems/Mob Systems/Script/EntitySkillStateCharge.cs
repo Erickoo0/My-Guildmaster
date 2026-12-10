@@ -148,6 +148,9 @@ public class EntitySkillStateCharge : EntitySkillStateBase
 		// 5. Hand movement control over to EntityMover for the charge burst
 		controller.EntityMover.StartCharge(chargeDirection, chargeSpeed);
 
+		// 6. Cue sound effects
+		AudioManager.Instance?.PlaySfx(SkillDataInstance.SoundEffect);
+
 		_isCharging = true;
 		_afterImageTimer = 0f;
 	}

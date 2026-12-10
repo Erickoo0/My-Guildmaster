@@ -60,6 +60,9 @@ public class PlayerSkillStateCast : PlayerSkillStateBase
 			Object.Destroy(spellVFX, 1f);
 		}
 
+		// 5. Cue sound effects
+		AudioManager.Instance?.PlaySfx(SkillDataInstance.SoundEffect);
+
 		// 5. Consume mana for the cast
 		controller.StatProvider?.EntityMana?.ConsumeMp(SkillDataInstance.MpCost);
 

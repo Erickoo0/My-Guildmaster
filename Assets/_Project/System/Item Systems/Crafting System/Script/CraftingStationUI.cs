@@ -63,7 +63,8 @@ public class CraftingStationUI : MonoBehaviour
 	private void OnDestroy()
 	{
 		EventBus.OnCraftingRecipeUnlocked -= HandleRecipeUnlocked;
-		ItemStoragePlayer.Instance.OnSlotUpdated -= HandleInventoryUpdated;
+		if (ItemStoragePlayer.Instance != null)
+			ItemStoragePlayer.Instance.OnSlotUpdated -= HandleInventoryUpdated;
 	}
 
 	#endregion

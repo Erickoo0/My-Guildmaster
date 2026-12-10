@@ -39,6 +39,8 @@ public class SkillDataInstance
 	public GameObject Prefab => _skillDataSource != null ? _skillDataSource.Prefab : null;
 	public List<Requirement> RequirementsList => _skillDataSource != null ? _skillDataSource.RequirementsList : null;
 	public float SelectionWeight => _skillDataSource != null ? _skillDataSource.SelectionWeight : 0f;
+	public SoundCueSo SoundEffect => _skillDataSource != null ? _skillDataSource.SoundEffect : null;
+
 
 	public int AnimationTag => _animationTag;
 

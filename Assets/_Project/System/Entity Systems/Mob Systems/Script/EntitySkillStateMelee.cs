@@ -47,7 +47,10 @@ public class EntitySkillStateMelee : EntitySkillStateBase
 		_meleeHitbox.Setup(CreateCombatContext(), hitBoxSettings);
 		_meleeHitbox.EnableHitBox = true;
 
-		// 3. End lunge momentum and schedule hitbox deactivation
+		// 3. Cue sound effect
+		AudioManager.Instance?.PlaySfx(SkillDataInstance.SoundEffect);
+
+		// 4. End lunge momentum and schedule hitbox deactivation
 		controller.EntityMover?.StopMeleeLunge();
 		_deactivateTimer = Time.time + _activeDuration;
 	}

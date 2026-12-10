@@ -61,6 +61,9 @@ public class EntitySkillStateCast : EntitySkillStateBase
 			Object.Destroy(spellVFX, 1f);
 		}
 
+		// 5. Cue sound effects
+		AudioManager.Instance?.PlaySfx(SkillDataInstance.SoundEffect);
+
 		HasTriggered = true;
 	}
 }

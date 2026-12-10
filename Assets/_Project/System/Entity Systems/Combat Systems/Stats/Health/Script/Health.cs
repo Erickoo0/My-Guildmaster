@@ -13,10 +13,15 @@ public class Health : MonoBehaviour
 	[Header("HP Settings")]
 	[SerializeField] private float hpBase = 100f;
 	[SerializeField] private float hpPerLvl = 10f;
-	public float HpMax;
 
 	[Header("Behavior Settings")]
 	[SerializeField] private bool destroyOnDeath = true;
+
+	[Header("Audio Settings")]
+	[SerializeField] private SoundCueSo _deathSfx;
+	[SerializeField] private bool _useDefaultDeathSfx = true;
+
+	public float HpMax;
 
 	private float _hpCurrent;
 	private bool _isDead;
@@ -72,6 +77,14 @@ public class Health : MonoBehaviour
 		_isDead = true;
 		OnDeath?.Invoke();
 		EventBus.RequestEntityDeathUpdate(entityRoot);
+
+		if (AudioManager.Instance != null)
+		{
+			SoundCueSo cueToPlay = _deathSfx != null
+				? _deathSfx
+				: (_useDefaultDeathSfx ? AudioManager.Instance.DefaultDeathSfx : null);
+			AudioManager.Instance.PlaySfx(cueToPlay);
+		}
 
 		if (destroyOnDeath)
 			Destroy(entityRoot);

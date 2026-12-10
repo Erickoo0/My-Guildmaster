@@ -187,12 +187,20 @@ public class ItemObject : MonoBehaviour
 			{
 				if (GoldManager.Instance != null)
 				{
+					// Play sfx
+					if (AudioManager.Instance != null)
+						AudioManager.Instance.PlaySfx(AudioManager.Instance.DefaultGoldPickupSfx);
+
 					GoldManager.Instance.AddGold(_itemInstance.stackSize);
 					Destroy(gameObject);
 					return;
 				}
 			} else if (ItemStoragePlayer.Instance != null && ItemStoragePlayer.Instance.AddItems(_itemInstance))
 			{
+				// Play Sfx
+				if (AudioManager.Instance != null)
+					AudioManager.Instance.PlaySfx(AudioManager.Instance.DefaultItemPickupSfx);
+
 				Destroy(gameObject);
 				return;
 			}

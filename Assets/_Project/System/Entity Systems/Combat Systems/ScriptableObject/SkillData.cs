@@ -28,6 +28,7 @@ public class SkillData : ScriptableObject
 
 	[Header("Game Feel Settings")]
 	public bool CastBarDisplay = true;
+	public SoundCueSo SoundEffect;
 
 	[Header("Behavior Settings")]
 	[SerializeReference, SubclassSelector] public List<Effect> EffectsList = new List<Effect>();
