@@ -48,6 +48,9 @@ public static class EventBus
 	public static event Action<GameObject> OnMenuCloseRequested;
 	public static void RequestCloseMenu(GameObject menu = null) => OnMenuCloseRequested?.Invoke(menu);
 
+	public static event Action OnAllMenusCloseRequested;
+	public static void RequestCloseAllMenus() => OnAllMenusCloseRequested?.Invoke();
+
 	// Used for prefabs which can't hold references to GameObject UI menus
 	public static event Action<MenuType> OnMenuToggleRequested;
 	public static void RequestMenuToggle(MenuType menuType) => OnMenuToggleRequested?.Invoke(menuType);
@@ -61,8 +64,9 @@ public static class EventBus
 	public static event Action<IItemStorage> OnStorageOpenRequested;
 	public static void RequestOpenStorage(IItemStorage storage) => OnStorageOpenRequested?.Invoke(storage);
 
-	public static event Action<string> OnAnnouncementRequested;
-	public static void RequestAnnouncement(string message) => OnAnnouncementRequested?.Invoke(message);
+	public static event Action<AnnouncementRequest> OnAnnouncementRequested;
+	public static void RequestAnnouncement(AnnouncementRequest request) => OnAnnouncementRequested?.Invoke(request);
+	public static void RequestAnnouncement(string message) => OnAnnouncementRequested?.Invoke(AnnouncementRequest.Banner(message, interruptCurrent: true));
 
 	public static event Action OnAnnouncementClearRequested;
 	public static void RequestClearAnnouncement() => OnAnnouncementClearRequested?.Invoke();
