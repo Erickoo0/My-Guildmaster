@@ -22,14 +22,14 @@ public class SceneTransitionManager : MonoBehaviour
 	{
 		IsTransitioning = true;
 
-		// 1. Clear pause state just incase
+		// 1. Clear pause state before changing scenes
 		PauseManager.SetPause(false);
 
 		// 2. Fade the screen to black before unloading the current scene
 		if (FadeController.Instance != null)
 			yield return FadeController.Instance.FadeOut();
 
-		// 3. Load the destination scene asynchrously
+		// 3. Load the destination scene asynchronously
 		AsyncOperation asyncLoad = SceneManager.LoadSceneAsync(sceneName);
 		if (asyncLoad == null)
 		{
@@ -87,14 +87,13 @@ public class SceneTransitionManager : MonoBehaviour
 
 	#endregion
 
-	#region PUBLIC_APi
+	#region PUBLIC_API
 
 	/// <summary>
 	/// Fades out, loads the target scene, initializes a new or loaded save file, and fades back in.
 	/// </summary>
 	public void TransitionToGame(string sceneName, bool isNewGame)
 	{
-		// If already transitioning or scene is not valid
 		if (IsTransitioning || string.IsNullOrWhiteSpace(sceneName))
 			return;
 
@@ -106,7 +105,6 @@ public class SceneTransitionManager : MonoBehaviour
 	/// </summary>
 	public void TransitionToScene(string sceneName)
 	{
-		// If already transitioning or scene is not valid
 		if (IsTransitioning || string.IsNullOrWhiteSpace(sceneName))
 			return;
 

@@ -28,7 +28,7 @@ public class QuestDatabase : ScriptableObject
 		questDatabase.Clear();
 		_questDictionary = null;
 
-		// 2. Find every QuestSo asset in the project and sync each questID to its filename
+		// 2. Find every QuestSo asset in the project and sync each QuestID to its filename
 		string[] guids = AssetDatabase.FindAssets($"t:{nameof(QuestSo)}");
 		foreach (string guid in guids)
 		{

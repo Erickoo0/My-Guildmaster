@@ -6,7 +6,7 @@ public class HitBoxContact : HitBox
 {
 	protected override void CalculateImpactPhysics(Collider2D other, out Vector2 knockbackDirection, out Vector2 impactPoint)
 	{
-		// 1. Resolve the core position of the attack
+		// 1. Resolve the core Position of the attack
 		Vector2 entityCenter = EntityCollider != null ? EntityCollider.bounds.center : transform.position;
 
 		// 2. Find the point on the target's collider edge closest to the attack

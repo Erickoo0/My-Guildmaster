@@ -1,6 +1,8 @@
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 /// <summary>
 /// Handles Main Menu navigation: starting a new game, loading an existing save,
 /// toggling the Settings panel, and exiting the application.

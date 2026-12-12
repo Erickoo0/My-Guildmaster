@@ -14,10 +14,15 @@ public class WorldTimeCalendar : MonoBehaviour
 	};
 
 	private int _previousTotalDays = -1;
-	/// <summary>
-	/// Fired after the calendar fields finish updating for a WorldTime tick.
-	/// </summary>
+
+	public static WorldTimeCalendar Instance { get; private set; }
 	public event Action OnCalendarUpdated;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics()
+	{
+		Instance = null;
+	}
 
 	#region PUBLIC_API
 
@@ -27,6 +32,18 @@ public class WorldTimeCalendar : MonoBehaviour
 	public string GetDate()
 	{
 		return $"{CurrentMonthName}, {CurrentDay}, {CurrentYear}\n{CurrentTime}";
+	}
+
+	public void SyncCalendarSilent(TimeSpan time)
+	{
+		// 1. Update displayed date and time fields
+		int totalDaysPassed = UpdateCalendarFields(time);
+
+		// 2. Align _previousTotalDays so the subsequent world time broadcast does not trigger a fake new day
+		_previousTotalDays = totalDaysPassed;
+
+		// 3. Refresh calendar UI immediately
+		OnCalendarUpdated?.Invoke();
 	}
 
 	#endregion
@@ -51,7 +68,17 @@ public class WorldTimeCalendar : MonoBehaviour
 
 	#endregion
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
+
+	private void Awake()
+	{
+		if (Instance != null && Instance != this)
+		{
+			Destroy(gameObject);
+			return;
+		}
+		Instance = this;
+	}
 
 	private void OnEnable()
 	{
@@ -66,6 +93,12 @@ public class WorldTimeCalendar : MonoBehaviour
 		EventBus.OnWorldTimeChanged -= HandleWorldTimeChanged;
 	}
 
+	private void OnDestroy()
+	{
+		if (Instance == this)
+			Instance = null;
+	}
+
 	#endregion
 
 	#region PRIVATE_HELPERS
@@ -73,12 +106,7 @@ public class WorldTimeCalendar : MonoBehaviour
 	private void HandleWorldTimeChanged(object sender, TimeSpan time)
 	{
 		// 1. Derive 1-based day, month, year, and 24-hour clock string from total elapsed days
-		int totalDaysPassed = Mathf.Max(0, time.Days);
-
-		CurrentDay = (totalDaysPassed%WorldTimeConstants.DaysInMonth) + 1;
-		CurrentMonth = ((totalDaysPassed/WorldTimeConstants.DaysInMonth)%WorldTimeConstants.MonthsInYear) + 1;
-		CurrentYear = (totalDaysPassed/(WorldTimeConstants.DaysInMonth*WorldTimeConstants.MonthsInYear)) + 1;
-		CurrentTime = time.ToString(@"hh\:mm");
+		int totalDaysPassed = UpdateCalendarFields(time);
 
 		// 2. Notify UI listeners before broadcasting day-change side effects
 		OnCalendarUpdated?.Invoke();
@@ -96,6 +124,18 @@ public class WorldTimeCalendar : MonoBehaviour
 			_previousTotalDays = totalDaysPassed;
 			NotifyNewDayStarted(sender, time);
 		}
+	}
+
+	private int UpdateCalendarFields(TimeSpan time)
+	{
+		int totalDaysPassed = Mathf.Max(0, time.Days);
+
+		CurrentDay = (totalDaysPassed%WorldTimeConstants.DaysInMonth) + 1;
+		CurrentMonth = ((totalDaysPassed/WorldTimeConstants.DaysInMonth)%WorldTimeConstants.MonthsInYear) + 1;
+		CurrentYear = (totalDaysPassed/(WorldTimeConstants.DaysInMonth*WorldTimeConstants.MonthsInYear)) + 1;
+		CurrentTime = time.ToString(@"hh\:mm");
+
+		return totalDaysPassed;
 	}
 
 	private void NotifyNewDayStarted(object sender, TimeSpan time)

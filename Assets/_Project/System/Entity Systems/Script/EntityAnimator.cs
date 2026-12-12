@@ -111,7 +111,7 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	}
 
 	/// <summary>
-	/// Faces the entity toward a cardinal FacingDirection enum value.
+	/// Faces the entity toward a cardinal FacingDirection enum Value.
 	/// </summary>
 	public void FaceDirection(FacingDirection lookDirection)
 	{

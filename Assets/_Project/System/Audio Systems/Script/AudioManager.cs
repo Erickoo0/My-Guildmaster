@@ -265,10 +265,9 @@ public class AudioManager : MonoBehaviour
 			return;
 
 		float safePitch = Mathf.Max(0.05f, Mathf.Abs(pitch));
-		audioSource.clip = audioClip;
-		audioSource.volume = Mathf.Clamp01(volume);
+		audioSource.volume = 1f;
 		audioSource.pitch = safePitch;
-		audioSource.Play();
+		audioSource.PlayOneShot(audioClip, Mathf.Max(0f, volume));
 
 		// 2. Return the AudioSource to the pool once playback finishes
 		float playbackDuration = audioClip.length/safePitch;

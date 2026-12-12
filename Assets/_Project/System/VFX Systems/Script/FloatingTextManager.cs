@@ -64,7 +64,7 @@ public class FloatingManager : MonoBehaviour
 		if (textObject == null)
 			return;
 
-		// 2. Apply configured position and random scatter offsets
+		// 2. Apply configured Position and random scatter offsets
 		position.y += yOffset + Random.Range(-randomYRange, randomYRange);
 		position.x += xOffset + Random.Range(-randomXRange, randomXRange);
 

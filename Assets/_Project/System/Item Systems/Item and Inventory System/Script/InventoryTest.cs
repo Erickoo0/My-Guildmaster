@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 /// <summary>
-/// Debug/development helper that spawns a random test item at the player's position and grants gold on input.
+/// Debug/development helper that spawns a random test item at the player's Position and grants gold on input.
 /// </summary>
 public class InventoryTest : MonoBehaviour
 {
@@ -35,7 +35,7 @@ public class InventoryTest : MonoBehaviour
 		if (newItemPrefab == null)
 			return;
 
-		// 3. Instantiate and initialize the dropped item at the player's position
+		// 3. Instantiate and initialize the dropped item at the player's Position
 		ItemInstance newItemInstance = new ItemInstance(selectedItem, 1);
 		GameObject newItemObject = Instantiate(newItemPrefab, _player.transform.position, Quaternion.identity);
 		if (newItemObject.TryGetComponent(out ItemObject itemObject))

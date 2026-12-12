@@ -31,7 +31,7 @@ public abstract class QuestObjectiveBase
 	public virtual bool IsConditionMet() => false;
 
 	/// <summary>
-	/// Returns true when this objective is currently satisfied given its stored progress value.
+	/// Returns true when this objective is currently satisfied given its stored progress Value.
 	/// </summary>
 	public abstract bool IsComplete(int currentProgress);
 

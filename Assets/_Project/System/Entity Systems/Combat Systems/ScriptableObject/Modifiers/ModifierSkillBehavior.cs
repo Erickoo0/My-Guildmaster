@@ -171,7 +171,7 @@ public class ModifierSkillBehavior : ModifierSkillBase
 
 		if (_cachedStackField == null) return;
 
-		// 2. Add stack value to the existing effect field
+		// 2. Add stack Value to the existing effect field
 		if (_cachedStackField.FieldType == typeof(float))
 		{
 			float currentValue = (float)_cachedStackField.GetValue(existingEffect);

@@ -124,7 +124,7 @@ public class CraftingStationManager : MonoBehaviour
 		if (isAdded)
 			return;
 
-		// 2. Resolve drop position near the player when inventory is full
+		// 2. Resolve drop Position near the player when inventory is full
 		Debug.Log($"CraftingStationManager: Inventory is full. Dropping crafted item {craftedItem.DataSo.ItemName}.");
 		GameObject player = GameObject.FindGameObjectWithTag("Player");
 		Vector3 dropPosition = player != null ? player.transform.position : Vector3.zero;

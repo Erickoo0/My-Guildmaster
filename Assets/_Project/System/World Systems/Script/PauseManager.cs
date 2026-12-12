@@ -1,20 +1,22 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
-
 /// <summary>
 /// Manages global pause state, pause-aware gameplay time, and pause menu actions.
 /// </summary>
 public class PauseManager : MonoBehaviour
 {
-
 	private static float _gameplayTime;
 
 	[Header("References")]
 	[SerializeField] private GameObject pauseMenuPanel;
+	[SerializeField] private UIFeedbackButton _loadGameButton;
+	[SerializeField] private UIFeedbackButton _saveGameButton;
+	[SerializeField] private UIFeedbackButton _exitGameButton;
+
+	[Header("Scene Settings")]
+	[SerializeField] private string mainMenuSceneName = "Main Menu";
+	[SerializeField] private string gameSceneName = "Main Scene";
 
 	public static PauseManager Instance { get; private set; }
 	public static bool IsGamePaused { get; private set; }
@@ -34,6 +36,7 @@ public class PauseManager : MonoBehaviour
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 	private static void ResetStatics()
 	{
+		Instance = null;
 		IsGamePaused = false;
 		_gameplayTime = 0f;
 		OnPauseStateChanged = null;
@@ -107,8 +110,28 @@ public class PauseManager : MonoBehaviour
 	/// </summary>
 	public void OnSaveButtonClicked()
 	{
-		if (SaveManager.Instance != null)
-			SaveManager.Instance.SaveGame();
+		if (SaveManager.Instance == null)
+			return;
+
+		// 1. Ignore clicks during scene transitions
+		if (SceneTransitionManager.Instance != null && SceneTransitionManager.Instance.IsTransitioning)
+			return;
+
+		// 2. Block saving while inside an active dungeon
+		if (DungeonController.Instance != null && DungeonController.Instance.IsDungeonActive)
+		{
+			Debug.LogWarning("PauseManager: Cannot save game while in an active dungeon.");
+			if (_saveGameButton != null)
+				_saveGameButton.PlayErrorShake();
+			return;
+		}
+
+		// 3. Write save data to disk
+		SaveManager.Instance.SaveGame();
+
+		if (_saveGameButton != null)
+			_saveGameButton.PlaySuccessPunch();
+
 	}
 
 	/// <summary>
@@ -116,19 +139,46 @@ public class PauseManager : MonoBehaviour
 	/// </summary>
 	public void OnLoadButtonClicked()
 	{
-		if (SaveManager.Instance != null)
-			SaveManager.Instance.LoadGame();
+		// 1. Verify save files exist
+		if (SaveManager.Instance == null || !SaveManager.Instance.HasSaveFile())
+		{
+			if (_loadGameButton != null)
+				_loadGameButton.PlayErrorBurst();
+			return;
+		}
+
+		// 2. block if transitioning
+		if (SceneTransitionManager.Instance == null || SceneTransitionManager.Instance.IsTransitioning)
+			return;
+
+		// 3. Transition to last saved file.
+		SceneTransitionManager.Instance.TransitionToGame(gameSceneName, isNewGame: false);
+
+		if (_loadGameButton != null)
+			_loadGameButton.PlaySuccessPunch();
+
+		// 4. Close the pause menu
+		if (pauseMenuPanel != null && pauseMenuPanel.activeSelf)
+			EventBus.RequestCloseMenu(pauseMenuPanel);
 	}
 
 	/// <summary>
-	/// Exits play mode in the Editor or quits the built application.
+	/// Returns to the main menu
 	/// </summary>
 	public void OnExitButtonClicked()
 	{
-#if UNITY_EDITOR
-		EditorApplication.isPlaying = false;
-#endif
-		Application.Quit();
+		if (SceneTransitionManager.Instance == null || SceneTransitionManager.Instance.IsTransitioning)
+			return;
+
+		// 1. Close the pause menu and clear pause state
+		EventBus.RequestCloseMenu(pauseMenuPanel);
+		SetPause(false);
+
+		if (_exitGameButton != null)
+			_exitGameButton.PlaySuccessPunch();
+
+		// 2. Transition back to main menu
+		SceneTransitionManager.Instance.TransitionToScene(mainMenuSceneName);
 	}
 
 	#endregion

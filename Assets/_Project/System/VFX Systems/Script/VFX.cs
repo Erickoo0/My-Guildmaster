@@ -55,7 +55,7 @@ public class VFX : MonoBehaviour
 	{
 		CacheParticleSystem();
 
-		// 1. Reset state and move before emitting so world-space bursts spawn at the exact target position
+		// 1. Reset state and move before emitting so world-space bursts spawn at the exact target Position
 		_isReleased = false;
 		transform.position = position;
 

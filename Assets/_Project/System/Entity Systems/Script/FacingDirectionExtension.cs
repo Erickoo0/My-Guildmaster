@@ -25,7 +25,7 @@ public enum FacingDirection
 public static class FacingDirectionExtension
 {
 	/// <summary>
-	/// Converts a FacingDirection enum value into its unit Vector2 direction.
+	/// Converts a FacingDirection enum Value into its unit Vector2 direction.
 	/// </summary>
 	public static Vector2 ToVector2(this FacingDirection facingDirection)
 	{

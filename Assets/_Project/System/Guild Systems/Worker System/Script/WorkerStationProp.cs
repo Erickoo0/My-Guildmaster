@@ -5,6 +5,7 @@ using UnityEngine;
 /// Reusable component that turns any world prop into an assignable worker station.
 /// Handles station registration, work POI registration, worker slot management, and per-station speed multipliers.
 /// </summary>
+[RequireComponent(typeof(UniqueIdentifier))]
 public class WorkerStationProp : MonoBehaviour, IWorkerStation
 {
 	[Header("Worker Station Setup")]
@@ -18,6 +19,7 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 
 	private readonly List<WorkerHired> _assignedWorkersList = new List<WorkerHired>();
 	private readonly List<string> _workPOIIds = new List<string>();
+	private UniqueIdentifier _uniqueID;
 
 	#region PRIVATE_HELPERS
 
@@ -57,26 +59,25 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 
 	#endregion
 
-	#region PROPERTIES
-
-	public string StationDisplayName => _stationName;
-	public WorkerAssignmentType StationType => _stationType;
-	public int WorkerMaxCount => _maxWorkerCount;
-	public int WorkerCurrentCount => _assignedWorkersList.Count;
-	public IReadOnlyList<WorkerHired> AssignedWorkersList => _assignedWorkersList;
-	public IReadOnlyList<string> WorkPOIIds => _workPOIIds;
-
-	#endregion
-
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
+		_uniqueID = GetComponent<UniqueIdentifier>();
 		InitializeWorkPOIs();
+	}
+
+	private void OnEnable()
+	{
+		// Register immediately so stations respawned by PlacementManager in LoadGame Pass 1
+		// are already findable by WorkerManager in LoadGame Pass 2 on the same frame.
+		if (WorkerStationRegistry.Instance != null)
+			WorkerStationRegistry.Instance.RegisterStation(this);
 	}
 
 	private void Start()
 	{
+		// Safe fallback for pre-placed scene stations whose OnEnable ran before WorkerStationRegistry.Awake
 		if (WorkerStationRegistry.Instance != null)
 			WorkerStationRegistry.Instance.RegisterStation(this);
 	}
@@ -102,6 +103,28 @@ public class WorkerStationProp : MonoBehaviour, IWorkerStation
 #if UNITY_EDITOR
 	private void OnValidate() => _maxWorkerCount = Mathf.Max(0, _maxWorkerCount);
 #endif
+
+	#endregion
+
+	#region PROPERTIES
+
+	public string StationID
+	{
+		get
+		{
+			if (_uniqueID == null)
+				_uniqueID = GetComponent<UniqueIdentifier>();
+
+			return _uniqueID != null ? _uniqueID.ID : string.Empty;
+		}
+	}
+
+	public string StationDisplayName => _stationName;
+	public WorkerAssignmentType StationType => _stationType;
+	public int WorkerMaxCount => _maxWorkerCount;
+	public int WorkerCurrentCount => _assignedWorkersList.Count;
+	public IReadOnlyList<WorkerHired> AssignedWorkersList => _assignedWorkersList;
+	public IReadOnlyList<string> WorkPOIIds => _workPOIIds;
 
 	#endregion
 

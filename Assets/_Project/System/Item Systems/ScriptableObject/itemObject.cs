@@ -205,7 +205,7 @@ public class ItemObject : MonoBehaviour
 				return;
 			}
 
-			// 4. Restore visibility and position if pickup failed (e.g., inventory full)
+			// 4. Restore visibility and Position if pickup failed (e.g., inventory full)
 			RestoreFailedPickup(originalPosition);
 		} catch (Exception e)
 		{

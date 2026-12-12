@@ -39,7 +39,7 @@ public abstract class EffectCondition
 	public abstract EffectCondition Clone();
 
 	/// <summary>
-	/// Compares a current value against a threshold using the configured ComparisonOperation.
+	/// Compares a current Value against a threshold using the configured ComparisonOperation.
 	/// </summary>
 	protected bool Compare(float current, float threshold, ComparisonOperation operation)
 	{

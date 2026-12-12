@@ -1,10 +1,9 @@
 using System;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
+using UnityEditor.SceneManagement;
 #endif
-
 /// <summary>
 /// Assigns and validates a persistent GUID on scene objects for reliable save/load identification.
 /// </summary>
@@ -16,12 +15,22 @@ public class UniqueIdentifier : MonoBehaviour
 
 	public string ID => id;
 
-	private void Awake()
+	private void Start()
 	{
 		if (string.IsNullOrEmpty(id))
 		{
 			Debug.LogError($"Missing UniqueIdentifier ID on {name}. This object will not save/load consistently.", this);
 		}
+	}
+
+	/// <summary>
+	/// Assigns a persistent ID to a runtime-spawned object.
+	/// Generates a new GUID if no saved ID is supplied.
+	/// </summary>
+	/// <param name="runtimeID"></param>
+	public void InitializeID(string runtimeID = null)
+	{
+		id = !string.IsNullOrEmpty(runtimeID) ? runtimeID : Guid.NewGuid().ToString();
 	}
 
 #if UNITY_EDITOR
@@ -41,7 +50,7 @@ public class UniqueIdentifier : MonoBehaviour
 			return;
 		}
 
-		// Regenerate ID if another object in the scene shares the same value (e.g., after duplication)
+		// Regenerate ID if another object in the scene shares the same Value (e.g., after duplication)
 		UniqueIdentifier[] otherIds = FindObjectsByType<UniqueIdentifier>(FindObjectsSortMode.None);
 		foreach (UniqueIdentifier otherId in otherIds)
 		{

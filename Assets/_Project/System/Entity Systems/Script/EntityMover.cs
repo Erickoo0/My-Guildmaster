@@ -275,7 +275,7 @@ public class EntityMover : MonoBehaviour
 
 		moveSpeed = _baseSpeed;
 
-		// 2. Resync AILerp to the entity's post-override position
+		// 2. Resync AILerp to the entity's post-override Position
 		if (_aiLerp != null)
 		{
 			_aiLerp.destination = transform.position;

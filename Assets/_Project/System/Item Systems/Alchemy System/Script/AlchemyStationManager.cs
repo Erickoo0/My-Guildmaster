@@ -3,12 +3,12 @@ using UnityEngine;
 using UnityEngine.UI;
 /// <summary>
 /// Handles brewing of alchemy recipes on an individual alchemy station prop.
-/// Composes a WorkerStationProp component for local worker assignment and per-station speed scaling.
+/// Composes a WorkerStationProp component for local worker assignment and per-station speed scaling,
+/// and persists output slot and active brewing state via <see cref="ISaveable"/>.
 /// </summary>
 [RequireComponent(typeof(WorkerStationProp))]
-public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
+public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable, ISaveable
 {
-
 	[Header("References")]
 	[SerializeField] private WorkerStationProp _workerStationProp;
 	[SerializeField] private GameObject _brewingProgressBar;
@@ -24,10 +24,13 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 
 	public IWorkerStation WorkerStation => _workerStationProp;
 	public bool IsBrewing { get; private set; }
-	public float BrewProgress => IsBrewing && _brewDuration > 0f ? _brewTimer/_brewDuration : 0f;
+	public float BrewProgress => IsBrewing && _brewDuration > 0f ? Mathf.Clamp01(_brewTimer/_brewDuration) : 0f;
+
+	private string StationID => _workerStationProp != null ? _workerStationProp.StationID : string.Empty;
 	public event Action<int> OnSlotUpdated;
 	public int StorageCapacity => 1;
 	public bool CanDropToWorld => false;
+	public int LoadPriority => 30;
 
 	#region UNITY_LIFECYCLE
 
@@ -42,8 +45,9 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 
 	private void Start()
 	{
-		if (_brewingProgressBar != null)
-			_brewingProgressBar.SetActive(false);
+		// Sync progress bar visibility with IsBrewing so runtime-spawned stations restored
+		// during LoadGame() do not get their progress bar hidden on the following frame.
+		SyncProgressBarVisuals();
 	}
 
 	private void Update()
@@ -97,13 +101,14 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 	public void DropItems(int index, Vector3 spawnPosition)
 	{
 		// 1. Check if output slot is empty
-		if (_itemSlot[0] == null)
+		if (_itemSlot[0]?.DataSo == null)
 			return;
 
 		// 2. Resolve world item prefab to spawn
-		GameObject prefabToSpawn = _itemSlot[0].DataSo.ItemObject != null
-			? _itemSlot[0].DataSo.ItemObject
-			: ItemStoragePlayer.Instance.DefaultItemObjectPrefab;
+		GameObject defaultPrefab = ItemStoragePlayer.Instance != null ? ItemStoragePlayer.Instance.DefaultItemObjectPrefab : null;
+		GameObject prefabToSpawn = _itemSlot[0].DataSo.ItemObject != null ? _itemSlot[0].DataSo.ItemObject : defaultPrefab;
+		if (prefabToSpawn == null)
+			return;
 
 		// 3. Instantiate world item and transfer ItemInstance data
 		GameObject droppedItem = Instantiate(prefabToSpawn, spawnPosition, Quaternion.identity);
@@ -160,9 +165,7 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 		_brewDuration = recipe.BrewingTime;
 		_brewTimer = 0f;
 		IsBrewing = true;
-
-		if (_brewingProgressBar != null)
-			_brewingProgressBar.SetActive(true);
+		SyncProgressBarVisuals();
 
 		Debug.Log($"AlchemyStationManager: Started brewing {itemToBrew.ItemName}. Takes {_brewDuration} seconds.");
 		return true;
@@ -199,6 +202,99 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 
 	#endregion
 
+	#region SAVE_LOAD
+
+	/// <summary>
+	/// Serializes this station's output item and active brewing progress into <paramref name="saveData"/>.
+	/// </summary>
+	public void PopulateSaveData(SaveData saveData)
+	{
+		if (saveData == null)
+			return;
+
+		// 1. Skip idle stations with an empty output slot
+		bool hasOutput = _itemSlot[0]?.DataSo != null && _itemSlot[0].stackSize > 0;
+		if (!IsBrewing && !hasOutput)
+			return;
+
+		string id = StationID;
+		if (string.IsNullOrEmpty(id))
+			return;
+
+		// 2. Append serialized snapshot of output slot and active brewing timer
+		saveData.SavedAlchemyStationsList.Add(new SavedAlchemyStation
+		{
+			StationID = id,
+			OutputItemID = hasOutput ? _itemSlot[0].DataSo.ItemID : string.Empty,
+			OutputItemStackSize = hasOutput ? _itemSlot[0].stackSize : 0,
+			IsBrewing = IsBrewing && _brewingItem != null,
+			BrewingItemID = IsBrewing && _brewingItem != null ? _brewingItem.ItemID : string.Empty,
+			BrewDuration = IsBrewing ? _brewDuration : 0f,
+			BrewTimer = IsBrewing ? _brewTimer : 0f
+		});
+	}
+
+	/// <summary>
+	/// Restores this station's output item and active brewing progress from <paramref name="saveData"/>.
+	/// </summary>
+	public void LoadFromSaveData(SaveData saveData)
+	{
+		if (saveData == null)
+			return;
+
+		// 1. Reset current runtime state cleanly before applying saved data
+		ResetStationState();
+
+		string id = StationID;
+		if (string.IsNullOrEmpty(id) || saveData.SavedAlchemyStationsList == null)
+			return;
+
+		int savedIndex = saveData.SavedAlchemyStationsList.FindIndex(s => s.StationID == id);
+		if (savedIndex < 0)
+			return;
+
+		SavedAlchemyStation savedStation = saveData.SavedAlchemyStationsList[savedIndex];
+
+		// 2. Resolve ItemDatabase from player storage to reconstruct items
+		ItemDatabase itemDatabase = ItemStoragePlayer.Instance != null ? ItemStoragePlayer.Instance.ItemDatabase : null;
+		if (itemDatabase == null)
+		{
+			Debug.LogWarning($"[AlchemyStationManager] ({name}) Cannot restore station state: ItemDatabase not available.");
+			return;
+		}
+
+		// 3. Restore finished item in output slot if present
+		if (!string.IsNullOrEmpty(savedStation.OutputItemID) && savedStation.OutputItemStackSize > 0)
+		{
+			ItemDataSo outputItem = itemDatabase.GetItem(savedStation.OutputItemID);
+			if (outputItem != null)
+			{
+				int clampedStack = Mathf.Clamp(savedStation.OutputItemStackSize, 1, Mathf.Max(1, outputItem.MaxStackSize));
+				SetItem(0, new ItemInstance(outputItem, clampedStack));
+			}
+		}
+
+		// 4. Restore active brewing progress and progress bar visuals
+		if (savedStation.IsBrewing && !string.IsNullOrEmpty(savedStation.BrewingItemID))
+		{
+			ItemDataSo brewingItem = itemDatabase.GetItem(savedStation.BrewingItemID);
+			if (brewingItem != null)
+			{
+				float duration = savedStation.BrewDuration;
+				if (duration <= 0f && brewingItem.TryGetProperty(out ItemPropertyAlchemyRecipe recipe))
+					duration = recipe.BrewingTime;
+
+				_brewingItem = brewingItem;
+				_brewDuration = Mathf.Max(0f, duration);
+				_brewTimer = Mathf.Clamp(savedStation.BrewTimer, 0f, _brewDuration);
+				IsBrewing = true;
+				SyncProgressBarVisuals();
+			}
+		}
+	}
+
+	#endregion
+
 	#region BREWING_HELPERS
 
 	private void BrewUpdate()
@@ -228,8 +324,28 @@ public class AlchemyStationManager : MonoBehaviour, IItemStorage, IInteractable
 
 		// 2. Reset active brewing references and hide world-space progress bar
 		_brewingItem = null;
+		_brewDuration = 0f;
+		_brewTimer = 0f;
+		SyncProgressBarVisuals();
+	}
+
+	private void ResetStationState()
+	{
+		IsBrewing = false;
+		_brewingItem = null;
+		_brewDuration = 0f;
+		_brewTimer = 0f;
+		SetItem(0, null);
+		SyncProgressBarVisuals();
+	}
+
+	private void SyncProgressBarVisuals()
+	{
 		if (_brewingProgressBar != null)
-			_brewingProgressBar.SetActive(false);
+			_brewingProgressBar.SetActive(IsBrewing);
+
+		if (_brewingProgressBarFill != null)
+			_brewingProgressBarFill.fillAmount = IsBrewing ? BrewProgress : 0f;
 	}
 
 	private void ConsumeResources(ItemPropertyAlchemyRecipe recipe)

@@ -74,7 +74,7 @@ public class DialogueGroup : ScriptableObject
 		DialogueNode startNode = dialogueNodes.Find(n => n != null && n.nodeID == startingNodeID);
 		if (startNode == null)
 		{
-			Debug.LogWarning($"[DialogueGroup]: Starting Node ID '{startingNodeID}' not found in '{name}'. Falling back to index 0.");
+			Debug.LogWarning($"[DialogueGroup]: Starting Node ID '{startingNodeID}' not found in '{name}'. Falling back to Index 0.");
 			return dialogueNodes[0];
 		}
 

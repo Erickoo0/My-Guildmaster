@@ -92,7 +92,7 @@ public class ShopManager : MonoBehaviour
 		if (itemData == null || ItemStoragePlayer.Instance == null || GoldManager.Instance == null)
 			return;
 
-		// 1. Verify the player can afford the item's value
+		// 1. Verify the player can afford the item's Value
 		int cost = itemData.ItemValue;
 		if (!GoldManager.Instance.CanAfford(cost))
 			return;

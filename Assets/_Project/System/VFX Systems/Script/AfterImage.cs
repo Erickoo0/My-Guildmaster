@@ -17,7 +17,7 @@ public class AfterImage : MonoBehaviour
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Initializes this afterimage with the source sprite, world position, tint, and pool reference.
+	/// Initializes this afterimage with the source sprite, world Position, tint, and pool reference.
 	/// </summary>
 	public void Initialize(Sprite sprite, Vector3 position, Color tintColor, float startingAlpha, IObjectPool<AfterImage> pool)
 	{

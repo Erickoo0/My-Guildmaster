@@ -120,7 +120,7 @@ public class MouseManager : MonoBehaviour
 
 		_eventData ??= new PointerEventData(EventSystem.current);
 
-		// 2. Perform UI raycast at the current pointer screen position
+		// 2. Perform UI raycast at the current pointer screen Position
 		_eventData.position = _currentMousePosition;
 		_raycastResults.Clear();
 		EventSystem.current.RaycastAll(_eventData, _raycastResults);
@@ -277,7 +277,7 @@ public class MouseManager : MonoBehaviour
 		if (_sourceSlotUI == null)
 			return;
 
-		// 1. Follow the pointer position
+		// 1. Follow the pointer Position
 		if (ghostPanel != null)
 			ghostPanel.transform.position = _currentMousePosition;
 

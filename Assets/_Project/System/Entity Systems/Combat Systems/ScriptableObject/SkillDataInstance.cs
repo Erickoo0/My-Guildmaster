@@ -64,17 +64,17 @@ public class SkillDataInstance
 	public bool AreRequirementsMet(GameObject context) => _skillDataSource != null && _skillDataSource.AreRequirementsMet(context);
 
 	/// <summary>
-	/// Gets the value of a stat, returning the provided default if not present.
+	/// Gets the Value of a stat, returning the provided default if not present.
 	/// </summary>
 	public float GetStat(SkillStat stat, float defaultValue = 0f) => _skillStatDictionary.GetValueOrDefault(stat, defaultValue);
 
 	/// <summary>
-	/// Sets a stat value directly.
+	/// Sets a stat Value directly.
 	/// </summary>
 	public void SetStat(SkillStat stat, float value) => _skillStatDictionary[stat] = value;
 
 	/// <summary>
-	/// Adds value to an existing stat, or initializes it if not yet present.
+	/// Adds Value to an existing stat, or initializes it if not yet present.
 	/// </summary>
 	public void AddToStat(SkillStat stat, float value)
 	{
@@ -85,7 +85,7 @@ public class SkillDataInstance
 	}
 
 	/// <summary>
-	/// Multiplies an existing stat value by the given multiplier.
+	/// Multiplies an existing stat Value by the given multiplier.
 	/// </summary>
 	public void MultiplyStat(SkillStat stat, float multiplier)
 	{

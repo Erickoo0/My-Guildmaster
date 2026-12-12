@@ -178,13 +178,13 @@ public class ResearchUI : MonoBehaviour
 		if (researchTree.ResearchNodesList == null)
 			return;
 
-		// 2. Instantiate and position each ResearchNode in the tree
+		// 2. Instantiate and Position each ResearchNode in the tree
 		foreach (ResearchNode researchNode in researchTree.ResearchNodesList)
 		{
 			if (researchNode == null)
 				continue;
 
-			// 3. Instantiate prefab and record anchored position
+			// 3. Instantiate prefab and record anchored Position
 			GameObject researchNodeObj = Instantiate(_researchNodePrefab, _researchNodeContainer);
 			RectTransform rectTransform = researchNodeObj.GetComponent<RectTransform>();
 			if (rectTransform != null)

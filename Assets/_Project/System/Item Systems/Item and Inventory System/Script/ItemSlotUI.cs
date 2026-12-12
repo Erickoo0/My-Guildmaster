@@ -39,7 +39,7 @@ public class ItemSlotUI : MonoBehaviour, IItemSlotUI, ITooltipTarget
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Initializes this slot with its backing storage container and slot index.
+	/// Initializes this slot with its backing storage container and slot Index.
 	/// </summary>
 	public void Setup(IItemStorage storage, int index)
 	{

@@ -54,7 +54,7 @@ public class DungeonData : ScriptableObject
 		if (totalWeight <= 0)
 			return null;
 
-		// 2. Roll a weighted index and pick the matching eligible enemy prefab
+		// 2. Roll a weighted Index and pick the matching eligible enemy prefab
 		int randomValue = Random.Range(0, totalWeight);
 		int cursor = 0;
 

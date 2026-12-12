@@ -18,8 +18,15 @@ public class QuestManager : MonoBehaviour, ISaveable
 	public static QuestManager Instance { get; private set; }
 	public IReadOnlyDictionary<string, QuestActive> ActiveQuestDictionary => _activeQuestDictionary;
 	public IReadOnlyCollection<string> CompletedQuestHashSet => _completedQuestHashSet;
+	public int LoadPriority => 30;
 
-	#region LIFECYCLE
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics()
+	{
+		Instance = null;
+	}
+
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -76,7 +83,7 @@ public class QuestManager : MonoBehaviour, ISaveable
 
 	#endregion
 
-	#region SAVE_AND_LOAD
+	#region SAVE_LOAD
 
 	/// <summary>
 	/// Serializes active quest progress and completed quest IDs into <paramref name="saveData"/>.
@@ -96,9 +103,9 @@ public class QuestManager : MonoBehaviour, ISaveable
 
 			SavedQuest savedQuest = new SavedQuest
 			{
-				questID = questActive.QuestData.QuestID,
-				objectiveProgress = questActive.CloneObjectiveProgress(),
-				isCompleted = questActive.IsCompleted
+				QuestID = questActive.QuestData.QuestID,
+				ObjectiveProgress = questActive.CloneObjectiveProgress(),
+				IsCompleted = questActive.IsCompleted
 			};
 
 			saveData.SavedQuestsList.Add(savedQuest);
@@ -135,19 +142,22 @@ public class QuestManager : MonoBehaviour, ISaveable
 		{
 			foreach (SavedQuest savedQuest in saveData.SavedQuestsList)
 			{
-				QuestSo questData = questDatabase.GetQuestByID(savedQuest.questID);
+				QuestSo questData = questDatabase.GetQuestByID(savedQuest.QuestID);
 				if (questData != null)
 				{
-					QuestActive questActive = new QuestActive(questData, savedQuest.objectiveProgress, savedQuest.isCompleted);
+					QuestActive questActive = new QuestActive(questData, savedQuest.ObjectiveProgress, savedQuest.IsCompleted);
 					_activeQuestDictionary.TryAdd(questData.QuestID, questActive);
 				} else
 				{
-					Debug.LogWarning($"[QuestManager] Could not find quest with ID '{savedQuest.questID}' in database.");
+					Debug.LogWarning($"[QuestManager] Could not find quest with ID '{savedQuest.QuestID}' in database.");
 				}
 			}
 		}
 
-		// 4. Notify UI once after all saved quests have been restored
+		// 4. Re-evaluate state-based objectives against restored flags, stats, inventory, and completed quests
+		ReevaluateAllStateObjectives();
+
+		// 5. Notify UI once after all saved quests have been restored
 		EventBus.RequestUpdateQuest();
 	}
 

@@ -15,6 +15,13 @@ public class GoldManager : MonoBehaviour, ISaveable
 
 	public static GoldManager Instance { get; private set; }
 	public int CurrentGold => _playerGold;
+	public int LoadPriority => 20;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics()
+	{
+		Instance = null;
+	}
 
 	#region PRIVATE_HELPERS
 
@@ -48,7 +55,7 @@ public class GoldManager : MonoBehaviour, ISaveable
 
 	#endregion
 
-	#region SAVE_AND_LOAD
+	#region SAVE_LOAD
 
 	/// <summary>
 	/// Stores the player's current gold balance in <paramref name="saveData"/>.

@@ -50,7 +50,7 @@ public class EntityKiteState : EntityKiteStateBase
 			}
 		}
 
-		// 3. Hold current position if completely cornered
+		// 3. Hold current Position if completely cornered
 		controller.AILerp.destination = controller.transform.position;
 	}
 

@@ -43,7 +43,7 @@ public class SkillNodePrerequisiteDrawer : PropertyDrawer
 			}
 		}
 
-		// 5. Determine which index is currently selected
+		// 5. Determine which Index is currently selected
 		string currentID = idProp.stringValue;
 		int selectedIndex = 0;
 

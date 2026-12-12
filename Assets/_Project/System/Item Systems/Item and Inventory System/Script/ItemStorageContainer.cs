@@ -6,7 +6,8 @@ using Random = UnityEngine.Random;
 
 /// <summary>
 /// Represents an interactable and optionally destructible world storage container.
-/// Holds slot-based items, broadcasts slot updates, and persists opened state via <see cref="ISaveable"/>.
+/// Holds slot-based items, broadcasts slot updates,
+/// and persists opened state and contents to <see cref="ISaveable"/>.
 /// </summary>
 [RequireComponent(typeof(UniqueIdentifier))]
 public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IItemStorage
@@ -24,6 +25,8 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 
 	[Header("Drop Settings")]
 	[SerializeField] private float _spreadRadius = 1.5f;
+	private Sprite _containerClosedSprite;
+	private bool _hasModifiedState;
 
 	private Health _health;
 	private SpriteRenderer _spriteRenderer;
@@ -31,10 +34,11 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 	private UniqueIdentifier _uniqueID;
 
 	public bool IsOpened { get; private set; }
-
 	public event Action<int> OnSlotUpdated;
 	public int StorageCapacity => _storedItemsList != null ? _storedItemsList.Length : Mathf.Max(0, _storageSize);
 	public bool CanDropToWorld => false;
+	public int LoadPriority => 30;
+
 	/// <summary>
 	/// Configurable default item entry for container loot setup in the Inspector.
 	/// </summary>
@@ -52,6 +56,8 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 		_health = GetComponent<Health>();
 		_spriteRenderer = GetComponent<SpriteRenderer>();
 		_uniqueID = GetComponent<UniqueIdentifier>();
+		if (_spriteRenderer != null)
+			_containerClosedSprite = _spriteRenderer.sprite;
 
 		Setup();
 	}
@@ -83,8 +89,9 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 			return;
 
 		if (!IsOpened)
-			UpdateVisuals();
+			SetOpenedVisuals(true);
 
+		_hasModifiedState = true;
 		EventBus.RequestOpenStorage(this);
 	}
 
@@ -93,7 +100,7 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 	#region IITEM_STORAGE
 
 	/// <summary>
-	/// Retrieves the <see cref="ItemInstance"/> at the specified storage slot index.
+	/// Retrieves the <see cref="ItemInstance"/> at the specified storage slot Index.
 	/// </summary>
 	public ItemInstance GetItem(int index)
 	{
@@ -112,6 +119,7 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 			return;
 
 		_storedItemsList[index] = item;
+		_hasModifiedState = true;
 		RefreshSlot(index);
 	}
 
@@ -127,6 +135,7 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 			return;
 
 		(_storedItemsList[indexA], _storedItemsList[indexB]) = (_storedItemsList[indexB], _storedItemsList[indexA]);
+		_hasModifiedState = true;
 		RefreshSlot(indexA);
 		RefreshSlot(indexB);
 	}
@@ -136,7 +145,7 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 	/// </summary>
 	public void DropItems(int index, Vector3 spawnPosition)
 	{
-		// 1. Validate drop permission, slot index, and item data
+		// 1. Validate drop permission, slot Index, and item data
 		if (!CanDropToWorld || _storedItemsList == null || index < 0 || index >= _storedItemsList.Length)
 			return;
 
@@ -156,6 +165,7 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 			itemObject.SetItemObject(itemToDrop);
 
 		_storedItemsList[index] = null;
+		_hasModifiedState = true;
 		RefreshSlot(index);
 	}
 
@@ -166,37 +176,114 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 
 	#endregion
 
-	#region SAVE_AND_LOAD
+	#region SAVE_LOAD
 
 	/// <summary>
-	/// Stores the container's opened state in <paramref name="saveData"/>.
+	/// Stores the container's opened state and slot contents in <paramref name="saveData"/> if modified.
 	/// </summary>
 	public void PopulateSaveData(SaveData saveData)
 	{
-		if (saveData?.ChestsOpenedList == null || !IsOpened)
+		if (saveData == null)
+			return;
+
+		// 1. Skip untouched containers so designer edits to default prefabs do not get overwritten
+		if (!IsOpened && !_hasModifiedState)
 			return;
 
 		string id = GetID();
-		if (!string.IsNullOrEmpty(id) && !saveData.ChestsOpenedList.Contains(id))
-			saveData.ChestsOpenedList.Add(id);
+		if (string.IsNullOrEmpty(id))
+			return;
+
+		// 2. Serialize all non-empty slots in this container
+		List<SavedSlot> serializedSlots = new List<SavedSlot>();
+		if (_storedItemsList != null)
+		{
+			for (int i = 0; i < _storedItemsList.Length; i++)
+			{
+				ItemInstance item = _storedItemsList[i];
+				if (item == null || item.DataSo == null || item.stackSize <= 0 || string.IsNullOrEmpty(item.DataSo.ItemID))
+					continue;
+
+				serializedSlots.Add(new SavedSlot
+				{
+					Index = i,
+					ItemID = item.DataSo.ItemID,
+					ItemStackSize = item.stackSize
+				});
+			}
+		}
+
+		// 3. Append this container's snapshot to save data
+		saveData.SavedContainersList.Add(new SavedContainer
+		{
+			ContainerID = id,
+			IsOpened = IsOpened,
+			StoredItems = serializedSlots
+		});
 	}
 
 	/// <summary>
-	/// Restores the container's opened state from <paramref name="saveData"/> and clears default loot if already opened.
+	/// Restores the container's broken state, opened visuals, and stored slot contents from <paramref name="saveData"/>.
 	/// </summary>
 	public void LoadFromSaveData(SaveData saveData)
 	{
-		if (saveData?.ChestsOpenedList == null)
+		if (saveData == null)
 			return;
 
 		string id = GetID();
-		if (!string.IsNullOrEmpty(id) && saveData.ChestsOpenedList.Contains(id))
+		if (string.IsNullOrEmpty(id))
+			return;
+
+		// 1. If this destructible container was previously broken, remove it silently
+		if (saveData.BrokenContainersIDList != null && saveData.BrokenContainersIDList.Contains(id))
 		{
-			UpdateVisuals();
-			ClearStoredItems();
-		} else
+			Destroy(gameObject);
+			return;
+		}
+
+		// 2. Look up saved state for this container ID, resetting to defaults if untouched
+		int savedIndex = saveData.SavedContainersList != null
+			? saveData.SavedContainersList.FindIndex(c => c.ContainerID == id)
+			: -1;
+		if (savedIndex < 0)
 		{
-			IsOpened = false;
+			ResetToDefaultState();
+			return;
+		}
+
+		SavedContainer savedContainer = saveData.SavedContainersList[savedIndex];
+
+		// 3. Apply saved opened state and clear default items before restoring saved slots
+		_hasModifiedState = true;
+		SetOpenedVisuals(savedContainer.IsOpened);
+		ClearStoredItems();
+
+		if (savedContainer.StoredItems == null || savedContainer.StoredItems.Count == 0)
+			return;
+
+		// 4. Reconstruct each saved ItemInstance
+		ItemDatabase itemDatabase = ItemStoragePlayer.Instance != null ? ItemStoragePlayer.Instance.ItemDatabase : null;
+		if (itemDatabase == null)
+		{
+			Debug.LogWarning("[ItemStorageContainer] Cannot restore container items: ItemDatabase not available.");
+			return;
+		}
+
+		foreach (SavedSlot savedSlot in savedContainer.StoredItems)
+		{
+			if (savedSlot.Index < 0 || savedSlot.Index >= _storedItemsList.Length)
+				continue;
+
+			if (string.IsNullOrEmpty(savedSlot.ItemID) || savedSlot.ItemStackSize <= 0)
+				continue;
+
+			ItemDataSo itemData = itemDatabase.GetItem(savedSlot.ItemID);
+			if (itemData == null)
+				continue;
+
+			int clampedStackSize = Mathf.Clamp(savedSlot.ItemStackSize, 1, Mathf.Max(1, itemData.MaxStackSize));
+			_storedItemsList[savedSlot.Index] = new ItemInstance(itemData, clampedStackSize);
+			RefreshSlot(savedSlot.Index);
 		}
 	}
 
@@ -209,14 +296,21 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 	/// </summary>
 	public void BreakContainer()
 	{
-		if (!IsOpened)
-			UpdateVisuals();
+		// 1. Record broken ID before Health destroys this GameObject so the crate stays broken on reload
+		string id = GetID();
+		if (SaveManager.Instance != null && !string.IsNullOrEmpty(id))
+			SaveManager.Instance.RecordBrokenContainer(id);
 
+		// 2. Update visuals and drop all remaining items
+		if (!IsOpened)
+			SetOpenedVisuals(true);
+
+		_hasModifiedState = true;
 		DropAllItems();
 	}
 
 	/// <summary>
-	/// Calculates a landing world position around the container for a dropped item at <paramref name="angleDegrees"/>.
+	/// Calculates a landing world Position around the container for a dropped item at <paramref name="angleDegrees"/>.
 	/// </summary>
 	public Vector3 CalculateDropPosition(float angleDegrees)
 	{
@@ -255,15 +349,30 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 		}
 	}
 
-	private void UpdateVisuals()
+	private void ResetToDefaultState()
 	{
-		IsOpened = true;
+		_hasModifiedState = false;
+		SetOpenedVisuals(false);
+		Setup();
+
+		for (int i = 0; i < _storedItemsList.Length; i++)
+			RefreshSlot(i);
+	}
+
+	private void SetOpenedVisuals(bool opened)
+	{
+		IsOpened = opened;
 
 		if (_spriteRenderer == null)
 			_spriteRenderer = GetComponent<SpriteRenderer>();
 
-		if (_spriteRenderer != null && _containerOpenedSprite != null)
+		if (_spriteRenderer == null)
+			return;
+
+		if (opened && _containerOpenedSprite != null)
 			_spriteRenderer.sprite = _containerOpenedSprite;
+		else if (!opened && _containerClosedSprite != null)
+			_spriteRenderer.sprite = _containerClosedSprite;
 	}
 
 	private void ClearStoredItems()
@@ -314,7 +423,7 @@ public class ItemStorageContainer : MonoBehaviour, IInteractable, ISaveable, IIt
 		if (prefabToSpawn == null)
 			return;
 
-		// 2. Spawn the pickup and launch it toward the calculated landing position
+		// 2. Spawn the pickup and launch it toward the calculated landing Position
 		Vector3 targetPosition = CalculateDropPosition(angle);
 		GameObject droppedItem = Instantiate(prefabToSpawn, transform.position, Quaternion.identity);
 

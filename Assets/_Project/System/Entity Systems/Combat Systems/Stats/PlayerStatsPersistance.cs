@@ -1,6 +1,6 @@
 using UnityEngine;
 /// <summary>
-/// Saves and restores the player's world position, level, experience, HP, MP, and derived combat stats.
+/// Saves and restores the player's world Position, level, experience, HP, MP, and derived combat stats.
 /// </summary>
 public class PlayerStatsPersistance : MonoBehaviour, ISaveable
 {
@@ -23,17 +23,22 @@ public class PlayerStatsPersistance : MonoBehaviour, ISaveable
 
 	#endregion
 
-	#region PUBLIC_API
+	public int LoadPriority => 20;
+
+	#region SAVE_LOAD
 
 	/// <summary>
-	/// Captures the player's current position and stat values into SaveData.
+	/// Captures the player's current position and stat values into <paramref name="saveData"/>.
 	/// </summary>
 	public void PopulateSaveData(SaveData saveData)
 	{
-		if (saveData == null) return;
+		if (saveData == null)
+			return;
 
+		// 1. Save player world position
 		saveData.PlayerPosition = _player != null ? _player.transform.position : transform.position;
 
+		// 2. Save current and max health and mana
 		if (_healthComponent != null)
 		{
 			saveData.HpCurrent = _healthComponent.HpCurrent;
@@ -46,6 +51,7 @@ public class PlayerStatsPersistance : MonoBehaviour, ISaveable
 			saveData.MpMax = _manaComponent.MpMax;
 		}
 
+		// 3. Save current level and experience
 		if (_levelComponent != null)
 		{
 			saveData.LvlCurrent = _levelComponent.LvlCurrent;
@@ -60,7 +66,7 @@ public class PlayerStatsPersistance : MonoBehaviour, ISaveable
 	{
 		if (saveData == null) return;
 
-		// 1. Restore the player's world position and sync this manager immediately
+		// 1. Restore the player's world Position and sync this manager immediately
 		if (_player != null)
 			_player.transform.position = saveData.PlayerPosition;
 

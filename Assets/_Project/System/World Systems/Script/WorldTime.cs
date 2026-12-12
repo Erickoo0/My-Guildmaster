@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// Advances the in-game world clock and broadcasts minute-level time updates via EventBus.
 /// </summary>
-public class WorldTime : MonoBehaviour
+public class WorldTime : MonoBehaviour, ISaveable
 {
 	[Header("Day Length")]
 	[SerializeField] private float dayLengthInMinutes = 10f;
@@ -17,12 +17,10 @@ public class WorldTime : MonoBehaviour
 
 	private TimeSpan _currentTime;
 	private float _minuteAccumulator;
-
-	/// <summary>
-	/// The latest world time broadcast by WorldTime. Used by runtime-spawned systems to sync immediately.
-	/// </summary>
 	public static TimeSpan CurrentWorldTime { get; private set; }
 	public static bool HasInitializedTime { get; private set; }
+
+	public int LoadPriority => 0;
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 	private static void ResetStatics()
@@ -97,6 +95,44 @@ public class WorldTime : MonoBehaviour
 		}
 	}
 #endif
+
+	#endregion
+
+	#region SAVE_LOAD
+
+	/// <summary>
+	/// Stores the current world clock ticks and sub-minute accumulator in <paramref name="saveData"/>.
+	/// </summary>
+	public void PopulateSaveData(SaveData saveData)
+	{
+		if (saveData == null)
+			return;
+
+		saveData.WorldTimeTicks = _currentTime.Ticks;
+		saveData.WorldTimeMinuteAccumulator = _minuteAccumulator;
+	}
+
+	/// <summary>
+	/// Restores world time from <paramref name="saveData"/>, syncs the calendar silently, and broadcasts the restored time.
+	/// </summary>
+	public void LoadFromSaveData(SaveData saveData)
+	{
+		if (saveData == null)
+			return;
+
+		// 1. Restore world time and partial-minute accumulator
+		_currentTime = new TimeSpan(Math.Max(0L, saveData.WorldTimeTicks));
+		_minuteAccumulator = Mathf.Max(0f, saveData.WorldTimeMinuteAccumulator);
+		CurrentWorldTime = _currentTime;
+		HasInitializedTime = true;
+
+		// 2. Silently sync calendar day tracking first so broadcasting time below does not fire a fake day rollover
+		if (WorldTimeCalendar.Instance != null)
+			WorldTimeCalendar.Instance.SyncCalendarSilent(_currentTime);
+
+		// 3. Broadcast restored time so WorldLight, WorldTimeUI, and NPC schedules sync
+		EventBus.RequestUpdateWorldTime(this, _currentTime);
+	}
 
 	#endregion
 

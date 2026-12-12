@@ -44,7 +44,7 @@ public class HotbarManager : MonoBehaviour
 		if (!char.IsDigit(lastChar))
 			return;
 
-		// 2. Convert key digit to a 0-based hotbar index, mapping '0' to slot 10 (index 9)
+		// 2. Convert key digit to a 0-based hotbar Index, mapping '0' to slot 10 (Index 9)
 		int keyNumber = lastChar - '0';
 		if (keyNumber == 0)
 			keyNumber = HotbarSlotCount;

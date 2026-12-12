@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 /// <summary>
-/// Checks the User's or Target's MP against a flat value or normalized percentage (0.0 to 1.0).
+/// Checks the User's or Target's MP against a flat Value or normalized percentage (0.0 to 1.0).
 /// </summary>
 [Serializable]
 public class EffectConditionMp : EffectCondition

@@ -9,13 +9,13 @@ public class MapPersistance : MonoBehaviour, ISaveable
 	[SerializeField] private MapManager mapManager;
 
 	/// <summary>
-	/// Writes map discovery and position state into <paramref name="saveData"/>.
+	/// Writes map discovery and Position state into <paramref name="saveData"/>.
 	/// </summary>
 	public void PopulateSaveData(SaveData saveData)
 	{}
 
 	/// <summary>
-	/// Restores map discovery and position state from <paramref name="saveData"/>.
+	/// Restores map discovery and Position state from <paramref name="saveData"/>.
 	/// </summary>
 	public void LoadFromSaveData(SaveData saveData)
 	{}

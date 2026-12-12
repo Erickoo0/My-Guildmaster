@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 /// <summary>
-/// Requirement that checks whether a <see cref="GameStatSo"/> meets or equals a target integer value.
+/// Requirement that checks whether a <see cref="GameStatSo"/> meets or equals a target integer Value.
 /// </summary>
 [Serializable]
 public class RequirementGameStat : Requirement

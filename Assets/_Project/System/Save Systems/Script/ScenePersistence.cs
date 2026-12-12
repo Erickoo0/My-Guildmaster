@@ -1,11 +1,19 @@
 using UnityEngine;
 /// <summary>
-/// Keeps the gameObject's root alive across scene laods while destroying
+/// Keeps the GameObject's root alive across scene loads while destroying
 /// any duplicate root loaded when re-entering a scene or testing scenes directly.
 /// </summary>
 public class ScenePersistence : MonoBehaviour
 {
 	private static ScenePersistence _instance;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics()
+	{
+		_instance = null;
+	}
+
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -16,6 +24,7 @@ public class ScenePersistence : MonoBehaviour
 		}
 
 		_instance = this;
+		transform.SetParent(null); // Defensively clear parent so DontDestroyOnLoad works
 		DontDestroyOnLoad(gameObject);
 	}
 
@@ -25,9 +34,5 @@ public class ScenePersistence : MonoBehaviour
 			_instance = null;
 	}
 
-	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-	private static void ResetStatics()
-	{
-		_instance = null;
-	}
+	#endregion
 }

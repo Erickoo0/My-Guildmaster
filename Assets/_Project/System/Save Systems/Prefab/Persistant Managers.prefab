@@ -243,10 +243,10 @@ MonoBehaviour:
   _sceneBgmList:
   - SceneName: Main Menu
     BgmClip: {fileID: 8300000, guid: 8e261ae0fa548804b815b21d462faa9e, type: 3}
-    Volume: 0.8
+    Volume: 0.4
   - SceneName: Main Scene
     BgmClip: {fileID: 8300000, guid: e59ce8cb33a701641b6881cd1d5c0cef, type: 3}
-    Volume: 0.8
+    Volume: 0.4
   _defaultBgmFadeDuration: 1
   _sfxPoolDefaultSize: 10
   _sfxPoolMaxSize: 30

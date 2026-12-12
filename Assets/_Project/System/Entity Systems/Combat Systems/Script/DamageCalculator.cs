@@ -23,7 +23,7 @@ public static class DamageCalculator
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Returns the value of the requested scaling stat from the given stat provider.
+	/// Returns the Value of the requested scaling stat from the given stat provider.
 	/// </summary>
 	public static float GetScalingStat(DamageScalingStat scalingStat, IStatProvider statProvider)
 	{

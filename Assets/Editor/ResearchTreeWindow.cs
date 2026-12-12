@@ -268,7 +268,7 @@ public class ResearchTreeWindow : EditorWindow
 			// Force the text width to be much wider than the node itself (e.g. 140px base width)
 			float textWidth = 140f*_zoom;
 
-			// Start the Y position just below the bottom of the node (nodeRect.yMax) plus a 5px gap
+			// Start the Y Position just below the bottom of the node (nodeRect.yMax) plus a 5px gap
 			Rect textRect = new Rect(
 				screenCenter.x - (textWidth/2f),
 				nodeRect.yMax + (5f*_zoom),

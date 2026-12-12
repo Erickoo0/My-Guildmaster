@@ -56,7 +56,7 @@ public abstract class SkillControllerBase : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Returns a normalized value (0.0 to 1.0) representing remaining cooldown progress.
+	/// Returns a normalized Value (0.0 to 1.0) representing remaining cooldown progress.
 	/// </summary>
 	public float GetRemainingCooldownRatio(string skillID, float cooldownDuration)
 	{

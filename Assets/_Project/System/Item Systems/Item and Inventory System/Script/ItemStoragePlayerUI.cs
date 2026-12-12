@@ -95,7 +95,7 @@ public class ItemStoragePlayerUI : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Updates the target position of the hotbar selection frame to match the specified slot index.
+	/// Updates the target Position of the hotbar selection frame to match the specified slot Index.
 	/// </summary>
 	public void MoveSelectionFrame(int index)
 	{

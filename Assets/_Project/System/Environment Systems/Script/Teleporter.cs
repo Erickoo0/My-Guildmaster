@@ -80,7 +80,7 @@ public class Teleporter : MonoBehaviour
 		// 6. Display announcement of target location
 		EventBus.RequestAnnouncement(targetDestinationTeleporter.teleporterLocation.DisplayName);
 
-		// 7. Wait briefly so the camera catches up to the new position
+		// 7. Wait briefly so the camera catches up to the new Position
 		yield return new WaitForSeconds(0.1f);
 
 		// 8. Fade the screen back in and restore player movement

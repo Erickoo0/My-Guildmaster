@@ -10,7 +10,7 @@ public class SoundCueSo : ScriptableObject
 	[SerializeField] private AudioClip[] audioClips;
 
 	[Header("Playback Settings")]
-	[SerializeField, Range(0f, 1f)] private float volume = 1f;
+	[SerializeField, Range(0f, 3f)] private float volume = 1f;
 	[SerializeField, Range(0.5f, 2f)] private float pitchMin = 0.95f;
 	[SerializeField, Range(0.5f, 2f)] private float pitchMax = 1.05f;
 

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
 /// Manages the global player inventory, including item stacking, swapping, dropping, hotbar selection, and persistence.
@@ -21,10 +20,17 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 	public event Action<int> OnSlotUpdated;
 	public int StorageCapacity => _inventoryItemsList != null ? _inventoryItemsList.Length : Mathf.Max(1, _inventorySize);
 	public bool CanDropToWorld => true;
+	public int LoadPriority => 20;
 	public event Action<ItemInstance> OnItemAddedToInventory;
 	public event Action<int> OnActiveSlotIndexChanged;
 
-	#region PRIVATE_HELPERS
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics()
+	{
+		Instance = null;
+	}
+
+	#region HELPERS
 
 	private void SetupInventory()
 	{
@@ -66,7 +72,7 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 	#region IITEM_STORAGE
 
 	/// <summary>
-	/// Retrieves the <see cref="ItemInstance"/> at the specified inventory slot index.
+	/// Retrieves the <see cref="ItemInstance"/> at the specified inventory slot Index.
 	/// </summary>
 	public ItemInstance GetItem(int index)
 	{
@@ -271,7 +277,7 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 	}
 
 	/// <summary>
-	/// Updates the active hotbar slot index and notifies listeners.
+	/// Updates the active hotbar slot Index and notifies listeners.
 	/// </summary>
 	public void ChangeActiveSlot(int index)
 	{
@@ -303,7 +309,7 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 
 	#endregion
 
-	#region SAVE_AND_LOAD
+	#region SAVE_LOAD
 
 	/// <summary>
 	/// Serializes all occupied inventory slots into <paramref name="saveData"/>.
@@ -313,24 +319,24 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 		if (saveData == null || _inventoryItemsList == null)
 			return;
 
-		// 1. Collect all occupied slots with valid item data
-		List<SavedSlot> savedSlots = new List<SavedSlot>();
+		// 1. Serialize all occupied slots with valid item data
+		saveData.SavedSlotList.Clear();
 		for (int i = 0; i < _inventoryItemsList.Length; i++)
 		{
 			ItemInstance slot = _inventoryItemsList[i];
 			if (slot?.DataSo != null && slot.stackSize > 0)
 			{
-				savedSlots.Add(new SavedSlot
+				saveData.SavedSlotList.Add(new SavedSlot
 				{
-					index = i,
-					itemID = slot.DataSo.ItemID,
-					itemStackSize = slot.stackSize
+					Index = i,
+					ItemID = slot.DataSo.ItemID,
+					ItemStackSize = slot.stackSize
 				});
 			}
 		}
 
-		// 2. Write the serialized slot list into SaveData
-		saveData.SavedSlotList = savedSlots;
+		// 2. Store the active hotbar slot index
+		saveData.PlayerActiveSlotIndex = ActiveSlotIndex;
 	}
 
 	/// <summary>
@@ -349,23 +355,27 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 		{
 			foreach (SavedSlot savedSlot in saveData.SavedSlotList)
 			{
-				if (savedSlot.index < 0 || savedSlot.index >= _inventoryItemsList.Length || savedSlot.itemStackSize <= 0)
+				if (savedSlot.Index < 0 || savedSlot.Index >= _inventoryItemsList.Length || savedSlot.ItemStackSize <= 0)
 					continue;
 
-				ItemDataSo itemDataSo = ItemDatabase.GetItem(savedSlot.itemID);
+				ItemDataSo itemDataSo = ItemDatabase.GetItem(savedSlot.ItemID);
 				if (itemDataSo == null)
 				{
-					Debug.LogWarning($"[ItemStoragePlayer] Could not find item with ID '{savedSlot.itemID}' in database.");
+					Debug.LogWarning($"[ItemStoragePlayer] Could not find item with ID '{savedSlot.ItemID}' in database.");
 					continue;
 				}
 
-				_inventoryItemsList[savedSlot.index] = new ItemInstance(itemDataSo, savedSlot.itemStackSize);
+				_inventoryItemsList[savedSlot.Index] = new ItemInstance(itemDataSo, savedSlot.ItemStackSize);
 			}
 		}
 
 		// 3. Notify UI listeners to refresh all slots
 		for (int i = 0; i < _inventoryItemsList.Length; i++)
 			OnSlotUpdated?.Invoke(i);
+
+		// 4. Restore active slot Index
+		int clampedSlotIndex = Mathf.Clamp(saveData.PlayerActiveSlotIndex, 0, _inventoryItemsList.Length - 1);
+		ChangeActiveSlot(clampedSlotIndex);
 	}
 
 	#endregion

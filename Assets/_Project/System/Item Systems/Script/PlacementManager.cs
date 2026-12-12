@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -5,13 +6,14 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Handles grid-snapped and freeform world placement of items containing <see cref="ItemPropertyPlaceable"/>.
 /// </summary>
-public class PlacementManager : MonoBehaviour
+public class PlacementManager : MonoBehaviour, ISaveable
 {
 
 	private static readonly ContactFilter2D _solidColliderFilter = new ContactFilter2D
 	{
 		useTriggers = false
 	};
+
 	[Header("References")]
 	[SerializeField] private Grid _worldGrid;
 	[SerializeField] private SpriteRenderer _ghostRenderer;
@@ -34,14 +36,27 @@ public class PlacementManager : MonoBehaviour
 	/// Returns true when the currently selected hotbar item can be placed in the world.
 	/// </summary>
 	public bool IsPlacementMode => _activeItem?.DataSo != null && _activeItem.DataSo.TryGetProperty<ItemPropertyPlaceable>(out _);
+	public int LoadPriority => 10;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics()
+	{
+		Instance = null;
+	}
 
 	private readonly struct PlacedPropEntry
 	{
+		public readonly string PropInstanceID;
+		public readonly string ItemID;
+		public readonly Vector3 Position;
 		public readonly GameObject Instance;
 		public readonly Bounds Footprint;
 
-		public PlacedPropEntry(GameObject instance, Bounds footprint)
+		public PlacedPropEntry(string propInstanceID, string itemID, Vector3 position, GameObject instance, Bounds footprint)
 		{
+			PropInstanceID = propInstanceID;
+			ItemID = itemID;
+			Position = position;
 			Instance = instance;
 			Footprint = footprint;
 		}
@@ -150,27 +165,54 @@ public class PlacementManager : MonoBehaviour
 
 		// 4. Place the item on left click when valid
 		if (isValid && Mouse.current.leftButton.wasPressedThisFrame)
-			PlaceItem(placeableProperty, objectPosition, centerBoxPosition);
+			PlaceItem(placeableProperty, objectPosition);
 	}
 
-	private void PlaceItem(ItemPropertyPlaceable placeableProperty, Vector3 objectPosition, Vector3 footprintCenter)
+	private void PlaceItem(ItemPropertyPlaceable placeableProperty, Vector3 objectPosition)
 	{
-		if (placeableProperty?.PlaceablePrefab == null || ItemStoragePlayer.Instance == null)
+		if (placeableProperty?.PlaceablePrefab == null || ItemStoragePlayer.Instance == null || _activeItem?.DataSo == null)
 			return;
 
-		// 1. Spawn the placed prop under the configured prop container (if assigned)
-		GameObject placedInstance = Instantiate(placeableProperty.PlaceablePrefab, objectPosition, Quaternion.identity, _propContainer);
+		// 1. Spawn the placed prop with a newly generated GUID and record its footprint
+		string itemID = _activeItem.DataSo.ItemID;
+		string propInstanceID = Guid.NewGuid().ToString();
+		SpawnProp(placeableProperty, itemID, objectPosition, propInstanceID);
 
-		// 2. Record the prop's placement footprint so other props cannot stack on top of it
-		Bounds footprint = new Bounds(footprintCenter, new Vector3(_currentCellSize.x, _currentCellSize.y, 1f));
-		_placedProps.Add(new PlacedPropEntry(placedInstance, footprint));
-
-		// 3. Consume one item from the active hotbar slot
+		// 2. Consume one item from the active hotbar slot
 		ItemStoragePlayer.Instance.RemoveItems(_activeSlotIndex);
 
-		// 4. Refresh the active item reference and ghost preview
+		// 3. Refresh the active item reference and ghost preview
 		_activeItem = ItemStoragePlayer.Instance.GetItem(_activeSlotIndex);
 		UpdateGhostVisuals();
+	}
+
+	private GameObject SpawnProp(ItemPropertyPlaceable placeableProperty, string itemID, Vector3 objectPosition, string propInstanceID)
+	{
+		// 1. Instantiate the prop
+		GameObject placedPropInstance = Instantiate(placeableProperty.PlaceablePrefab, objectPosition, Quaternion.identity, _propContainer);
+
+		// 2. Inject GUID into prop
+		UniqueIdentifier uniqueID = placedPropInstance.GetComponentInChildren<UniqueIdentifier>(true);
+		if (uniqueID != null)
+			uniqueID.InitializeID(propInstanceID);
+
+		// 3. Reconstruct placement footprint bounds so other props cannot overlap this one
+		Vector2Int cellSize = placeableProperty.GetGridSize();
+		Vector3 footprintCenter = objectPosition + new Vector3(0f, cellSize.y*0.5f, 0f);
+		Bounds footprint = new Bounds(footprintCenter, new Vector3(cellSize.x, cellSize.y, 1f));
+
+		_placedProps.Add(new PlacedPropEntry(propInstanceID, itemID, objectPosition, placedPropInstance, footprint));
+		return placedPropInstance;
+	}
+	private void ClearPlacedProps()
+	{
+		for (int i = 0; i < _placedProps.Count; i++)
+		{
+			if (_placedProps[i].Instance != null)
+				Destroy(_placedProps[i].Instance);
+		}
+
+		_placedProps.Clear();
 	}
 
 	private void UpdateActiveItem(int slotIndex)
@@ -297,6 +339,80 @@ public class PlacementManager : MonoBehaviour
 	{
 		Vector3Int cellPosition = _worldGrid.WorldToCell(rawWorldPosition);
 		return _worldGrid.GetCellCenterWorld(cellPosition);
+	}
+
+	#endregion
+
+	#region SAVE_LOAD
+
+	/// <summary>
+	/// Serializes all live player-placed props with their persistent GUIDs, item IDs, and world positions into <paramref name="saveData"/>.
+	/// </summary>
+	public void PopulateSaveData(SaveData saveData)
+	{
+		if (saveData == null)
+			return;
+
+		// 1. Reset saved prop list
+		saveData.SavedPlacedPropsList.Clear();
+
+		// 2. Serialize all live placed props and prune any destroyed entries
+		for (int i = _placedProps.Count - 1; i >= 0; i--)
+		{
+			PlacedPropEntry prop = _placedProps[i];
+			if (prop.Instance == null)
+			{
+				_placedProps.RemoveAt(i);
+				continue;
+			}
+
+			if (string.IsNullOrEmpty(prop.ItemID))
+				continue;
+
+			saveData.SavedPlacedPropsList.Add(new SavedPlacedProp
+			{
+				PropInstanceID = prop.PropInstanceID,
+				ItemID = prop.ItemID,
+				Position = prop.Instance.transform.position
+			});
+		}
+	}
+
+	/// <summary>
+	/// Clears runtime-placed props and respawns all saved props with their original GUIDs and footprints from <paramref name="saveData"/>.
+	/// </summary>
+	public void LoadFromSaveData(SaveData saveData)
+	{
+		if (saveData == null || saveData.SavedPlacedPropsList == null)
+			return;
+
+		// 1. Clear any existing placed props before respawning saved ones
+		ClearPlacedProps();
+
+		// 2. Resolve ItemDatabase from player storage before respawning saved props
+		ItemDatabase itemDatabase = ItemStoragePlayer.Instance != null ? ItemStoragePlayer.Instance.ItemDatabase : null;
+		if (itemDatabase == null)
+			return;
+
+		// 3. Respawn each saved prop with its persistent GUID
+		foreach (SavedPlacedProp savedProp in saveData.SavedPlacedPropsList)
+		{
+			if (string.IsNullOrEmpty(savedProp.ItemID))
+				continue;
+
+			ItemDataSo itemData = itemDatabase.GetItem(savedProp.ItemID);
+			if (itemData == null)
+				continue;
+
+			if (!itemData.TryGetProperty(out ItemPropertyPlaceable placeableProperty) || placeableProperty.PlaceablePrefab == null)
+				continue;
+
+			string propID = !string.IsNullOrEmpty(savedProp.PropInstanceID)
+				? savedProp.PropInstanceID
+				: Guid.NewGuid().ToString();
+
+			SpawnProp(placeableProperty, savedProp.ItemID, savedProp.Position, propID);
+		}
 	}
 
 	#endregion

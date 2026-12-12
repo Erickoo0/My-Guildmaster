@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
 /// Base class for conditional quest/event override states that temporarily take priority over an NPC's normal daily schedule.
-/// Navigates to override target POIs, holds position on arrival, and optionally locks interaction or sets a game flag.
+/// Navigates to override target POIs, holds Position on arrival, and optionally locks interaction or sets a game flag.
 /// </summary>
 [Serializable]
 public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOverrider
@@ -85,7 +85,7 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 	protected override List<string> GetPOITargetIDs() => targetPOIList;
 
 	/// <summary>
-	/// Continues across transit doorways until reaching the final override POI, then holds position instead of entering IdleState.
+	/// Continues across transit doorways until reaching the final override POI, then holds Position instead of entering IdleState.
 	/// </summary>
 	protected override void OnReachedDestination()
 	{

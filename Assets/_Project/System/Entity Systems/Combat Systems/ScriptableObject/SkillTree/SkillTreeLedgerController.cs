@@ -9,8 +9,14 @@ public class SkillTreeLedgerController : MonoBehaviour, ISaveable
 	[SerializeField] private List<SkillTreeLedger> _skillTreeLedgers = new List<SkillTreeLedger>();
 
 	public static SkillTreeLedgerController Instance { get; private set; }
-
 	public IReadOnlyList<SkillTreeLedger> SkillTreeLedgers => _skillTreeLedgers;
+	public int LoadPriority => 20;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics()
+	{
+		Instance = null;
+	}
 
 	#region LIFECYCLE
 
@@ -98,7 +104,8 @@ public class SkillTreeLedgerController : MonoBehaviour, ISaveable
 	public void PopulateSaveData(SaveData saveData)
 	{
 		_skillTreeLedgers ??= new List<SkillTreeLedger>();
-		saveData.SkillTreeLedgers = _skillTreeLedgers;
+		if (saveData != null)
+			saveData.SkillTreeLedgers = _skillTreeLedgers;
 	}
 
 	/// <summary>
@@ -106,6 +113,9 @@ public class SkillTreeLedgerController : MonoBehaviour, ISaveable
 	/// </summary>
 	public void LoadFromSaveData(SaveData saveData)
 	{
+		if (saveData == null)
+			return;
+
 		// 1. Collect all skill IDs from both old and newly loaded ledgers so cleared trees also recompile
 		HashSet<string> affectedSkillIDs = new HashSet<string>();
 

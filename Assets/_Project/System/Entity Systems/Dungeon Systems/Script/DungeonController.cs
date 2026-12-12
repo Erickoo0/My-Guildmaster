@@ -19,6 +19,7 @@ public class DungeonController : MonoBehaviour
 	private DungeonSpawner _dungeonSpawner;
 	private bool _isDungeonActive;
 	private Coroutine _roundRoutine;
+	public static DungeonController Instance { get; private set; }
 
 	/// <summary>
 	/// Total enemies remaining in the current round (currently alive plus unspawned waves).
@@ -26,15 +27,26 @@ public class DungeonController : MonoBehaviour
 	public int TotalEnemiesRemaining =>
 		(_dungeonEnemyTracker != null ? _dungeonEnemyTracker.ActiveEnemyCount : 0) +
 		(_dungeonSpawner != null ? _dungeonSpawner.PendingSpawnCount : 0);
+	public bool IsDungeonActive => _isDungeonActive;
 	public event Action OnDungeonStarted;
 	public event Action OnDungeonEnded;
 	public event Action<int> OnRoundStarted;
 	public event Action<int> OnEnemiesRemainingChanged;
 
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics() => Instance = null;
+
 	#region LIFECYCLE
 
 	private void Awake()
 	{
+		if (Instance != null && Instance != this)
+		{
+			Destroy(gameObject);
+			return;
+		}
+		Instance = this;
+
 		_dungeonSpawner = GetComponent<DungeonSpawner>();
 		_dungeonEnemyTracker = GetComponent<DungeonEnemyTracker>();
 	}
@@ -78,6 +90,9 @@ public class DungeonController : MonoBehaviour
 			_dungeonSpawner.OnSpawningCompleted -= HandleSpawningCompleted;
 			_dungeonSpawner.OnPendingSpawnCountChanged -= HandlePendingSpawnCountChanged;
 		}
+
+		if (Instance == this)
+			Instance = null;
 	}
 
 	#endregion

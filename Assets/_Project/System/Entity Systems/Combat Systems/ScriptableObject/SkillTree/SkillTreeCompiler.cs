@@ -8,7 +8,7 @@ public static class SkillTreeCompiler
 {
 
 	/// <summary>
-	/// Pairs a modifier with its compilation phase priority and blueprint order index for stable sorting.
+	/// Pairs a modifier with its compilation phase priority and blueprint order Index for stable sorting.
 	/// </summary>
 	private readonly struct ScheduledModifier
 	{

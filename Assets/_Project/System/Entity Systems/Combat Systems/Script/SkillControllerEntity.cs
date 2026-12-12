@@ -43,7 +43,7 @@ public class SkillControllerEntity : SkillControllerBase
 
 		if (_validStatesBuffer.Count == 0) return null;
 
-		// 2. Roll a weighted random value across the eligible skills
+		// 2. Roll a weighted random Value across the eligible skills
 		float randomValue = Random.Range(0f, totalWeight);
 		float currentWeight = 0f;
 

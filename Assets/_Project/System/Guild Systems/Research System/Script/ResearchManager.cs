@@ -3,7 +3,7 @@ using UnityEngine;
 /// Manages the global research system.
 /// Tracks the ResearchTree, ResearchLedger, active research timer, and unlocked rewards.
 /// </summary>
-public class ResearchManager : MonoBehaviour
+public class ResearchManager : MonoBehaviour, ISaveable
 {
 	[Header("References")]
 	[SerializeField] private ResearchTree _researchTree;
@@ -11,12 +11,18 @@ public class ResearchManager : MonoBehaviour
 	private ResearchLedger _researchLedger;
 
 	public static ResearchManager Instance { get; private set; }
-
 	public ResearchTree ResearchTree => _researchTree;
 	public ResearchLedger ResearchLedger => _researchLedger;
 	public ResearchNode ActiveResearchNode { get; private set; }
+	public int LoadPriority => 25;
 
-	#region LIFECYCLE
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics()
+	{
+		Instance = null;
+	}
+
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -128,6 +134,38 @@ public class ResearchManager : MonoBehaviour
 					reward.ApplyReward();
 			}
 		}
+	}
+
+	#endregion
+
+	#region SAVE_LOAD
+
+	/// <summary>
+	/// Stores the current <see cref="ResearchLedger"/> snapshot into <paramref name="saveData"/>.
+	/// </summary>
+	public void PopulateSaveData(SaveData saveData)
+	{
+		if (saveData == null)
+			return;
+
+		saveData.SavedResearchLedger = _researchLedger;
+	}
+
+	/// <summary>
+	/// Restores the saved <see cref="ResearchLedger"/>, syncs active research, reapplies persistent rewards, and notifies listeners.
+	/// </summary>
+	public void LoadFromSaveData(SaveData saveData)
+	{
+		if (saveData == null || saveData.SavedResearchLedger == null || string.IsNullOrEmpty(saveData.SavedResearchLedger.ResearchTreeID))
+			return;
+
+		// 1. Restore saved ledger
+		_researchLedger = saveData.SavedResearchLedger;
+
+		// 2. Sync active research timer node, reapply persistent rewards, and refresh UI
+		SyncActiveResearchNode();
+		ReapplyUnlockedResearchRewards();
+		EventBus.NotifyResearchChanged();
 	}
 
 	#endregion

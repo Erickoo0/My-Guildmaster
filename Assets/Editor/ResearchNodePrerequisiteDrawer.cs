@@ -40,7 +40,7 @@ public class ResearchNodePrerequisiteDrawer : PropertyDrawer
 			}
 		}
 
-		// 4. Determine which index is currently selected
+		// 4. Determine which Index is currently selected
 		string currentID = idProp.stringValue;
 		int selectedIndex = 0;
 

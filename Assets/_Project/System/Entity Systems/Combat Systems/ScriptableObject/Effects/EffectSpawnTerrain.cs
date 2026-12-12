@@ -22,7 +22,7 @@ public class EffectSpawnTerrain : Effect
 	{
 		if (Prefab == null) return false;
 
-		// 1. Spawn the terrain prefab at the target position
+		// 1. Spawn the terrain prefab at the target Position
 		GameObject terrainInstance = Object.Instantiate(Prefab, payload.TargetPosition, Quaternion.identity);
 
 		// 2. Initialize terrain health, lifetime, and orientation

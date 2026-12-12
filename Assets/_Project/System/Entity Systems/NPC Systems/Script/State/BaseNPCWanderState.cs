@@ -88,7 +88,7 @@ public abstract class BaseNPCWanderState : State<NPCController>
 	/// </summary>
 	public override void Exit()
 	{
-		// 1. Stop pathfinding and anchor destination to current position
+		// 1. Stop pathfinding and anchor destination to current Position
 		if (controller.aiLerp != null)
 		{
 			controller.aiLerp.canSearch = false;
@@ -218,7 +218,7 @@ public abstract class BaseNPCWanderState : State<NPCController>
 
 	private void CheckForStuck()
 	{
-		// 1. Wait until the next position-sampling interval
+		// 1. Wait until the next Position-sampling interval
 		_positionCheckTimer -= Time.deltaTime;
 		if (_positionCheckTimer > 0f) return;
 

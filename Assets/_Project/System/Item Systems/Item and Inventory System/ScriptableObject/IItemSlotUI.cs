@@ -1,5 +1,5 @@
 /// <summary>
-/// Contract for a UI slot bound to an index within an <see cref="IItemStorage"/>.
+/// Contract for a UI slot bound to an Index within an <see cref="IItemStorage"/>.
 /// </summary>
 public interface IItemSlotUI
 {
@@ -14,7 +14,7 @@ public interface IItemSlotUI
 	ItemInstance itemInstance { get; }
 
 	/// <summary>
-	/// Slot index within <see cref="ItemStorage"/>.
+	/// Slot Index within <see cref="ItemStorage"/>.
 	/// </summary>
 	int SlotIndex { get; }
 

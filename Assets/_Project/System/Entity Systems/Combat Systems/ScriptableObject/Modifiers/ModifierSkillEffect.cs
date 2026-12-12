@@ -15,7 +15,7 @@ public class ModifierSkillEffect : ModifierSkillBase
 	[EffectFieldSelector("_effectTypeID")]
 	[SerializeField] private string _effectParameter;
 	[SerializeField] private StatModificationOperation _operation;
-	[Tooltip("For bool fields: value >= 1 is true, < 1 is false.")]
+	[Tooltip("For bool fields: Value >= 1 is true, < 1 is false.")]
 	[SerializeField] private float _value;
 
 	[Header("Complex Object Modifications")]

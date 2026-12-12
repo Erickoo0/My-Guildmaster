@@ -2,7 +2,7 @@ using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
 /// <summary>
-/// Central player controller that routes input events, tracks world mouse position,
+/// Central player controller that routes input events, tracks world mouse Position,
 /// caches core player component references, and manages player state machine transitions.
 /// </summary>
 public class ControllerPlayer : ControllerBase

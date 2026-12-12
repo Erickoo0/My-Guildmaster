@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 /// <summary>
 /// State representing the player sitting on an <see cref="InteractableSeat"/>.
-/// Snaps position, locks movement, adjusts sprite sorting order, and ignores seat collisions.
+/// Snaps Position, locks movement, adjusts sprite sorting order, and ignores seat collisions.
 /// </summary>
 [Serializable]
 public class PlayerSitState : State<ControllerPlayer>
@@ -14,7 +14,7 @@ public class PlayerSitState : State<ControllerPlayer>
 	#region STATE_LIFECYCLE
 
 	/// <summary>
-	/// Assigns the target seat and world snap position before entering the sit state.
+	/// Assigns the target seat and world snap Position before entering the sit state.
 	/// </summary>
 	public void Setup(InteractableSeat seat, Vector2 seatPosition)
 	{
@@ -24,7 +24,7 @@ public class PlayerSitState : State<ControllerPlayer>
 
 	public override void Enter()
 	{
-		// 1. Snap the player's position to the seat
+		// 1. Snap the player's Position to the seat
 		controller.transform.position = _seatPosition;
 
 		// 2. Lock player movement and halt walk animations

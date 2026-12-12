@@ -32,9 +32,10 @@ public enum WorkerStatus
 
 /// <summary>
 /// Manages the worker system.
-/// Handles recruitment, worker roster, station assignments, daily upkeep, and work speed multipliers.
+/// Handles recruitment, worker roster, station assignments, daily upkeep, work speed multipliers,
+/// and save/load persistence via <see cref="ISaveable"/>.
 /// </summary>
-public class WorkerManager : MonoBehaviour
+public class WorkerManager : MonoBehaviour, ISaveable
 {
 	[Header("References")]
 	[SerializeField] private WorkerGenerationProfile _workerGenerationProfile;
@@ -62,6 +63,13 @@ public class WorkerManager : MonoBehaviour
 	public int StoredSustenanceSurplus { get; private set; }
 	public IReadOnlyList<WorkerHired> HiredWorkersList => _hiredWorkersList;
 	public IReadOnlyList<WorkerHired> RecruitPoolList => _recruitPoolList;
+	public int LoadPriority => 35;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics()
+	{
+		Instance = null;
+	}
 
 	#region LIFECYCLE
 
@@ -95,6 +103,9 @@ public class WorkerManager : MonoBehaviour
 
 	private void OnDestroy()
 	{
+		if (Instance == this)
+			Instance = null;
+
 		EventBus.OnDayChanged -= HandleDayChanged;
 		EventBus.OnWorkerHireRequested -= HireWorker;
 		EventBus.OnWorkerReleaseRequested -= ReleaseWorker;
@@ -102,6 +113,209 @@ public class WorkerManager : MonoBehaviour
 
 		if (ItemStoragePlayer.Instance != null)
 			ItemStoragePlayer.Instance.OnSlotUpdated -= HandleInventoryChanged;
+	}
+
+	#endregion
+
+	#region SAVE_LOAD
+
+	/// <summary>
+	/// Serializes sustenance surplus, hired workers, station assignments, and the daily recruit pool into <paramref name="saveData"/>.
+	/// </summary>
+	public void PopulateSaveData(SaveData saveData)
+	{
+		if (saveData == null)
+			return;
+
+		// 1. Store leftover food sustenance surplus
+		saveData.StoredSustenanceSurplus = StoredSustenanceSurplus;
+
+		// 2. Serialize all hired workers and their active station IDs
+		saveData.SavedHiredWorkersList.Clear();
+		foreach (WorkerHired worker in _hiredWorkersList)
+		{
+			if (worker != null)
+				saveData.SavedHiredWorkersList.Add(SerializeWorker(worker));
+		}
+
+		// 3. Serialize the current daily recruit pool
+		saveData.SavedRecruitsList.Clear();
+		foreach (WorkerHired recruit in _recruitPoolList)
+		{
+			if (recruit != null)
+				saveData.SavedRecruitsList.Add(SerializeWorker(recruit));
+		}
+	}
+
+	/// <summary>
+	/// Restores sustenance surplus, daily recruits, hired workers, station links, and worker NPCs from <paramref name="saveData"/>.
+	/// </summary>
+	public void LoadFromSaveData(SaveData saveData)
+	{
+		if (saveData == null)
+			return;
+
+		// 1. Unassign and despawn any currently active runtime workers before restoring saved ones
+		ClearAllRuntimeWorkers();
+
+		// 2. Restore saved sustenance surplus
+		StoredSustenanceSurplus = Mathf.Max(0, saveData.StoredSustenanceSurplus);
+
+		// 3. Restore recruit pool (un-hired recruits do not spawn NPCs or hold station slots)
+		if (saveData.SavedRecruitsList != null)
+		{
+			foreach (SavedWorker savedRecruit in saveData.SavedRecruitsList)
+			{
+				WorkerHired recruit = DeserializeWorker(savedRecruit);
+				if (recruit != null)
+					_recruitPoolList.Add(recruit);
+			}
+		}
+
+		// 4. Restore hired workers, relink station assignments, and spawn their world NPCs
+		if (saveData.SavedHiredWorkersList != null)
+		{
+			foreach (SavedWorker savedWorker in saveData.SavedHiredWorkersList)
+			{
+				WorkerHired worker = DeserializeWorker(savedWorker);
+				if (worker == null)
+					continue;
+
+				_hiredWorkersList.Add(worker);
+
+				// Relink to the worker's saved station before spawning the NPC so work POIs sync immediately
+				if (!string.IsNullOrEmpty(savedWorker.AssignedStationID) && WorkerStationRegistry.Instance != null)
+				{
+					IWorkerStation station = WorkerStationRegistry.Instance.GetStationByID(savedWorker.AssignedStationID);
+					if (station != null)
+						worker.AssignWorker(station);
+				}
+
+				// Apply Unavailable status after assignment so unavailable workers stay marked unavailable
+				worker.SetUnavailable(savedWorker.Status == WorkerStatus.Unavailable);
+
+				SpawnWorkerNpc(worker);
+			}
+		}
+
+		// 5. Refresh sustenance totals and broadcast updated worker rosters to UI
+		RecalculateSustenance();
+		EventBus.NotifyTotalSustenanceChanged(CurrentSustenance);
+		EventBus.NotifyWorkerDataChanged();
+	}
+
+	private void ClearAllRuntimeWorkers()
+	{
+		for (int i = _hiredWorkersList.Count - 1; i >= 0; i--)
+		{
+			WorkerHired worker = _hiredWorkersList[i];
+			if (worker == null)
+				continue;
+
+			worker.AssignWorker(null);
+			DespawnWorkerNpc(worker);
+		}
+
+		_hiredWorkersList.Clear();
+		_recruitPoolList.Clear();
+		_spawnedWorkerNpcs.Clear();
+	}
+
+	private SavedWorker SerializeWorker(WorkerHired worker)
+	{
+		return new SavedWorker
+		{
+			WorkerID = worker.WorkerID,
+			WorkerName = worker.WorkerName,
+			PortraitName = worker.WorkerPortrait != null ? worker.WorkerPortrait.name : string.Empty,
+			SkillLevel = worker.SkillLevel,
+			MaintenanceLevel = worker.MaintenanceLevel,
+			HireCost = worker.HireCost,
+			Salary = worker.Salary,
+			SustenanceRequiredPerDay = worker.SustenanceRequiredPerDay,
+			SpecialtyID = worker.Specialty != null ? worker.Specialty.SpecialtyID : string.Empty,
+			Morale = worker.Morale,
+			MaxMorale = worker.MaxMorale,
+			Status = worker.Status,
+			IsHungry = worker.IsHungry,
+			IsUnpaid = worker.IsUnpaid,
+			AssignedStationID = worker.CurrentStation != null ? worker.CurrentStation.StationID : string.Empty
+		};
+	}
+
+	private WorkerHired DeserializeWorker(SavedWorker savedWorker)
+	{
+		string workerID = !string.IsNullOrEmpty(savedWorker.WorkerID)
+			? savedWorker.WorkerID
+			: Guid.NewGuid().ToString();
+
+		string workerName = !string.IsNullOrEmpty(savedWorker.WorkerName)
+			? savedWorker.WorkerName
+			: "Unnamed Worker";
+
+		Sprite portrait = ResolvePortrait(savedWorker.PortraitName);
+		WorkerSpecialtySo specialty = ResolveSpecialty(savedWorker.SpecialtyID);
+		float maxMorale = savedWorker.MaxMorale > 0f ? savedWorker.MaxMorale : 100f;
+
+		WorkerHired worker = new WorkerHired(
+			workerID,
+			workerName,
+			portrait,
+			savedWorker.SkillLevel,
+			savedWorker.MaintenanceLevel,
+			savedWorker.HireCost,
+			savedWorker.Salary,
+			savedWorker.SustenanceRequiredPerDay,
+			specialty,
+			savedWorker.Morale,
+			maxMorale
+			);
+
+		worker.SetHungry(savedWorker.IsHungry);
+		worker.SetUnpaid(savedWorker.IsUnpaid);
+		return worker;
+	}
+
+	private Sprite ResolvePortrait(string portraitName)
+	{
+		if (_workerGenerationProfile == null || _workerGenerationProfile.WorkerPortraitPool == null)
+			return null;
+
+		Sprite[] portraitPool = _workerGenerationProfile.WorkerPortraitPool;
+		Sprite fallbackPortrait = null;
+
+		for (int i = 0; i < portraitPool.Length; i++)
+		{
+			Sprite candidate = portraitPool[i];
+			if (candidate == null)
+				continue;
+
+			fallbackPortrait ??= candidate;
+
+			if (!string.IsNullOrEmpty(portraitName) && candidate.name == portraitName)
+				return candidate;
+		}
+
+		return fallbackPortrait;
+	}
+
+	private WorkerSpecialtySo ResolveSpecialty(string specialtyID)
+	{
+		if (string.IsNullOrEmpty(specialtyID)
+			|| _workerGenerationProfile == null
+			|| _workerGenerationProfile.SpecialtyPool == null)
+			return null;
+
+		WorkerSpecialtySo[] specialtyPool = _workerGenerationProfile.SpecialtyPool;
+		for (int i = 0; i < specialtyPool.Length; i++)
+		{
+			WorkerSpecialtySo candidate = specialtyPool[i];
+			if (candidate != null && (candidate.SpecialtyID == specialtyID || candidate.name == specialtyID))
+				return candidate;
+		}
+
+		Debug.LogWarning($"[WorkerManager] Could not find WorkerSpecialtySo with ID '{specialtyID}' in generation profile.");
+		return null;
 	}
 
 	#endregion
@@ -417,7 +631,7 @@ public class WorkerManager : MonoBehaviour
 		if (availableSustenance < required)
 			return false;
 
-		// 2. Consume inventory food items (lowest sustenance value first) until surplus covers requirement
+		// 2. Consume inventory food items (lowest sustenance Value first) until surplus covers requirement
 		while (StoredSustenanceSurplus < required)
 		{
 			if (!TryConsumeLowestValueFoodItem(out int gainedSustenance))
@@ -501,7 +715,7 @@ public class WorkerManager : MonoBehaviour
 			return;
 		}
 
-		// 1. Resolve spawn position and GameLocationSo from the configured guild entrance POI
+		// 1. Resolve spawn Position and GameLocationSo from the configured guild entrance POI
 		Vector3 spawnPosition = transform.position;
 		GameLocationSo spawnLocation = _defaultSpawnLocation;
 
@@ -513,7 +727,7 @@ public class WorkerManager : MonoBehaviour
 				spawnLocation = spawnPoi.Location;
 		} else
 		{
-			Debug.LogWarning($"WorkerManager: Spawn POI '{_workerSpawnPOIId}' not found in POIRegistry. Falling back to WorkerManager position.");
+			Debug.LogWarning($"WorkerManager: Spawn POI '{_workerSpawnPOIId}' not found in POIRegistry. Falling back to WorkerManager Position.");
 		}
 
 		// 2. Instantiate the worker NPC prefab and set up world placement

@@ -50,7 +50,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2216521720108471509, guid: 9cdbba094099a1a4cba2e191fa733570, type: 3}
       propertyPath: m_Name
-      value: DestructibleContainerProp
+      value: Prop_Destructible_Container_Base
       objectReference: {fileID: 0}
     - target: {fileID: 8604151324083371477, guid: 9cdbba094099a1a4cba2e191fa733570, type: 3}
       propertyPath: m_Mass
@@ -74,16 +74,33 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 2216521720108471509, guid: 9cdbba094099a1a4cba2e191fa733570, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 9108772328438730045}
+      addedObject: {fileID: 3434556320021768032}
     - targetCorrespondingSourceObject: {fileID: 2216521720108471509, guid: 9cdbba094099a1a4cba2e191fa733570, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 3434556320021768032}
+      addedObject: {fileID: 9108772328438730045}
   m_SourcePrefab: {fileID: 100100000, guid: 9cdbba094099a1a4cba2e191fa733570, type: 3}
 --- !u!1 &75414184111891067 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2216521720108471509, guid: 9cdbba094099a1a4cba2e191fa733570, type: 3}
   m_PrefabInstance: {fileID: 2290438919004829358}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &3434556320021768032
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 75414184111891067}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73248bb41aed5034386e27eb7f437214, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ItemContainer
+  _containerOpenedSprite: {fileID: 0}
+  _interactable: 1
+  _defaultItemsList: []
+  _storageSize: 10
+  _spreadRadius: 1.5
 --- !u!114 &9108772328438730045
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -97,24 +114,3 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UniqueIdentifier
   id: 453bf5f9-b6ad-4385-a7a3-62b145d6efb7
---- !u!114 &3434556320021768032
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 75414184111891067}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 73248bb41aed5034386e27eb7f437214, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ItemContainer
-  containerOpenedSprite: {fileID: 0}
-  containerContents:
-  - itemDataSo: {fileID: 11400000, guid: 7e7d063152bbaa24b8d12b99b7a78a5d, type: 2}
-    dropAmount: 1
-  - itemDataSo: {fileID: 11400000, guid: 7e7d063152bbaa24b8d12b99b7a78a5d, type: 2}
-    dropAmount: 1
-  - itemDataSo: {fileID: 11400000, guid: 7e7d063152bbaa24b8d12b99b7a78a5d, type: 2}
-    dropAmount: 1
-  spreadRadius: 1.5

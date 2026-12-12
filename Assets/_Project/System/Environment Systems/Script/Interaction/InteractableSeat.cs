@@ -53,7 +53,7 @@ public class InteractableSeat : MonoBehaviour, IInteractable, IInteractionPointP
 	}
 
 	/// <summary>
-	/// Returns the world position of the seat anchor, falling back to this object's transform.
+	/// Returns the world Position of the seat anchor, falling back to this object's transform.
 	/// </summary>
 	public Vector2 GetInteractionPoint() => _seatPosition != null ? _seatPosition.position : transform.position;
 

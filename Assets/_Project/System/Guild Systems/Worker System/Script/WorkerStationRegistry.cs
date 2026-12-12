@@ -11,6 +11,12 @@ public class WorkerStationRegistry : MonoBehaviour
 	public static WorkerStationRegistry Instance { get; private set; }
 	public IReadOnlyList<IWorkerStation> ActiveStationsList => _activeStationsList;
 
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics()
+	{
+		Instance = null;
+	}
+
 	#region LIFECYCLE
 
 	private void Awake()
@@ -21,6 +27,12 @@ public class WorkerStationRegistry : MonoBehaviour
 			return;
 		}
 		Instance = this;
+	}
+
+	private void OnDestroy()
+	{
+		if (Instance == this)
+			Instance = null;
 	}
 
 	#endregion
@@ -64,7 +76,25 @@ public class WorkerStationRegistry : MonoBehaviour
 	{
 		foreach (IWorkerStation station in _activeStationsList)
 		{
-			if (station.StationType == stationType)
+			if (station != null && station.StationType == stationType)
+				return station;
+		}
+
+		return null;
+	}
+
+	/// <summary>
+	/// Finds and returns the active station matching the specified persistent StationID.
+	/// </summary>
+	public IWorkerStation GetStationByID(string stationID)
+	{
+		if (string.IsNullOrEmpty(stationID))
+			return null;
+
+		for (int i = 0; i < _activeStationsList.Count; i++)
+		{
+			IWorkerStation station = _activeStationsList[i];
+			if (station != null && station.StationID == stationID)
 				return station;
 		}
 

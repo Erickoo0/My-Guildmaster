@@ -4,6 +4,7 @@ using System.Collections.Generic;
 /// </summary>
 public interface IWorkerStation
 {
+	string StationID { get; }
 	string StationDisplayName { get; }
 	WorkerAssignmentType StationType { get; }
 	int WorkerMaxCount { get; }

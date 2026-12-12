@@ -95,7 +95,7 @@ public class SkillControllerPlayer : SkillControllerBase
 	}
 
 	/// <summary>
-	/// Returns true while the input bound to the given skill slot index is held down.
+	/// Returns true while the input bound to the given skill slot Index is held down.
 	/// </summary>
 	public bool IsSkillKeyHeld(int skillKeyIndex)
 	{

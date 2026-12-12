@@ -8,8 +8,8 @@ using UnityEngine.UI;
 /// </summary>
 /// <remarks>
 /// DOTween Quick Reference used in this script:
-/// - <c>DOScale / DOAnchorPos / DOFade</c>: Smoothly interpolates a property from its current value to a target over time.
-/// - <c>SetEase(Ease.OutBack, overshoot)</c>: Gently passes the target value and settles back (cozy spring feel).
+/// - <c>DOScale / DOAnchorPos / DOFade</c>: Smoothly interpolates a property from its current Value to a target over time.
+/// - <c>SetEase(Ease.OutBack, overshoot)</c>: Gently passes the target Value and settles back (cozy spring feel).
 /// - <c>SetEase(Ease.OutQuad / OutCubic)</c>: Starts fast and slows smoothly to a stop without overshooting.
 /// - <c>SetUpdate(true)</c>: Runs on unscaled time so UI keeps animating even if <c>Time.timeScale</c> is 0.
 /// - <c>SetLink(gameObject)</c>: Automatically kills the tween if this GameObject is destroyed mid-animation.
@@ -77,7 +77,7 @@ public class UIFeedbackHover : MonoBehaviour, IPointerEnterHandler, IPointerExit
 		// 2. Gently scale up with a soft overshoot
 		AnimateScale(_baseScale*_hoverScale, _hoverEnterDuration, Ease.OutBack, _hoverOvershoot);
 
-		// 3. Apply vertical lift, capturing live resting position only when not already lifted
+		// 3. Apply vertical lift, capturing live resting Position only when not already lifted
 		if (_hoverLiftY != 0f)
 		{
 			if (!_hasActivePositionOffset)
@@ -108,7 +108,7 @@ public class UIFeedbackHover : MonoBehaviour, IPointerEnterHandler, IPointerExit
 		// 2. Smoothly return scale back to default
 		AnimateScale(_baseScale, _hoverExitDuration, Ease.OutQuad, overshoot: 0f, onComplete: () => SetSortOverride(false, 0));
 
-		// 3. Smoothly return y position back to rest
+		// 3. Smoothly return y Position back to rest
 		if (_hasActivePositionOffset)
 		{
 			AnimatePosition(_baseAnchoredPosition, _hoverExitDuration, Ease.OutQuad, onComplete: () =>

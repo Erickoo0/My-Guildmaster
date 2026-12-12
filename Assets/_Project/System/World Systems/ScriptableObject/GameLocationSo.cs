@@ -6,7 +6,7 @@ using UnityEditor;
 
 /// <summary>
 /// ScriptableObject key representing an exterior zone, building interior, or dungeon area in the game world.
-/// Keyed by stable string ID (auto-synced to asset filename) to avoid fragile enum-index serialization.
+/// Keyed by stable string ID (auto-synced to asset filename) to avoid fragile enum-Index serialization.
 /// </summary>
 [CreateAssetMenu(fileName = "Location_New", menuName = "World/Game Location", order = 0)]
 public class GameLocationSo : ScriptableObject

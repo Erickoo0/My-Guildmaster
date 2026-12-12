@@ -3,7 +3,7 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 
 /// <summary>
-/// Spawns a temporary visual effect prefab at the caster or target position, oriented to the hit direction.
+/// Spawns a temporary visual effect prefab at the caster or target Position, oriented to the hit direction.
 /// </summary>
 [Serializable]
 public class EffectSpawnVFX : Effect
@@ -21,7 +21,7 @@ public class EffectSpawnVFX : Effect
 	{
 		if (Prefab == null) return false;
 
-		// 1. Resolve spawn position and optional parent transform safely
+		// 1. Resolve spawn Position and optional parent transform safely
 		bool shouldAttachToUser = AttachToUser && effectPayload.User != null;
 		Vector3 spawnPosition = shouldAttachToUser ? effectPayload.User.transform.position : effectPayload.TargetPosition;
 		Transform vfxParent = shouldAttachToUser ? effectPayload.User.transform : null;

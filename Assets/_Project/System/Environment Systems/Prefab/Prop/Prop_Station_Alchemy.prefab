@@ -537,6 +537,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5956110584100873694, guid: ff17e8e81e8ab8749a42075575fd12f3, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8861956211766044517}
+    - targetCorrespondingSourceObject: {fileID: 5956110584100873694, guid: ff17e8e81e8ab8749a42075575fd12f3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4899632971583784091}
   m_SourcePrefab: {fileID: 100100000, guid: ff17e8e81e8ab8749a42075575fd12f3, type: 3}
 --- !u!1 &5731941931904548776 stripped
 GameObject:
@@ -555,10 +558,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 55e652e32ff68be44857a403128e1d86, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AlchemyStationManager
-  _interactable: 1
   _workerStationProp: {fileID: 8861956211766044517}
   _brewingProgressBar: {fileID: 6312738624530698742}
   _brewingProgressBarFill: {fileID: 5512365908348694262}
+  _interactable: 1
 --- !u!114 &8861956211766044517
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -575,6 +578,19 @@ MonoBehaviour:
   _stationType: 1
   _maxWorkerCount: 2
   _workPOIs: []
+--- !u!114 &4899632971583784091
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5731941931904548776}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bf83ac40b649302438b58a83cb9cb65c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UniqueIdentifier
+  id: 4c52690d-6785-4b50-a4cb-7aae737a449b
 --- !u!4 &5767041566681329075 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5560551816185460677, guid: ff17e8e81e8ab8749a42075575fd12f3, type: 3}

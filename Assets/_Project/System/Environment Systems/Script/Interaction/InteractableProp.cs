@@ -6,7 +6,7 @@ using UnityEngine.Events;
 public class InteractableProp : MonoBehaviour, IInteractable, IInteractionPointProvider
 {
 	[Header("References")]
-	[Tooltip("Optional. If null, will use the object's transform position.")]
+	[Tooltip("Optional. If null, will use the object's transform Position.")]
 	[SerializeField] private Transform interactionPoint;
 
 	[Header("Settings")]
