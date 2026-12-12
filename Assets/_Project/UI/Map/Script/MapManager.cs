@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 /// <summary>
-/// Manages the world map menu UI, tile highlighting, and player map marker position.
+/// Manages the world map menu UI, tile highlighting, and player map marker Position.
 /// </summary>
 public class MapManager : MonoBehaviour
 {

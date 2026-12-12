@@ -28,7 +28,7 @@ public class PixelPerfectProxy : MonoBehaviour
 		if (playerTarget == null)
 			return;
 
-		// 1. Smoothly damp toward the player's current position
+		// 1. Smoothly damp toward the player's current Position
 		Vector2 newPos = Vector2.SmoothDamp(transform.position, playerTarget.position, ref _velocity, smoothTime);
 
 		// 2. Snap within a microscopic threshold to prevent infinite sub-pixel drift

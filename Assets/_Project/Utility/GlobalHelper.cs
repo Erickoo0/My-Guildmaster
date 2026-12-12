@@ -8,7 +8,7 @@ public static class GlobalHelper
 	public static float _animationFPS = 10f;
 
 	/// <summary>
-	/// Builds a deterministic identifier from the object's scene name and world XY position.
+	/// Builds a deterministic identifier from the object's scene name and world XY Position.
 	/// </summary>
 	public static string GenerateUniqueID(GameObject obj)
 	{

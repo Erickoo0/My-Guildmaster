@@ -157,7 +157,7 @@ public class SpellBarManager : MonoBehaviour
 	{
 		var skillSlots = _controllerPlayer.SkillController.SkillSlots;
 
-		// 1. Check if the slot index exists and has valid skill data
+		// 1. Check if the slot Index exists and has valid skill data
 		if (slotIndex < skillSlots.Count && skillSlots[slotIndex] != null && skillSlots[slotIndex].SkillDataInstance != null)
 		{
 			PlayerSkillStateBase spell = skillSlots[slotIndex];

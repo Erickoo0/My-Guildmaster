@@ -15,7 +15,7 @@ public struct UIParticleBurstPreset
 	[Min(1f)] public float ParticleSize;
 	[Min(0f)] public float MinDistance;
 	[Min(0f)] public float MaxDistance;
-	[Tooltip("Adds an upward (positive) or downward (negative) push to every particle's target position.")]
+	[Tooltip("Adds an upward (positive) or downward (negative) push to every particle's target Position.")]
 	public float VerticalBias;
 	[Min(0.01f)] public float MinLifetime;
 	[Min(0.01f)] public float MaxLifetime;
@@ -82,7 +82,7 @@ public class UIParticleBurstPresetSo : ScriptableObject
 	[Header("Motion")]
 	[SerializeField, Min(0f)] private float _minDistance = 35f;
 	[SerializeField, Min(0f)] private float _maxDistance = 85f;
-	[Tooltip("Adds an upward (positive) or downward (negative) push to every particle's target position.")]
+	[Tooltip("Adds an upward (positive) or downward (negative) push to every particle's target Position.")]
 	[SerializeField] private float _verticalBias = 15f;
 
 	[Header("Lifetime & Scale")]

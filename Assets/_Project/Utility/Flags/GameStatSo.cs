@@ -6,7 +6,7 @@ using UnityEditor;
 
 /// <summary>
 /// ScriptableObject key representing an integer world or progression stat tracked by <see cref="GameFlagManager"/>.
-/// Keyed by stable string ID (auto-synced to asset filename) to avoid fragile enum-index serialization.
+/// Keyed by stable string ID (auto-synced to asset filename) to avoid fragile enum-Index serialization.
 /// </summary>
 [CreateAssetMenu(fileName = "Stat_New", menuName = "Flags/Game Stat", order = 1)]
 public class GameStatSo : ScriptableObject
@@ -21,7 +21,7 @@ public class GameStatSo : ScriptableObject
 	public string StatID => !string.IsNullOrEmpty(statID) ? statID : name;
 
 	/// <summary>
-	/// Default value returned before this stat is explicitly set at runtime.
+	/// Default Value returned before this stat is explicitly set at runtime.
 	/// </summary>
 	public int DefaultValue => defaultValue;
 

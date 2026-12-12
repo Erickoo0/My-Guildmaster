@@ -211,7 +211,7 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 		if (_targetVisual == null)
 			return;
 
-		// 1. Reuse resting position if already mid-shake so rapid clicks never drift; otherwise capture live position
+		// 1. Reuse resting Position if already mid-shake so rapid clicks never drift; otherwise capture live Position
 		if (_hasActiveShakeOffset)
 		{
 			KillShakeTween();
@@ -222,7 +222,7 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 			_hasActiveShakeOffset = true;
 		}
 
-		// 2. Shake horizontally and restore the resting position on completion
+		// 2. Shake horizontally and restore the resting Position on completion
 		_shakeTween = _targetVisual
 			.DOShakeAnchorPos(
 				duration: _shakeDuration,
@@ -290,7 +290,7 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 	}
 
 	/// <summary>
-	/// Emits a success particle burst at this button's position using the assigned preset or default success preset.
+	/// Emits a success particle burst at this button's Position using the assigned preset or default success preset.
 	/// </summary>
 	public void PlaySuccessBurst()
 	{
@@ -306,7 +306,7 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 	}
 
 	/// <summary>
-	/// Emits an error particle burst at this button's position using the assigned error preset or default error preset.
+	/// Emits an error particle burst at this button's Position using the assigned error preset or default error preset.
 	/// </summary>
 	public void PlayErrorBurst()
 	{
@@ -377,7 +377,7 @@ public class UIFeedbackButton : MonoBehaviour, IPointerEnterHandler, IPointerExi
 		if (!_isInitialized)
 			return;
 
-		// 1. Restore scale and any active shake position offset back to base values
+		// 1. Restore scale and any active shake Position offset back to base values
 		if (_targetVisual != null)
 		{
 			_targetVisual.localScale = _baseScale;

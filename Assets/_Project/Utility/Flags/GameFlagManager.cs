@@ -3,24 +3,22 @@ using UnityEngine;
 /// <summary>
 /// Centralized runtime store for boolean game flags and integer game stats keyed by <see cref="GameFlagSo"/> and <see cref="GameStatSo"/>.
 /// </summary>
-public class GameFlagManager : MonoBehaviour
+public class GameFlagManager : MonoBehaviour, ISaveable
 {
 	[Header("System Stats")]
-	[Tooltip("Stat asset mirrored automatically whenever the player's level changes.")]
 	[SerializeField] private GameStatSo playerCurrentLevelStat;
 
 	private readonly Dictionary<string, bool> _gameFlags = new Dictionary<string, bool>();
 	private readonly Dictionary<string, int> _gameStats = new Dictionary<string, int>();
 
 	public static GameFlagManager Instance { get; private set; }
-
-	/// <summary>
-	/// System stat asset updated automatically when player level changes.
-	/// </summary>
 	public GameStatSo PlayerCurrentLevelStat => playerCurrentLevelStat;
-
 	public IReadOnlyDictionary<string, bool> GameFlags => _gameFlags;
 	public IReadOnlyDictionary<string, int> GameStats => _gameStats;
+	public int LoadPriority => 0;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics() => Instance = null;
 
 	#region LIFECYCLE
 
@@ -49,18 +47,18 @@ public class GameFlagManager : MonoBehaviour
 	public IReadOnlyDictionary<string, bool> GetAllGameFlags() => _gameFlags;
 
 	/// <summary>
-	/// Updates the specified boolean flag and notifies listeners if its value changed.
+	/// Updates the specified boolean flag and notifies listeners if its Value changed.
 	/// </summary>
 	public void SetGameFlag(GameFlagSo flag, bool state)
 	{
 		if (flag == null)
 			return;
 
-		// 1. Check whether the flag already exists with the requested value
+		// 1. Check whether the flag already exists with the requested Value
 		string flagID = flag.FlagID;
 		bool hasFlag = _gameFlags.TryGetValue(flagID, out bool currentState);
 
-		// 2. Store the new value and broadcast change notification only when modified
+		// 2. Store the new Value and broadcast change notification only when modified
 		if (!hasFlag || currentState != state)
 		{
 			_gameFlags[flagID] = state;
@@ -69,7 +67,7 @@ public class GameFlagManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Returns the current boolean value of the specified flag, defaulting to false if unset.
+	/// Returns the current boolean Value of the specified flag, defaulting to false if unset.
 	/// </summary>
 	public bool GetGameFlag(GameFlagSo flag)
 	{
@@ -86,19 +84,19 @@ public class GameFlagManager : MonoBehaviour
 	public IReadOnlyDictionary<string, int> GetAllGameStats() => _gameStats;
 
 	/// <summary>
-	/// Sets the specified integer stat and notifies listeners if its value changed.
+	/// Sets the specified integer stat and notifies listeners if its Value changed.
 	/// </summary>
 	public void SetGameStat(GameStatSo gameStat, int value)
 	{
 		if (gameStat == null)
 			return;
 
-		// 1. Compare against the current stored or default value
+		// 1. Compare against the current stored or default Value
 		string statID = gameStat.StatID;
 		bool hasStat = _gameStats.TryGetValue(statID, out int currentValue);
 		int effectiveCurrent = hasStat ? currentValue : gameStat.DefaultValue;
 
-		// 2. Store the updated value and broadcast change notification only when modified
+		// 2. Store the updated Value and broadcast change notification only when modified
 		if (!hasStat || effectiveCurrent != value)
 		{
 			_gameStats[statID] = value;
@@ -119,7 +117,7 @@ public class GameFlagManager : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Returns the current value of the specified stat, or its configured default value if unset.
+	/// Returns the current Value of the specified stat, or its configured default Value if unset.
 	/// </summary>
 	public int GetGameStat(GameStatSo gameStat)
 	{
@@ -129,6 +127,82 @@ public class GameFlagManager : MonoBehaviour
 		return _gameStats.TryGetValue(gameStat.StatID, out int statValue)
 			? statValue
 			: gameStat.DefaultValue;
+	}
+
+	#endregion
+
+	#region SAVE_LOAD
+
+	/// <summary>
+	/// Serializes all boolean flags and integer stats into <paramref name="saveData"/>.
+	/// </summary>
+	public void PopulateSaveData(SaveData saveData)
+	{
+		if (saveData == null)
+			return;
+
+		// 1. Reset saved data output lists to avoid duplicate entries
+		saveData.SavedFlagsList.Clear();
+		saveData.SavedStatsList.Clear();
+
+		// 2. Serialize all GameFlags
+		foreach (KeyValuePair<string, bool> flag in _gameFlags)
+		{
+			if (string.IsNullOrEmpty(flag.Key))
+				continue;
+
+			saveData.SavedFlagsList.Add(new SavedFlag
+			{
+				FlagID = flag.Key,
+				Value = flag.Value
+			});
+		}
+
+		// 3. Serialize all GameStats
+		foreach (KeyValuePair<string, int> stat in _gameStats)
+		{
+			if (string.IsNullOrEmpty(stat.Key))
+				continue;
+
+			saveData.SavedStatsList.Add(new SavedStat
+			{
+				StatID = stat.Key,
+				Value = stat.Value
+			});
+		}
+	}
+
+	/// <summary>
+	/// Restores all boolean flags and integer stats from <paramref name="saveData"/>.
+	/// </summary>
+	public void LoadFromSaveData(SaveData saveData)
+	{
+		if (saveData == null)
+			return;
+
+		// 1. Clear current runtime dictionaries before applying saved values
+		_gameFlags.Clear();
+		_gameStats.Clear();
+
+		// 2. Restore GameFlags
+		if (saveData.SavedFlagsList != null)
+		{
+			foreach (SavedFlag savedFlag in saveData.SavedFlagsList)
+			{
+				if (!string.IsNullOrEmpty(savedFlag.FlagID))
+					_gameFlags[savedFlag.FlagID] = savedFlag.Value;
+			}
+		}
+
+		// 3. Restore GameStats
+		if (saveData.SavedStatsList != null)
+		{
+			foreach (SavedStat savedStat in saveData.SavedStatsList)
+			{
+				if (!string.IsNullOrEmpty(savedStat.StatID))
+					_gameStats[savedStat.StatID] = savedStat.Value;
+			}
+		}
 	}
 
 	#endregion

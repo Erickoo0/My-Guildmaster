@@ -6,7 +6,7 @@ using UnityEditor;
 
 /// <summary>
 /// ScriptableObject key representing a boolean world or story flag tracked by <see cref="GameFlagManager"/>.
-/// Keyed by stable string ID (auto-synced to asset filename) to avoid fragile enum-index serialization.
+/// Keyed by stable string ID (auto-synced to asset filename) to avoid fragile enum-Index serialization.
 /// </summary>
 [CreateAssetMenu(fileName = "Flag_New", menuName = "Flags/Game Flag", order = 0)]
 public class GameFlagSo : ScriptableObject
