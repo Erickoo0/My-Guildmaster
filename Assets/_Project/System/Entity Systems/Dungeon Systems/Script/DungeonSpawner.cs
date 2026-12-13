@@ -104,7 +104,7 @@ public class DungeonSpawner : MonoBehaviour
 	private IEnumerator SpawnWaveRoutine(DungeonData currentDungeon, DungeonZone dungeonZone, int currentRound, int totalToSpawn)
 	{
 		int enemiesSpawned = 0;
-		int waveSize = Mathf.Max(1, currentDungeon.enemiesPerWave);
+		int waveSize = Mathf.Max(1, currentDungeon.EnemiesPerWave);
 
 		// 1. Spawn enemies in waves until the round target is reached
 		while (enemiesSpawned < totalToSpawn)
@@ -145,10 +145,10 @@ public class DungeonSpawner : MonoBehaviour
 			}
 
 			// 2. Wait for the wave delay while respecting game pause
-			if (enemiesSpawned < totalToSpawn && currentDungeon.delayBetweenWaves > 0f)
+			if (enemiesSpawned < totalToSpawn && currentDungeon.DelayBetweenWaves > 0f)
 			{
 				float elapsed = 0f;
-				while (elapsed < currentDungeon.delayBetweenWaves)
+				while (elapsed < currentDungeon.DelayBetweenWaves)
 				{
 					if (!PauseManager.IsGamePaused)
 						elapsed += Time.deltaTime;

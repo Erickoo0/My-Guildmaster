@@ -27,18 +27,20 @@ public class UIManager : MonoBehaviour
 
 	#endregion
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void OnEnable()
 	{
 		EventBus.OnMenuOpenRequested += HandleMenuOpenRequest;
 		EventBus.OnMenuCloseRequested += HandleMenuCloseRequest;
+		EventBus.OnAllMenusCloseRequested += HandleCloseAllMenuRequest;
 	}
 
 	private void OnDisable()
 	{
 		EventBus.OnMenuOpenRequested -= HandleMenuOpenRequest;
 		EventBus.OnMenuCloseRequested -= HandleMenuCloseRequest;
+		EventBus.OnAllMenusCloseRequested -= HandleCloseAllMenuRequest;
 
 		CancelPendingActionMapSwitch();
 	}
@@ -46,6 +48,13 @@ public class UIManager : MonoBehaviour
 	#endregion
 
 	#region EVENT_HANDLERS
+
+	private void HandleCloseAllMenuRequest()
+	{
+		PruneDestroyedPanels();
+		while (_panelStack.Count > 0)
+			HandleMenuCloseRequest();
+	}
 
 	private void HandleMenuOpenRequest(GameObject menu)
 	{

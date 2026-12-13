@@ -75,7 +75,7 @@ public static class RewardService
 	public static List<ItemInstance> Grant(
 		IReadOnlyList<Reward> rewards,
 		bool showRewardMenu = false,
-		string modalTitle = "Rewards",
+		string modalTitle = "RewardBundle",
 		string modalSubtitle = null,
 		string confirmButtonText = "Continue",
 		Action onModalClosed = null,

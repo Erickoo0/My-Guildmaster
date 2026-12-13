@@ -9,7 +9,7 @@ public class RewardModifyGameStat : Reward
 	[SerializeField] private GameStatSo _stat;
 	[SerializeField] private int _delta = 1;
 
-	public override bool ShowInUI => false; // Dont show game stat changes in Rewards UI
+	public override bool ShowInUI => false; // Dont show game stat changes in RewardBundle UI
 
 	public override bool TryApply(RewardGrantContext context, out RewardDisplayEntry displayEntry)
 	{

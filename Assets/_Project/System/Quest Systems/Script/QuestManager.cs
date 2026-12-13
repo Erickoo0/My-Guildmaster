@@ -12,6 +12,7 @@ public class QuestManager : MonoBehaviour, ISaveable
 
 	private readonly Dictionary<string, QuestActive> _activeQuestDictionary = new Dictionary<string, QuestActive>();
 	private readonly HashSet<string> _completedQuestHashSet = new HashSet<string>();
+	private bool _isLoadingSaveData; // Prevents firing toasts during save loading
 
 	private ItemStoragePlayer _subscribedInventory;
 
@@ -49,6 +50,7 @@ public class QuestManager : MonoBehaviour, ISaveable
 		EventBus.OnEntityDeathRequested += HandleEntityDeath;
 		EventBus.OnGameFlagChanged += HandleGameFlagChanged;
 		EventBus.OnGameStatChanged += HandleGameStatChanged;
+		EventBus.OnQuestProgressCompleted += HandleQuestProgressCompleted;
 	}
 
 	private void Start()
@@ -67,6 +69,8 @@ public class QuestManager : MonoBehaviour, ISaveable
 		EventBus.OnEntityDeathRequested -= HandleEntityDeath;
 		EventBus.OnGameFlagChanged -= HandleGameFlagChanged;
 		EventBus.OnGameStatChanged -= HandleGameStatChanged;
+		EventBus.OnQuestProgressCompleted -= HandleQuestProgressCompleted;
+
 	}
 
 	private void OnDestroy()
@@ -123,42 +127,50 @@ public class QuestManager : MonoBehaviour, ISaveable
 		if (saveData == null)
 			return;
 
-		// 1. Clear current runtime quest state
-		_activeQuestDictionary.Clear();
-		_completedQuestHashSet.Clear();
+		_isLoadingSaveData = true;
 
-		// 2. Restore completed quest IDs
-		if (saveData.CompletedQuestsList != null)
+		try
 		{
-			foreach (string completedQuestID in saveData.CompletedQuestsList)
-			{
-				if (!string.IsNullOrEmpty(completedQuestID))
-					_completedQuestHashSet.Add(completedQuestID);
-			}
-		}
+			// 1. Clear current runtime quest state
+			_activeQuestDictionary.Clear();
+			_completedQuestHashSet.Clear();
 
-		// 3. Restore active quests from the database
-		if (saveData.SavedQuestsList != null && questDatabase != null)
-		{
-			foreach (SavedQuest savedQuest in saveData.SavedQuestsList)
+			// 2. Restore completed quest IDs
+			if (saveData.CompletedQuestsList != null)
 			{
-				QuestSo questData = questDatabase.GetQuestByID(savedQuest.QuestID);
-				if (questData != null)
+				foreach (string completedQuestID in saveData.CompletedQuestsList)
 				{
-					QuestActive questActive = new QuestActive(questData, savedQuest.ObjectiveProgress, savedQuest.IsCompleted);
-					_activeQuestDictionary.TryAdd(questData.QuestID, questActive);
-				} else
-				{
-					Debug.LogWarning($"[QuestManager] Could not find quest with ID '{savedQuest.QuestID}' in database.");
+					if (!string.IsNullOrEmpty(completedQuestID))
+						_completedQuestHashSet.Add(completedQuestID);
 				}
 			}
+
+			// 3. Restore active quests from the database
+			if (saveData.SavedQuestsList != null && questDatabase != null)
+			{
+				foreach (SavedQuest savedQuest in saveData.SavedQuestsList)
+				{
+					QuestSo questData = questDatabase.GetQuestByID(savedQuest.QuestID);
+					if (questData != null)
+					{
+						QuestActive questActive = new QuestActive(questData, savedQuest.ObjectiveProgress, savedQuest.IsCompleted);
+						_activeQuestDictionary.TryAdd(questData.QuestID, questActive);
+					} else
+					{
+						Debug.LogWarning($"[QuestManager] Could not find quest with ID '{savedQuest.QuestID}' in database.");
+					}
+				}
+			}
+
+			// 4. Re-evaluate state-based objectives against restored flags, stats, inventory, and completed quests
+			ReevaluateAllStateObjectives();
+
+			// 5. Notify UI once after all saved quests have been restored
+			EventBus.RequestUpdateQuest();
+		} finally
+		{
+			_isLoadingSaveData = false;
 		}
-
-		// 4. Re-evaluate state-based objectives against restored flags, stats, inventory, and completed quests
-		ReevaluateAllStateObjectives();
-
-		// 5. Notify UI once after all saved quests have been restored
-		EventBus.RequestUpdateQuest();
 	}
 
 	#endregion
@@ -200,10 +212,12 @@ public class QuestManager : MonoBehaviour, ISaveable
 		QuestActive newQuest = new QuestActive(questDataSo);
 		_activeQuestDictionary.Add(questID, newQuest);
 
+		// 4. Show announcement
+		EventBus.RequestAnnouncement(AnnouncementRequest.Toast("New Quest", questDataSo.QuestName));
+
+		// 5. Re-evaluate any other active quests that may depend on this quest's state, then refresh UI
 		CreditExistingInventoryToQuest(newQuest);
 		newQuest.CheckQuestCompletion();
-
-		// 4. Re-evaluate any other active quests that may depend on this quest's state, then refresh UI
 		ReevaluateAllStateObjectives();
 		EventBus.RequestUpdateQuest();
 	}
@@ -243,6 +257,25 @@ public class QuestManager : MonoBehaviour, ISaveable
 		_completedQuestHashSet.Add(questID);
 		ReevaluateAllStateObjectives();
 		EventBus.RequestUpdateQuest();
+
+		// 3. Display completion toast when no Reward UI modal will open
+		QuestSo questData = quest.QuestData;
+		bool hasRewards = questData?.QuestRewards != null && questData.QuestRewards.HasRewards;
+		bool showModal = hasRewards && questData.QuestRewards.ShowRewardMenu;
+
+		if (!showModal && questData != null)
+			EventBus.RequestAnnouncement(AnnouncementRequest.Toast("Quest Completed", questData.QuestName));
+
+		// 4. Grant configured quest rewards via RewardService
+		if (hasRewards)
+		{
+			string fallbackTitle = $"Quest Completed: {questData.QuestName}";
+
+			if (showModal && DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive)
+				DialogueManager.Instance.QueuePostDialogueAction(() => RewardService.Grant(questData.QuestRewards, fallbackTitle));
+			else
+				RewardService.Grant(questData.QuestRewards, fallbackTitle);
+		}
 	}
 
 	/// <summary>
@@ -270,6 +303,15 @@ public class QuestManager : MonoBehaviour, ISaveable
 	#endregion
 
 	#region OBJECTIVE_TRACKING
+
+	private void HandleQuestProgressCompleted(string questID)
+	{
+		if (_isLoadingSaveData || string.IsNullOrEmpty(questID))
+			return;
+
+		if (_activeQuestDictionary.TryGetValue(questID, out QuestActive activeQuest) && activeQuest.QuestData != null)
+			EventBus.RequestAnnouncement(AnnouncementRequest.Toast("Quest Ready to Turn In", activeQuest.QuestData.QuestName));
+	}
 
 	private void HandleEntityDeath(GameObject entityRoot)
 	{

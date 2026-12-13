@@ -22,7 +22,10 @@ public class ResearchNode
 	[SerializeField] private List<ResearchNodePrerequisite> _prerequisitesList = new List<ResearchNodePrerequisite>();
 
 	[Header("Rewards")]
-	[SerializeReference, SubclassSelector] private List<ResearchReward> _rewardsList = new List<ResearchReward>();
+	[SerializeField] private RewardBundle _rewardBundle = new RewardBundle
+	{
+		ShowRewardMenu = false
+	};
 
 	public string ID => _id;
 	public string DisplayName => _displayName;
@@ -31,7 +34,7 @@ public class ResearchNode
 	public Vector2 Position => _position;
 	public float ResearchTime => _researchTime;
 	public IReadOnlyList<ResearchNodePrerequisite> PrerequisitesList => _prerequisitesList;
-	public IReadOnlyList<ResearchReward> RewardsList => _rewardsList;
+	public RewardBundle RewardBundle => _rewardBundle;
 
 	#region PUBLIC_API
 
@@ -73,23 +76,6 @@ public class ResearchNode
 		}
 
 		return false;
-	}
-
-	/// <summary>
-	/// Applies all rewards associated with this research node.
-	/// </summary>
-	public void ApplyRewards()
-	{
-		if (_rewardsList == null)
-			return;
-
-		foreach (ResearchReward researchReward in _rewardsList)
-		{
-			if (researchReward == null)
-				continue;
-
-			researchReward.ApplyReward();
-		}
 	}
 
 	#endregion

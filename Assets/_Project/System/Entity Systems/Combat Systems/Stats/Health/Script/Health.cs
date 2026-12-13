@@ -26,6 +26,8 @@ public class Health : MonoBehaviour
 	private float _hpCurrent;
 	private bool _isDead;
 
+	public bool IsDead => _isDead;
+
 	public float HpCurrent
 	{
 		get => _hpCurrent;

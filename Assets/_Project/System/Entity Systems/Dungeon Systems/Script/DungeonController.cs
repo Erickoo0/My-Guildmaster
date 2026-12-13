@@ -19,6 +19,7 @@ public class DungeonController : MonoBehaviour
 	private DungeonSpawner _dungeonSpawner;
 	private bool _isDungeonActive;
 	private Coroutine _roundRoutine;
+
 	public static DungeonController Instance { get; private set; }
 
 	/// <summary>
@@ -27,7 +28,9 @@ public class DungeonController : MonoBehaviour
 	public int TotalEnemiesRemaining =>
 		(_dungeonEnemyTracker != null ? _dungeonEnemyTracker.ActiveEnemyCount : 0) +
 		(_dungeonSpawner != null ? _dungeonSpawner.PendingSpawnCount : 0);
+
 	public bool IsDungeonActive => _isDungeonActive;
+
 	public event Action OnDungeonStarted;
 	public event Action OnDungeonEnded;
 	public event Action<int> OnRoundStarted;
@@ -36,7 +39,30 @@ public class DungeonController : MonoBehaviour
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 	private static void ResetStatics() => Instance = null;
 
-	#region LIFECYCLE
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Ends the active dungeon immediately when the player faints.
+	/// Outputs the dungeon data and round reached, then stops waves, clears enemies, and resets state.
+	/// </summary>
+	public bool EndRunForFaint(out DungeonData endedDungeon, out int roundReached)
+	{
+		if (!_isDungeonActive)
+		{
+			endedDungeon = null;
+			roundReached = 0;
+			return false;
+		}
+
+		endedDungeon = _currentDungeon;
+		roundReached = Mathf.Max(1, _currentRound);
+		StopAndResetDungeon();
+		return true;
+	}
+
+	#endregion
+
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -112,7 +138,7 @@ public class DungeonController : MonoBehaviour
 			return;
 
 		// 1. Find a dungeon definition matching the new location
-		DungeonData foundDungeon = dungeonLibrary.Find(d => d != null && d.dungeonLocation == newLocation);
+		DungeonData foundDungeon = dungeonLibrary.Find(d => d != null && d.DungeonLocation == newLocation);
 
 		// 2. Start the dungeon if its zone is registered, or stop the active dungeon when leaving
 		if (foundDungeon != null)
@@ -190,7 +216,7 @@ public class DungeonController : MonoBehaviour
 		// 1. Calculate total enemies for this round and pre-register the pending count
 		int totalToSpawn = Mathf.Max(
 			1,
-			_currentDungeon.baseEnemyCount + ((_currentRound - 1)*_currentDungeon.enemiesPerRoundScaling));
+			_currentDungeon.BaseEnemyCount + ((_currentRound - 1)*_currentDungeon.EnemiesPerRoundScaling));
 
 		_dungeonSpawner?.PrepareRound(totalToSpawn);
 
@@ -208,7 +234,7 @@ public class DungeonController : MonoBehaviour
 	private IEnumerator BeginRoundRoutine(int totalToSpawn)
 	{
 		// 1. Wait for the inter-round delay while respecting game pause
-		float delay = _currentDungeon != null ? _currentDungeon.delayBetweenRounds : 0f;
+		float delay = _currentDungeon != null ? _currentDungeon.DelayBetweenRounds : 0f;
 		float elapsed = 0f;
 		while (elapsed < delay)
 		{

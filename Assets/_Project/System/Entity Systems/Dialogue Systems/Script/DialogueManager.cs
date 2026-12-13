@@ -1,3 +1,6 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -10,6 +13,9 @@ using UnityEngine.InputSystem;
 public class DialogueManager : MonoBehaviour
 {
 	private const float OptionSelectionBuffer = 0.5f;
+
+	private readonly Queue<Action> _postDialogueActions = new Queue<Action>();
+
 	private DialogueGroup _currentDialogueGroup;
 	private DialogueNode _currentDialogueNode;
 	private int _currentLineIndex;
@@ -17,11 +23,16 @@ public class DialogueManager : MonoBehaviour
 	private DialogueOptionController _dialogueOptionController;
 
 	private DialogueUI _dialogueUI;
+	private Coroutine _flushPostDialogueRoutine;
 	private bool _isWaitingChoice;
 	private float _optionSelectionBufferTimer;
 
 	public static DialogueManager Instance { get; private set; }
 	public ISpeaker CurrentSpeaker => _currentSpeaker;
+	public bool IsDialogueActive => _currentDialogueNode != null;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics() => Instance = null;
 
 	#region UNITY_LIFECYCLE
 
@@ -54,7 +65,18 @@ public class DialogueManager : MonoBehaviour
 		}
 	}
 
-	private void OnDisable() => EventBus.OnMenuClosed -= HandleForcedClose;
+	private void OnDisable()
+	{
+		EventBus.OnMenuClosed -= HandleForcedClose;
+		_flushPostDialogueRoutine = null;
+	}
+
+	private void OnDestroy()
+	{
+		_postDialogueActions.Clear();
+		if (Instance == this)
+			Instance = null;
+	}
 
 	#endregion
 
@@ -110,6 +132,23 @@ public class DialogueManager : MonoBehaviour
 		{
 			ContinueDialogue();
 		}
+	}
+
+	/// <summary>
+	/// Schedules <paramref name="action"/> to run one frame after the active dialogue closes.
+	/// </summary>
+	public void QueuePostDialogueAction(Action action)
+	{
+		if (action == null)
+			return;
+
+		if (!IsDialogueActive)
+		{
+			action.Invoke();
+			return;
+		}
+
+		_postDialogueActions.Enqueue(action);
 	}
 
 	#endregion
@@ -234,6 +273,18 @@ public class DialogueManager : MonoBehaviour
 		_isWaitingChoice = false;
 		_dialogueOptionController?.ClearOptions();
 		_currentSpeaker = null;
+
+		if (_flushPostDialogueRoutine == null && _postDialogueActions.Count > 0 && isActiveAndEnabled)
+			_flushPostDialogueRoutine = StartCoroutine(FlushPostDialogueActionsNextFrame());
+	}
+
+	private IEnumerator FlushPostDialogueActionsNextFrame()
+	{
+		yield return null;
+		_flushPostDialogueRoutine = null;
+
+		while (_postDialogueActions.Count > 0)
+			_postDialogueActions.Dequeue()?.Invoke();
 	}
 
 	#endregion

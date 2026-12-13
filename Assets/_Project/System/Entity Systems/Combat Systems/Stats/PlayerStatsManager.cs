@@ -74,7 +74,7 @@ public class PlayerStatsManager : MonoBehaviour
 
 	#endregion
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -211,7 +211,13 @@ public class PlayerStatsManager : MonoBehaviour
 
 	#region EVENT_HANDLERS
 
-	private void HandleLevelUp() => SyncStatsToLevel(refillToMax: true);
+	private void HandleLevelUp()
+	{
+		SyncStatsToLevel(refillToMax: true);
+
+		if (LevelComponent != null)
+			EventBus.RequestAnnouncement(AnnouncementRequest.Toast("Level Up!", $"Reached Level {LevelComponent.LvlCurrent}"));
+	}
 
 	private void HandleStatsChanged() => UpdateStatsMenu();
 

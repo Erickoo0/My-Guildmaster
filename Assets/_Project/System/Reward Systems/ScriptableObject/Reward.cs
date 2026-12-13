@@ -35,13 +35,13 @@ public class RewardGrantContext
 
 /// <summary>
 /// Polymorphic base class for all rewards.
-/// Used by Quests, Research nodes, NPC Dialogue Actions, and Dungeon Rewards.
+/// Used by Quests, Research nodes, NPC Dialogue Actions, and Dungeon RewardBundle.
 /// </summary>
 [Serializable]
 public abstract class Reward
 {
 	/// <summary>
-	/// Rewards safe to reapply on Research save load without duplicating consumables
+	/// RewardBundle safe to reapply on Research save load without duplicating consumables
 	/// </summary>
 	public virtual bool IsReapplicableOnLoad => false;
 
