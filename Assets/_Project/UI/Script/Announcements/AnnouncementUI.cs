@@ -25,7 +25,7 @@ public class AnnouncementUI : MonoBehaviour
 
 	[Header("Style Presets")]
 	[SerializeField] private AnnouncementStyleSo _fallbackBannerStyle;
-	[SerializeField] private AnnouncementStyleSo _fallbacktoastyle;
+	[SerializeField] private AnnouncementStyleSo _fallbackToastStyle;
 	[SerializeField] private List<PresetStyleBinding> _presetStyles = new List<PresetStyleBinding>();
 
 	[Header("Fallback Timing (Used If No Style Asset Is Assigned)")]
@@ -81,7 +81,7 @@ public class AnnouncementUI : MonoBehaviour
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Displays <paramref name="message"/> with a fade-in, hold, and fade-out sequence, replacing any active banner.
+	/// Routes <paramref name="request"/> to either the Banner panel or the corner Toast stack.
 	/// </summary>
 	public void ShowAnnouncement(AnnouncementRequest request)
 	{
@@ -175,7 +175,7 @@ public class AnnouncementUI : MonoBehaviour
 			yield return null;
 		}
 
-		// 4. Fade in
+		// 4. Fade out
 		yield return FadeBanner(1f, 0f, fadeDuration);
 
 		// 5. Show next enqueued banner
@@ -295,7 +295,7 @@ public class AnnouncementUI : MonoBehaviour
 		while (_activeToasts.Count < _maxVisibleToasts && _toastQueue.Count > 0)
 		{
 			AnnouncementRequest nextRequest = _toastQueue.Dequeue();
-			AnnouncementStyleSo style = ResolveStyle(nextRequest) ?? _fallbacktoastyle;
+			AnnouncementStyleSo style = ResolveStyle(nextRequest) ?? _fallbackToastStyle;
 
 			NotificationToastUI toastInstance = Instantiate(_toastPrefab, _toastContainer);
 			_activeToasts.Add(toastInstance);

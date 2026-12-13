@@ -5,7 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 /// <summary>
-/// Displays a single stacked corner notification toast spawned by <see cref"AnnouncementUI"/>.
+/// Displays a single stacked corner notification toast spawned by <see cref="AnnouncementUI"/>.
 /// </summary>
 [RequireComponent(typeof(CanvasGroup))]
 public class NotificationToastUI : MonoBehaviour
@@ -23,7 +23,7 @@ public class NotificationToastUI : MonoBehaviour
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Populaters the toast from <paramref name="request"/> abd <paramref name="style"/>, plays a fade tween sequence.
+	/// Populates the toast from <paramref name="request"/> and <paramref name="style"/>, plays a fade tween sequence.
 	/// Invokes <paramref name="onCompleted"/> when finished.
 	/// </summary>
 	public void PlayToast(AnnouncementRequest request, AnnouncementStyleSo style, Action<NotificationToastUI> onCompleted)

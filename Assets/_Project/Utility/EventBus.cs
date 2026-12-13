@@ -71,6 +71,9 @@ public static class EventBus
 	public static event Action OnAnnouncementClearRequested;
 	public static void RequestClearAnnouncement() => OnAnnouncementClearRequested?.Invoke();
 
+	public static event Action<RewardMenuRequest> OnRewardMenuRequested;
+	public static void RequestRewardMenu(RewardMenuRequest request) => OnRewardMenuRequested?.Invoke(request);
+
 	#endregion
 
 	#region QUEST_EVENTS

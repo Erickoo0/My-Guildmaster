@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 /// <summary>
-/// Preset styles mapped in <see cref="AnnouncementUI"/> to <see cref="AnnouncementStyleSo/> assets.
+/// Preset styles mapped in <see cref="AnnouncementUI"/> to <see cref="AnnouncementStyleSo"/> assets.
 /// </summary>
 public enum AnnouncementPreset
 {

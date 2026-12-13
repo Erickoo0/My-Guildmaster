@@ -18,29 +18,6 @@ public class CraftingRecipeManager : MonoBehaviour, ISaveable
 		Instance = null;
 	}
 
-	#region PUBLIC_API
-
-	/// <summary>
-	/// Unlocks a crafting recipe if it is valid and not already unlocked.
-	/// </summary>
-	public void UnlockRecipe(ItemDataSo newRecipe)
-	{
-		// 1. Skip if the recipe is already unlocked
-		if (newRecipe == null || UnlockedRecipesList.Contains(newRecipe))
-			return;
-
-		// 2. Verify the item defines a crafting recipe property
-		if (!newRecipe.TryGetProperty<ItemPropertyCraftingRecipe>(out _))
-			return;
-
-		// 3. Record the unlocked recipe and notify listeners
-		UnlockedRecipesList.Add(newRecipe);
-		EventBus.RequestCraftingRecipeUnlocked(newRecipe);
-		Debug.Log($"CraftingRecipeManager: Unlocked {newRecipe.ItemName} recipe");
-	}
-
-	#endregion
-
 	#region UNITY_LIFECYCLE
 
 	private void Awake()
@@ -57,7 +34,7 @@ public class CraftingRecipeManager : MonoBehaviour, ISaveable
 	private void Start()
 	{
 		foreach (ItemDataSo recipe in defaultRecipesList)
-			UnlockRecipe(recipe);
+			UnlockRecipe(recipe, notifyAnnouncement: false);
 	}
 
 	private void OnDestroy()
@@ -65,6 +42,45 @@ public class CraftingRecipeManager : MonoBehaviour, ISaveable
 		if (Instance == this)
 			Instance = null;
 	}
+
+	#endregion
+
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Unlocks a crafting recipe if it is valid and not already unlocked.
+	/// </summary>
+	public bool UnlockRecipe(ItemDataSo newRecipe, bool notifyAnnouncement = true)
+	{
+		// 1. Skip if the recipe is already unlocked
+		if (newRecipe == null || IsRecipeUnlocked(newRecipe))
+			return false;
+
+		// 2. Verify the item defines a crafting recipe property
+		if (!newRecipe.TryGetProperty<ItemPropertyCraftingRecipe>(out _))
+			return false;
+
+		// 3. Record the unlocked recipe and notify listeners
+		UnlockedRecipesList.Add(newRecipe);
+		EventBus.RequestCraftingRecipeUnlocked(newRecipe);
+
+		// 4. Show toast notification for live gameplay unlocks
+		if (notifyAnnouncement)
+		{
+			EventBus.RequestAnnouncement(AnnouncementRequest.Toast(
+				title: "Crafting Recipe Unlocked",
+				message: newRecipe.ItemName,
+				icon: newRecipe.PrimaryIcon,
+				preset: AnnouncementPreset.Unlock));
+		}
+
+		return true;
+	}
+
+	/// <summary>
+	/// Checks if an recipe has already been unlocked.
+	/// </summary>
+	public bool IsRecipeUnlocked(ItemDataSo recipe) => recipe != null && UnlockedRecipesList.Contains(recipe);
 
 	#endregion
 
@@ -107,7 +123,7 @@ public class CraftingRecipeManager : MonoBehaviour, ISaveable
 		{
 			ItemDataSo recipeItem = itemDatabase.GetItem(recipeID);
 			if (recipeItem != null)
-				UnlockRecipe(recipeItem);
+				UnlockRecipe(recipeItem, notifyAnnouncement: false);
 		}
 	}
 
