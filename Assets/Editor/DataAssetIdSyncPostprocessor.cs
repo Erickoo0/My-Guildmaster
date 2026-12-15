@@ -98,6 +98,11 @@ public class DataAssetIdSyncPostprocessor : AssetPostprocessor
 			}
 			return false;
 
+		case SkillData skill when skill.ID != expectedId:
+			skill.ID = expectedId;
+			EditorUtility.SetDirty(skill);
+			return true;
+
 		default:
 			return false;
 		}

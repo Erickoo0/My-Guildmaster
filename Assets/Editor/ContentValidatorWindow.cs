@@ -6,9 +6,10 @@ using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 /// <summary>
-/// One-click Editor audit tool (Tools -> Validate Game Content) that scans Flags, Stats, Quests,
-/// DialogueGroups, NpcOverrideStateSo profiles, NPC prefabs, and active scene references for broken links,
-/// null requirements, duplicate IDs, and unregistered quests. Clicking any row pings the broken asset.
+/// One-click Editor audit tool (Tools -> Validate Game Content) that scans all 5 project Databases,
+/// Flags, Stats, Items, Locations, Skills, Quests (including QuestObjectiveCount TargetIDs),
+/// DialogueGroups, NpcOverrideStateSo profiles, ResearchTrees, DungeonData, NPC prefabs, and active scene references.
+/// Clicking any issue row pings and selects the broken asset.
 /// </summary>
 public class ContentValidatorWindow : EditorWindow
 {
@@ -23,7 +24,7 @@ public class ContentValidatorWindow : EditorWindow
 	public static void OpenWindow()
 	{
 		ContentValidatorWindow window = GetWindow<ContentValidatorWindow>("Content Validator");
-		window.minSize = new Vector2(560f, 340f);
+		window.minSize = new Vector2(600f, 360f);
 		window.RunValidation();
 	}
 	private enum IssueSeverity
@@ -49,7 +50,7 @@ public class ContentValidatorWindow : EditorWindow
 		if (GUILayout.Button("Run Validation", EditorStyles.toolbarButton, GUILayout.Width(115f)))
 			RunValidation();
 
-		if (GUILayout.Button("Fix: Sync All IDs & Quest DB", EditorStyles.toolbarButton, GUILayout.Width(180f)))
+		if (GUILayout.Button("Fix: Sync All IDs & Refresh All DBs", EditorStyles.toolbarButton, GUILayout.Width(215f)))
 			SyncAllIdsAndRefreshDatabases();
 
 		GUILayout.FlexibleSpace();
@@ -59,7 +60,7 @@ public class ContentValidatorWindow : EditorWindow
 
 		if (!_hasRunValidation)
 		{
-			EditorGUILayout.HelpBox("Click 'Run Validation' to scan Flags, Stats, Quests, Dialogues, and NPC Overrides.", MessageType.Info);
+			EditorGUILayout.HelpBox("Click 'Run Validation' to scan all Databases, Flags, Stats, Quests, Dialogues, NPC Overrides, Research, and Dungeons.", MessageType.Info);
 			return;
 		}
 
@@ -121,26 +122,34 @@ public class ContentValidatorWindow : EditorWindow
 	#region VALIDATION_PIPELINE
 
 	/// <summary>
-	/// Scans all major gameplay content assets and rebuilds the issue report.
+	/// Scans all gameplay content assets, databases, prefabs, and active scene references and rebuilds the issue report.
 	/// </summary>
 	public void RunValidation()
 	{
 		_issues.Clear();
 		_hasRunValidation = true;
 
+		// Build valid target ID set (all ItemIDs + all entity prefab ControllerBase IDs) for QuestObjectiveCount validation
+		HashSet<string> validTargetIds = CollectValidQuestTargetIds();
+
 		ValidateFlags();
 		ValidateStats();
-		ValidateQuests();
+		ValidateItemsAndDatabase();
+		ValidateLocationsAndDatabase();
+		ValidateSkillsAndDatabases();
+		ValidateQuests(validTargetIds);
 		ValidateDialogues();
 		ValidateNpcOverrides();
+		ValidateResearchTrees();
+		ValidateDungeons();
 		ValidateNpcPrefabsAndScene();
 
 		Repaint();
 	}
 
 	/// <summary>
-	/// One-click repair that syncs every GameFlagSo, GameStatSo, QuestSo, GameLocationSo, and ItemDataSo
-	/// ID to its asset filename, refreshes every QuestDatabase, saves assets, and re-runs validation.
+	/// One-click repair that syncs every filename-keyed ScriptableObject ID across the project,
+	/// refreshes all 5 project databases (Quest, Item, Location, SkillData, SkillTree), saves assets, and re-runs validation.
 	/// </summary>
 	private void SyncAllIdsAndRefreshDatabases()
 	{
@@ -152,13 +161,17 @@ public class ContentValidatorWindow : EditorWindow
 		syncedCount += SyncAllAssetsOfType<QuestSo>(a => a.SyncIDFromAssetName(), a => a.QuestID);
 		syncedCount += SyncAllAssetsOfType<GameLocationSo>(a => a.SyncIDFromAssetName(), a => a.LocationID);
 		syncedCount += SyncAllItemIds();
+		syncedCount += SyncAllSkillIds();
 
-		// 2. Auto-populate all QuestDatabase assets so newly created quests are registered
-		foreach (QuestDatabase db in FindAllAssets<QuestDatabase>())
-			db.AutoPopulateDatabase();
+		// 2. Auto-populate all 5 project databases so newly created assets are always registered
+		foreach (QuestDatabase db in FindAllAssets<QuestDatabase>()) db.AutoPopulateDatabase();
+		foreach (ItemDatabase db in FindAllAssets<ItemDatabase>()) db.AutoPopulateDatabase();
+		foreach (LocationDatabase db in FindAllAssets<LocationDatabase>()) db.AutoPopulateDatabase();
+		foreach (SkillDataDatabase db in FindAllAssets<SkillDataDatabase>()) db.AutoPopulateDatabase();
+		foreach (SkillTreeDatabase db in FindAllAssets<SkillTreeDatabase>()) db.AutoPopulateDatabase();
 
 		AssetDatabase.SaveAssets();
-		Debug.Log($"[ContentValidator] Synced {syncedCount} asset ID(s) and refreshed QuestDatabase.");
+		Debug.Log($"[ContentValidator] Synced {syncedCount} asset ID(s) and refreshed all 5 databases.");
 
 		RunValidation();
 	}
@@ -195,24 +208,125 @@ public class ContentValidatorWindow : EditorWindow
 		}
 	}
 
-	private void ValidateQuests()
+	private void ValidateItemsAndDatabase()
+	{
+		// 1. Gather all items registered in ItemDatabase assets
+		HashSet<ItemDataSo> registeredItems = new HashSet<ItemDataSo>();
+		List<ItemDatabase> databases = FindAllAssets<ItemDatabase>();
+		for (int i = 0; i < databases.Count; i++)
+		{
+			List<ItemDataSo> list = databases[i].allItems;
+			if (list == null) continue;
+
+			for (int j = 0; j < list.Count; j++)
+			{
+				if (list[j] != null) registeredItems.Add(list[j]);
+				else AddWarning("ItemDB", $"'{databases[i].name}' contains a null entry at index {j}.", databases[i]);
+			}
+		}
+
+		// 2. Validate every ItemDataSo asset
+		Dictionary<string, ItemDataSo> seenIds = new Dictionary<string, ItemDataSo>();
+		foreach (ItemDataSo item in FindAllAssets<ItemDataSo>())
+		{
+			string fileName = Path.GetFileNameWithoutExtension(AssetDatabase.GetAssetPath(item));
+
+			if (item.ItemID != fileName)
+				AddError("Item", $"'{item.name}' has mismatched ItemID '{item.ItemID}' (expected '{fileName}').", item);
+
+			if (!seenIds.TryAdd(item.ItemID, item))
+				AddError("Item", $"Duplicate ItemID '{item.ItemID}' shared by '{seenIds[item.ItemID].name}' and '{item.name}'!", item);
+
+			if (databases.Count > 0 && !registeredItems.Contains(item))
+				AddError("Item", $"'{item.name}' is NOT registered in ItemDatabase (Save/Load and recipes will fail to find it).", item);
+		}
+	}
+
+	private void ValidateLocationsAndDatabase()
+	{
+		// 1. Gather all locations registered in LocationDatabase assets
+		HashSet<GameLocationSo> registeredLocations = new HashSet<GameLocationSo>();
+		List<LocationDatabase> databases = FindAllAssets<LocationDatabase>();
+		for (int i = 0; i < databases.Count; i++)
+		{
+			List<GameLocationSo> list = databases[i].GameLocations;
+			if (list == null) continue;
+
+			for (int j = 0; j < list.Count; j++)
+			{
+				if (list[j] != null) registeredLocations.Add(list[j]);
+				else AddWarning("LocationDB", $"'{databases[i].name}' contains a null entry at index {j}.", databases[i]);
+			}
+		}
+
+		// 2. Validate every GameLocationSo asset
+		Dictionary<string, GameLocationSo> seenIds = new Dictionary<string, GameLocationSo>();
+		foreach (GameLocationSo location in FindAllAssets<GameLocationSo>())
+		{
+			string fileName = Path.GetFileNameWithoutExtension(AssetDatabase.GetAssetPath(location));
+
+			if (location.LocationID != fileName)
+				AddError("Location", $"'{location.name}' has mismatched LocationID '{location.LocationID}' (expected '{fileName}').", location);
+
+			if (!seenIds.TryAdd(location.LocationID, location))
+				AddError("Location", $"Duplicate LocationID '{location.LocationID}' shared by '{seenIds[location.LocationID].name}' and '{location.name}'!", location);
+
+			if (databases.Count > 0 && !registeredLocations.Contains(location))
+				AddError("Location", $"'{location.name}' is NOT registered in LocationDatabase (Save/Load zone restore will fail).", location);
+		}
+	}
+
+	private void ValidateSkillsAndDatabases()
+	{
+		// 1. Gather registered SkillData entries
+		HashSet<SkillData> registeredSkills = new HashSet<SkillData>();
+		List<SkillDataDatabase> skillDbs = FindAllAssets<SkillDataDatabase>();
+		for (int i = 0; i < skillDbs.Count; i++)
+			CollectSerializedListEntries(skillDbs[i], "_skillList", "SkillDB", registeredSkills);
+
+		Dictionary<string, SkillData> seenSkillIds = new Dictionary<string, SkillData>();
+		foreach (SkillData skill in FindAllAssets<SkillData>())
+		{
+			string fileName = Path.GetFileNameWithoutExtension(AssetDatabase.GetAssetPath(skill));
+
+			if (skill.ID != fileName)
+				AddError("Skill", $"'{skill.name}' has mismatched ID '{skill.ID}' (expected '{fileName}').", skill);
+
+			if (!seenSkillIds.TryAdd(skill.ID, skill))
+				AddError("Skill", $"Duplicate SkillData ID '{skill.ID}' shared by '{seenSkillIds[skill.ID].name}' and '{skill.name}'!", skill);
+
+			if (skillDbs.Count > 0 && !registeredSkills.Contains(skill))
+				AddError("Skill", $"'{skill.name}' is NOT registered in SkillDataDatabase.", skill);
+
+			ValidateRequirementList(skill.RequirementsList, "Skill", $"'{skill.name}'", skill);
+		}
+
+		// 2. Gather registered SkillTree entries
+		HashSet<SkillTree> registeredTrees = new HashSet<SkillTree>();
+		List<SkillTreeDatabase> treeDbs = FindAllAssets<SkillTreeDatabase>();
+		for (int i = 0; i < treeDbs.Count; i++)
+			CollectSerializedListEntries(treeDbs[i], "_skillTreesList", "SkillTreeDB", registeredTrees);
+
+		Dictionary<string, SkillTree> seenTreeSkillIds = new Dictionary<string, SkillTree>();
+		foreach (SkillTree tree in FindAllAssets<SkillTree>())
+		{
+			if (tree.SkillData == null)
+				AddError("SkillTree", $"'{tree.name}' has no SkillData assigned.", tree);
+			else if (!string.IsNullOrWhiteSpace(tree.SkillData.ID) && !seenTreeSkillIds.TryAdd(tree.SkillData.ID, tree))
+				AddError("SkillTree", $"Duplicate SkillTree for SkillData '{tree.SkillData.ID}' ('{seenTreeSkillIds[tree.SkillData.ID].name}' and '{tree.name}').", tree);
+
+			if (treeDbs.Count > 0 && !registeredTrees.Contains(tree))
+				AddError("SkillTree", $"'{tree.name}' is NOT registered in SkillTreeDatabase.", tree);
+		}
+	}
+
+	private void ValidateQuests(HashSet<string> validTargetIds)
 	{
 		// 1. Gather all quests registered across QuestDatabase assets
 		HashSet<QuestSo> registeredQuests = new HashSet<QuestSo>();
 		List<QuestDatabase> databases = FindAllAssets<QuestDatabase>();
 		for (int i = 0; i < databases.Count; i++)
-		{
-			SerializedObject dbSo = new SerializedObject(databases[i]);
-			SerializedProperty listProp = dbSo.FindProperty("questDatabase");
-			if (listProp == null) continue;
-
-			for (int j = 0; j < listProp.arraySize; j++)
-			{
-				QuestSo entry = listProp.GetArrayElementAtIndex(j).objectReferenceValue as QuestSo;
-				if (entry != null) registeredQuests.Add(entry);
-				else AddWarning("QuestDB", $"'{databases[i].name}' contains a null entry at index {j}.", databases[i]);
-			}
-		}
+			CollectSerializedListEntries(databases[i], "questDatabase", "QuestDB", registeredQuests);
 
 		// 2. Validate every QuestSo asset
 		Dictionary<string, QuestSo> seenIds = new Dictionary<string, QuestSo>();
@@ -243,8 +357,13 @@ public class ContentValidatorWindow : EditorWindow
 						continue;
 					}
 
-					if (objective is QuestObjectiveCount countObj && string.IsNullOrWhiteSpace(countObj.TargetID))
-						AddError("Quest", $"'{quest.name}' count objective [{i}] has an empty targetID.", quest);
+					if (objective is QuestObjectiveCount countObj)
+					{
+						if (string.IsNullOrWhiteSpace(countObj.TargetID))
+							AddError("Quest", $"'{quest.name}' count objective [{i}] has an empty targetID.", quest);
+						else if (!validTargetIds.Contains(countObj.TargetID))
+							AddWarning("Quest", $"'{quest.name}' count objective [{i}] TargetID '{countObj.TargetID}' does not match any ItemID or entity prefab entityID.", quest);
+					}
 
 					if (objective is QuestObjectiveState stateObj)
 					{
@@ -355,6 +474,61 @@ public class ContentValidatorWindow : EditorWindow
 		}
 	}
 
+	private void ValidateResearchTrees()
+	{
+		foreach (ResearchTree tree in FindAllAssets<ResearchTree>())
+		{
+			if (tree.ResearchNodesList == null) continue;
+
+			HashSet<string> seenNodeIds = new HashSet<string>();
+			for (int i = 0; i < tree.ResearchNodesList.Count; i++)
+			{
+				ResearchNode node = tree.ResearchNodesList[i];
+				if (node == null) continue;
+
+				if (string.IsNullOrWhiteSpace(node.ID))
+					AddError("Research", $"'{tree.name}' node [{i}] has an empty ID.", tree);
+				else if (!seenNodeIds.Add(node.ID))
+					AddError("Research", $"'{tree.name}' has duplicate node ID '{node.ID}'.", tree);
+
+				ValidateRewardBundle(node.RewardBundle, "Research", $"'{tree.name}' node '{node.ID}' rewards", tree);
+			}
+		}
+	}
+
+	private void ValidateDungeons()
+	{
+		foreach (DungeonData dungeon in FindAllAssets<DungeonData>())
+		{
+			if (dungeon.DungeonLocation == null)
+				AddError("Dungeon", $"'{dungeon.name}' has no DungeonLocation assigned.", dungeon);
+
+			if (dungeon.EnemySpawnPool == null || dungeon.EnemySpawnPool.Count == 0)
+			{
+				AddWarning("Dungeon", $"'{dungeon.name}' has an empty EnemySpawnPool.", dungeon);
+			} else
+			{
+				for (int i = 0; i < dungeon.EnemySpawnPool.Count; i++)
+				{
+					if (dungeon.EnemySpawnPool[i].EnemyPrefab == null)
+						AddError("Dungeon", $"'{dungeon.name}' EnemySpawnPool[{i}] has a null EnemyPrefab.", dungeon);
+				}
+			}
+
+			if (dungeon.RewardSettings?.LootPool != null && dungeon.RewardSettings.LootPool.Count > 0)
+			{
+				if (dungeon.RewardSettings.MaxItemRolls <= 0)
+					AddError("Dungeon", $"'{dungeon.name}' has loot entries configured, but MaxItemRolls is 0 (no items will ever drop!).", dungeon);
+
+				for (int i = 0; i < dungeon.RewardSettings.LootPool.Count; i++)
+				{
+					if (dungeon.RewardSettings.LootPool[i].Item == null)
+						AddError("Dungeon", $"'{dungeon.name}' LootPool[{i}] has a null Item.", dungeon);
+				}
+			}
+		}
+	}
+
 	private void ValidateNpcPrefabsAndScene()
 	{
 		// 1. Check NPC prefabs under Assets/_Project for null override profiles or null dialogue entries
@@ -397,6 +571,51 @@ public class ContentValidatorWindow : EditorWindow
 	#endregion
 
 	#region VALIDATION_HELPERS
+
+	private HashSet<string> CollectValidQuestTargetIds()
+	{
+		HashSet<string> validIds = new HashSet<string>();
+
+		// 1. Collect all ItemDataSo IDs (pickup count objectives)
+		foreach (ItemDataSo item in FindAllAssets<ItemDataSo>())
+		{
+			if (!string.IsNullOrWhiteSpace(item.ItemID))
+				validIds.Add(item.ItemID);
+		}
+
+		// 2. Collect all ControllerBase entityIDs on prefabs under Assets/_Project (mob kill objectives)
+		string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[]
+		{
+			"Assets/_Project"
+		});
+		for (int i = 0; i < prefabGuids.Length; i++)
+		{
+			GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(prefabGuids[i]));
+			if (prefab != null && prefab.TryGetComponent(out ControllerBase controller))
+			{
+				string targetId = controller.GetTargetID();
+				if (!string.IsNullOrWhiteSpace(targetId))
+					validIds.Add(targetId);
+			}
+		}
+
+		return validIds;
+	}
+
+	private void CollectSerializedListEntries<TEntry>(Object databaseAsset, string propertyName, string category, HashSet<TEntry> destination)
+		where TEntry : Object
+	{
+		SerializedObject dbSo = new SerializedObject(databaseAsset);
+		SerializedProperty listProp = dbSo.FindProperty(propertyName);
+		if (listProp == null) return;
+
+		for (int i = 0; i < listProp.arraySize; i++)
+		{
+			TEntry entry = listProp.GetArrayElementAtIndex(i).objectReferenceValue as TEntry;
+			if (entry != null) destination.Add(entry);
+			else AddWarning(category, $"'{databaseAsset.name}' contains a null entry at index {i}.", databaseAsset);
+		}
+	}
 
 	private void ValidateRequirementList(IReadOnlyList<Requirement> requirements, string category, string label, Object context)
 	{
@@ -561,6 +780,21 @@ public class ContentValidatorWindow : EditorWindow
 				EditorUtility.SetDirty(item);
 				count++;
 			}
+		}
+		return count;
+	}
+
+	private static int SyncAllSkillIds()
+	{
+		int count = 0;
+		foreach (SkillData skill in FindAllAssets<SkillData>())
+		{
+			string fileName = Path.GetFileNameWithoutExtension(AssetDatabase.GetAssetPath(skill));
+			if (skill.ID == fileName) continue;
+
+			skill.ID = fileName;
+			EditorUtility.SetDirty(skill);
+			count++;
 		}
 		return count;
 	}

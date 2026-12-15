@@ -90,6 +90,12 @@ public class DialogueNodeLinkDrawer : PropertyDrawer
 			SerializedProperty isEntryProp = newNodeProp.FindPropertyRelative("IsEntryNode");
 			if (isEntryProp != null) isEntryProp.boolValue = false;
 
+			SerializedProperty isImportantProp = newNodeProp.FindPropertyRelative("IsImportant");
+			if (isImportantProp != null) isImportantProp.boolValue = false;
+
+			SerializedProperty weightProp = newNodeProp.FindPropertyRelative("SelectionWeight");
+			if (weightProp != null) weightProp.floatValue = 10f;
+
 			Debug.Log($"[Dialogue System] Created missing node: '{targetID}'");
 		}
 
