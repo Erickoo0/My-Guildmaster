@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 286c654a86bfddf49a552de14dc3c579, type: 3}
+  m_Name: Quest_Test
+  m_EditorClassIdentifier: Assembly-CSharp::QuestSo
+  questID: Quest_Test
+  questName: Test Quest
+  questDescription: 'This quest is a test, talk to Mai for a reward. '
+  questObjectives:
+  - rid: 3808553581133168641
+  questRewards:
+    RewardsList:
+    - rid: 3808553581133168643
+    - rid: 3808553581133168644
+    ShowRewardMenu: 1
+    RewardMenuTitle: Test Quest Compleeeeted
+  references:
+    version: 2
+    RefIds:
+    - rid: 3808553581133168641
+      type: {class: QuestObjectiveState, ns: , asm: Assembly-CSharp}
+      data:
+        objectiveTitle: Objective Text
+        requirement:
+          rid: 3808553581133168642
+    - rid: 3808553581133168642
+      type: {class: RequirementGameFlag, ns: , asm: Assembly-CSharp}
+      data:
+        requiredGameFlag: {fileID: 11400000, guid: 8476b3b073f455e4e9b09711e25ee428, type: 2}
+        requiredState: 1
+    - rid: 3808553581133168643
+      type: {class: RewardItem, ns: , asm: Assembly-CSharp}
+      data:
+        _item: {fileID: 11400000, guid: 76701d19b0ba42b47b0f8dbe197e7787, type: 2}
+        _amount: 1
+    - rid: 3808553581133168644
+      type: {class: RewardGold, ns: , asm: Assembly-CSharp}
+      data:
+        _amount: 10

@@ -124,15 +124,10 @@ public class ResearchManager : MonoBehaviour, ISaveable
 		foreach (string researchNodeID in _researchLedger.UnlockedResearchNodeIDs)
 		{
 			ResearchNode researchNode = _researchTree.GetResearchNodeByID(researchNodeID);
-			if (researchNode == null || researchNode.RewardsList == null)
+			if (researchNode?.RewardBundle == null || !researchNode.RewardBundle.HasRewards)
 				continue;
 
-			// Only reapply rewards marked as persistent
-			foreach (ResearchReward reward in researchNode.RewardsList)
-			{
-				if (reward != null && reward.IsPersistent)
-					reward.ApplyReward();
-			}
+			RewardService.ApplySilentOnLoad(researchNode.RewardBundle.RewardsList);
 		}
 	}
 
@@ -206,8 +201,15 @@ public class ResearchManager : MonoBehaviour, ISaveable
 		_researchLedger.ClearActiveResearch();
 		ActiveResearchNode = null;
 
-		// 2. Grant node rewards and notify UI/listeners
-		researchNode.ApplyRewards();
+		// 2. Display toast if show modal is false
+		bool showModal = researchNode.RewardBundle != null && researchNode.RewardBundle.HasRewards && researchNode.RewardBundle.ShowRewardMenu;
+		if (!showModal)
+			EventBus.RequestAnnouncement(AnnouncementRequest.Toast(title: "Research Complete", message: researchNode.DisplayName, icon: researchNode.Icon));
+
+		// 3. Grant rewards via RewardService and notify UI
+		if (researchNode.RewardBundle != null && researchNode.RewardBundle.HasRewards)
+			RewardService.Grant(researchNode.RewardBundle, fallbackTitle: $"Research Complete: {researchNode.DisplayName}");
+
 		EventBus.NotifyResearchChanged();
 	}
 

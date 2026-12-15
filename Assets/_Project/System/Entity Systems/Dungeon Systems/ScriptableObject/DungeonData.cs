@@ -9,9 +9,44 @@ using Random = UnityEngine.Random;
 [Serializable]
 public struct EnemySpawnWeight
 {
-	public GameObject enemyPrefab;
-	[Range(0, 100)] public int spawnWeight;
-	[Min(1)] public int minRoundRequirement;
+	public GameObject EnemyPrefab;
+	[Range(0, 100)] public int SpawnWeight;
+	[Min(1)] public int MinRoundRequirement;
+}
+
+/// <summary>
+/// Weighted loot entry eligible to roll in dungeon end-of-run rewards.
+/// </summary>
+[Serializable]
+public struct DungeonLootEntry
+{
+	public ItemDataSo Item;
+	[Range(1, 100)] public int Weight;
+	[Min(1)] public int MinRoundRequirement;
+	[Min(1)] public int MinQuantity;
+	[Min(1)] public int MaxQuantity;
+}
+
+/// <summary>
+/// Linear Gold/Xp scaling and weighted loot pool settings evaluated by <see cref="DungeonRewardGenerator"/>.
+/// </summary>
+[Serializable]
+public class DungeonRewardSettings
+{
+	[Header("Gold and Xp Scaling Settings")]
+	[Min(0)] public int BaseGold = 25;
+	[Min(0)] public int GoldPerRound = 15;
+	[Min(0)] public int BaseXp = 30;
+	[Min(0)] public int XpPerRound = 20;
+
+	[Header("Loot Scaling Settings")]
+	[Min(0)] public int BaseItemRolls = 1;
+	[Min(0)] public int RoundsPerBonusRoll = 2;
+	[Min(0)] public int MaxItemRolls = 10;
+	public List<DungeonLootEntry> LootPool = new List<DungeonLootEntry>();
+
+	[Header("UI")]
+	public string RewardMenuTitle = "Dungeon Rewards";
 }
 
 /// <summary>
@@ -21,34 +56,37 @@ public struct EnemySpawnWeight
 public class DungeonData : ScriptableObject
 {
 	[Header("Dungeon Metadata")]
-	public GameLocationSo dungeonLocation;
+	public GameLocationSo DungeonLocation;
 
 	[Header("Round Scaling")]
-	[Min(1)] public int baseEnemyCount = 5;
-	[Min(0)] public int enemiesPerRoundScaling = 2;
-	[Min(0f)] public float delayBetweenRounds = 5f;
+	[Min(1)] public int BaseEnemyCount = 5;
+	[Min(0)] public int EnemiesPerRoundScaling = 2;
+	[Min(0f)] public float DelayBetweenRounds = 5f;
 
 	[Header("Wave Settings")]
-	[Min(1)] public int enemiesPerWave = 3;
-	[Min(0f)] public float delayBetweenWaves = 2f;
+	[Min(1)] public int EnemiesPerWave = 3;
+	[Min(0f)] public float DelayBetweenWaves = 2f;
 
 	[Header("Enemy Pool")]
-	public List<EnemySpawnWeight> enemySpawnPool = new List<EnemySpawnWeight>();
+	public List<EnemySpawnWeight> EnemySpawnPool = new List<EnemySpawnWeight>();
+
+	[Header("Rewards")]
+	public DungeonRewardSettings RewardSettings = new DungeonRewardSettings();
 
 	/// <summary>
 	/// Selects a weighted random eligible enemy prefab for <paramref name="currentRound"/>, or null if none qualify.
 	/// </summary>
 	public GameObject SelectRandomEligibleEnemy(int currentRound)
 	{
-		if (enemySpawnPool == null || enemySpawnPool.Count == 0)
+		if (EnemySpawnPool == null || EnemySpawnPool.Count == 0)
 			return null;
 
 		// 1. Sum spawn weights for all valid enemies unlocked by the current round
 		int totalWeight = 0;
-		foreach (EnemySpawnWeight enemy in enemySpawnPool)
+		foreach (EnemySpawnWeight enemy in EnemySpawnPool)
 		{
-			if (enemy.enemyPrefab != null && enemy.spawnWeight > 0 && currentRound >= enemy.minRoundRequirement)
-				totalWeight += enemy.spawnWeight;
+			if (enemy.EnemyPrefab != null && enemy.SpawnWeight > 0 && currentRound >= enemy.MinRoundRequirement)
+				totalWeight += enemy.SpawnWeight;
 		}
 
 		if (totalWeight <= 0)
@@ -58,14 +96,14 @@ public class DungeonData : ScriptableObject
 		int randomValue = Random.Range(0, totalWeight);
 		int cursor = 0;
 
-		foreach (EnemySpawnWeight enemy in enemySpawnPool)
+		foreach (EnemySpawnWeight enemy in EnemySpawnPool)
 		{
-			if (enemy.enemyPrefab == null || enemy.spawnWeight <= 0 || currentRound < enemy.minRoundRequirement)
+			if (enemy.EnemyPrefab == null || enemy.SpawnWeight <= 0 || currentRound < enemy.MinRoundRequirement)
 				continue;
 
-			cursor += enemy.spawnWeight;
+			cursor += enemy.SpawnWeight;
 			if (cursor > randomValue)
-				return enemy.enemyPrefab;
+				return enemy.EnemyPrefab;
 		}
 
 		return null;

@@ -2,14 +2,14 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 /// <summary>
-/// Manages the Quest Menu UI panel and spawns <see cref="QuestUI"/> entries for active quests.
+/// Manages the Quest Log menu panel and spawns <see cref="QuestUI"/> entries for active quests.
 /// </summary>
 public class QuestMenuUI : MonoBehaviour
 {
 	[Header("References")]
-	[SerializeField] private GameObject questMenuPanel;
-	[SerializeField] private GameObject questSoPanel;
-	[SerializeField] private GameObject questPrefab;
+	[SerializeField] private GameObject _questMenuPanel;
+	[SerializeField] private Transform _questSlotContainer;
+	[SerializeField] private GameObject _questSlotPrefab;
 
 	private readonly List<GameObject> _spawnedUIElements = new List<GameObject>();
 	private bool _isDirty = true;
@@ -21,13 +21,10 @@ public class QuestMenuUI : MonoBehaviour
 	/// </summary>
 	public void ToggleMenu(InputAction.CallbackContext context)
 	{
-		if (!context.performed || questMenuPanel == null)
+		if (!context.performed)
 			return;
 
-		if (!questMenuPanel.activeSelf)
-			EventBus.RequestOpenMenu(questMenuPanel);
-		else
-			EventBus.RequestCloseMenu(questMenuPanel);
+		ToggleQuestMenu();
 	}
 
 	#endregion
@@ -38,8 +35,9 @@ public class QuestMenuUI : MonoBehaviour
 	{
 		EventBus.OnUpdateQuestRequested += HandleQuestsUpdated;
 		EventBus.OnMenuOpenRequested += HandleMenuOpened;
+		EventBus.OnMenuToggleRequested += HandleMenuToggleRequested;
 
-		if (questMenuPanel != null && questMenuPanel.activeInHierarchy && _isDirty)
+		if (_questMenuPanel != null && _questMenuPanel.activeInHierarchy && _isDirty)
 			RefreshUI();
 	}
 
@@ -47,16 +45,42 @@ public class QuestMenuUI : MonoBehaviour
 	{
 		EventBus.OnUpdateQuestRequested -= HandleQuestsUpdated;
 		EventBus.OnMenuOpenRequested -= HandleMenuOpened;
+		EventBus.OnMenuToggleRequested -= HandleMenuToggleRequested;
 	}
+
+	private void OnDestroy() => ClearEntries();
 
 	#endregion
 
 	#region UI_REFRESH
 
+	private void ToggleQuestMenu()
+	{
+		if (_questMenuPanel == null)
+			return;
+
+		if (!_questMenuPanel.activeSelf)
+		{
+			EventBus.RequestOpenMenu(_questMenuPanel);
+
+			if (_questMenuPanel.activeInHierarchy && _isDirty)
+				RefreshUI();
+		} else
+		{
+			EventBus.RequestCloseMenu(_questMenuPanel);
+		}
+	}
+
+	private void HandleMenuToggleRequested(MenuType menuType)
+	{
+		if (menuType == MenuType.Quest)
+			ToggleQuestMenu();
+	}
+
 	private void HandleQuestsUpdated()
 	{
 		// Skip destroying and instantiating UI entries while the quest panel is hidden
-		if (questMenuPanel != null && !questMenuPanel.activeInHierarchy)
+		if (_questMenuPanel != null && !_questMenuPanel.activeInHierarchy)
 		{
 			_isDirty = true;
 			return;
@@ -67,7 +91,7 @@ public class QuestMenuUI : MonoBehaviour
 
 	private void HandleMenuOpened(GameObject openedMenu)
 	{
-		if (openedMenu == questMenuPanel && _isDirty)
+		if (openedMenu == _questMenuPanel && _questMenuPanel.activeInHierarchy && _isDirty)
 			RefreshUI();
 	}
 
@@ -75,16 +99,11 @@ public class QuestMenuUI : MonoBehaviour
 	{
 		_isDirty = false;
 
-		// 1. Destroy previously spawned quest entries
-		for (int i = 0; i < _spawnedUIElements.Count; i++)
-		{
-			if (_spawnedUIElements[i] != null)
-				Destroy(_spawnedUIElements[i]);
-		}
-		_spawnedUIElements.Clear();
+		// 1. Clear previously spawned quest entries
+		ClearEntries();
 
 		// 2. Validate manager and UI prefab references
-		if (QuestManager.Instance == null || questPrefab == null || questSoPanel == null)
+		if (QuestManager.Instance == null || _questSlotPrefab == null || _questSlotContainer == null)
 			return;
 
 		// 3. Instantiate and populate an entry for each active quest
@@ -93,13 +112,28 @@ public class QuestMenuUI : MonoBehaviour
 			if (activeQuest == null)
 				continue;
 
-			GameObject newQuestVisual = Instantiate(questPrefab, questSoPanel.transform);
+			GameObject newQuestVisual = Instantiate(_questSlotPrefab, _questSlotContainer);
 
 			if (newQuestVisual.TryGetComponent(out QuestUI questVisualComponent))
 				questVisualComponent.Setup(activeQuest);
 
 			_spawnedUIElements.Add(newQuestVisual);
 		}
+	}
+
+	private void ClearEntries()
+	{
+		for (int i = 0; i < _spawnedUIElements.Count; i++)
+		{
+			if (_spawnedUIElements[i] != null)
+			{
+				// Disable before Destroy so LayoutGroup and ContentSizeFitter ignore it on the same frame
+				_spawnedUIElements[i].SetActive(false);
+				Destroy(_spawnedUIElements[i]);
+			}
+		}
+
+		_spawnedUIElements.Clear();
 	}
 
 	#endregion

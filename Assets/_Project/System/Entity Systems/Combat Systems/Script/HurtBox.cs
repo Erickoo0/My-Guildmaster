@@ -24,10 +24,14 @@ public class HurtBox : MonoBehaviour, IDamagable
 	/// </summary>
 	public void TakeDamage(DamageData damageData)
 	{
-		// 1. Ignore hits while invulnerable unless this is a bonus hit
+		// 1. Ignore hits and knockback if this entity has already fainted or died
+		if (_health == null || _health.IsDead)
+			return;
+
+		// 2. Ignore hits while invulnerable unless this is a bonus hit
 		if (_invulnerabilityTimer > 0f && !damageData.IsBonusHit) return;
 
-		// 2. Resolve and apply final damage to Health
+		// 3. Resolve and apply final damage to Health
 		float finalDamage = DamageCalculator.CalculateFinalDamage(
 			damageData.Amount,
 			damageData.Type,
@@ -38,7 +42,7 @@ public class HurtBox : MonoBehaviour, IDamagable
 		if (_health != null)
 			_health.HpCurrent -= finalDamage;
 
-		// 3. Start invulnerability and visual hit feedback on non-bonus hits
+		// 4. Start invulnerability and visual hit feedback on non-bonus hits
 		if (!damageData.IsBonusHit)
 		{
 			_invulnerabilityTimer = damageData.InvulnerableTimer;
@@ -56,7 +60,7 @@ public class HurtBox : MonoBehaviour, IDamagable
 				_squashAndStretch.SquishAndSquash();
 		}
 
-		// 4. Apply knockback and camera impulse if supported
+		// 5. Apply knockback and camera impulse if supported
 		if (_entityMover != null)
 		{
 			_entityMover.ApplyKnockback(

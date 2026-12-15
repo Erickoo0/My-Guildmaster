@@ -21,7 +21,6 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 	public int StorageCapacity => _inventoryItemsList != null ? _inventoryItemsList.Length : Mathf.Max(1, _inventorySize);
 	public bool CanDropToWorld => true;
 	public int LoadPriority => 20;
-	public event Action<ItemInstance> OnItemAddedToInventory;
 	public event Action<int> OnActiveSlotIndexChanged;
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -241,12 +240,9 @@ public class ItemStoragePlayer : MonoBehaviour, ISaveable, IItemStorage
 			OnSlotUpdated?.Invoke(i);
 		}
 
-		// 3. Emit pickup popup and quest objective updates for the total amount actually added
+		// 3. Emit quest objective updates for the total amount actually added
 		if (totalAdded > 0)
-		{
-			OnItemAddedToInventory?.Invoke(new ItemInstance(item.DataSo, totalAdded));
 			EventBus.RequestUpdateQuestObjective(item.DataSo.ItemID, totalAdded);
-		}
 
 		if (remaining <= 0)
 			return true;
