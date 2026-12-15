@@ -2,58 +2,19 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
-/// Base class for conditional quest/event override states that temporarily take priority over an NPC's normal daily schedule.
-/// Navigates to override target POIs, holds Position on arrival, and optionally locks interaction or sets a game flag.
+/// Runtime base state for conditional quest/event overrides driven by an <see cref="NpcOverrideStateSo"/> asset.
+/// Navigates to the profile's target POIs, holds position on arrival, and optionally locks interaction while moving
+/// or sets an arrival flag.
 /// </summary>
 [Serializable]
 public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOverrider
 {
-	[Header("Requirements")]
-	[SerializeReference, SubclassSelector]
-	public List<Requirement> requirements = new List<Requirement>();
+	private NpcOverrideStateSo _activeOverrideProfile;
 
-	[Header("Target Destinations")]
-	[HierarchySelector(typeof(PointOfInterest))]
-	public List<string> targetPOIList = new List<string>();
+	public NpcOverrideStateSo ActiveOverrideProfile => _activeOverrideProfile;
+	public int Priority => _activeOverrideProfile != null ? _activeOverrideProfile.Priority : int.MaxValue;
 
-	[Header("Override Dialogue Data")]
-	[SerializeField] private DialogueGroup dialogueGroup;
-	[SerializeField] private string[] speechBubbleDialogue;
-	[SerializeField] private int priority = 10; // Higher priority overrides are evaluated first
-	[SerializeField] private bool disableInteractionWhileMoving = false;
-
-	[Header("Arrival Event Logic")]
-	[SerializeField] private bool setFlagOnArrival = false;
-	[SerializeField] private GameFlagSo arrivalFlag;
-
-	private bool _isStateFinished = false;
-
-	public int Priority => priority;
-
-	#region PUBLIC_API
-
-	public DialogueGroup GetDialogueGroup() => dialogueGroup;
-
-	public string[] GetSpeechBubbles() => speechBubbleDialogue;
-
-	/// <summary>
-	/// Returns true when all configured RequirementsList are met and this override has not been permanently finished.
-	/// </summary>
-	public virtual bool EvaluateRequirements()
-	{
-		// 1. Keep the override dormant if no RequirementsList are configured or it has finished permanently
-		if (_isStateFinished || requirements == null || requirements.Count == 0)
-			return false;
-
-		// 2. Verify every configured requirement is satisfied
-		foreach (Requirement req in requirements)
-		{
-			if (req == null) continue;
-			if (!req.IsMet()) return false;
-		}
-
-		return true;
-	}
+	#region STATE_LIFECYCLE
 
 	/// <summary>
 	/// Enters the override state and optionally disables interaction while traveling to the target POI.
@@ -63,7 +24,7 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 		base.Enter();
 
 		// Optionally disable player interaction while the NPC travels to the override spot
-		if (disableInteractionWhileMoving)
+		if (_activeOverrideProfile != null && _activeOverrideProfile.DisableInteractionWhileMoving && _selectedPOI != null)
 			controller.IsInteractable = false;
 	}
 
@@ -80,9 +41,30 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 
 	#endregion
 
+	#region PUBLIC_API
+
+	/// <summary>
+	/// Binds this override state to a new <see cref="NpcOverrideStateSo"/> profile.
+	/// </summary>
+	public void SetActiveProfile(NpcOverrideStateSo overrideStateProfile)
+	{
+		_activeOverrideProfile = overrideStateProfile;
+		stateName = _activeOverrideProfile != null ? _activeOverrideProfile.OverrideStateName : string.Empty;
+		walkInSequence = _activeOverrideProfile != null && _activeOverrideProfile.WalkInSequence;
+		_currentPOIIndex = 0;
+	}
+
+	public DialogueGroup GetDialogueGroup() => _activeOverrideProfile != null ? _activeOverrideProfile.DialogueGroup : null;
+
+	public string[] GetSpeechBubbles() => _activeOverrideProfile != null ? _activeOverrideProfile.SpeechBubbleDialogue : null;
+
+	public bool AreRequirementsMet() => _activeOverrideProfile != null && _activeOverrideProfile.AreRequirementsMet();
+
+	#endregion
+
 	#region PROTECTED_OVERRIDES
 
-	protected override List<string> GetPOITargetIDs() => targetPOIList;
+	protected override List<string> GetTargetPOIList() => _activeOverrideProfile != null ? _activeOverrideProfile.TargetPOIList : new List<string>();
 
 	/// <summary>
 	/// Continues across transit doorways until reaching the final override POI, then holds Position instead of entering IdleState.
@@ -104,34 +86,29 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 
 		// 3. Stop pathfinding and clear destination so Update stops re-firing arrival every frame
 		_selectedPOI = null;
-		if (controller.aiLerp != null)
+		if (controller.AiLerp != null)
 		{
-			controller.aiLerp.canSearch = false;
-			controller.aiLerp.canMove = false;
+			controller.AiLerp.canSearch = false;
+			controller.AiLerp.canMove = false;
 		}
 
 		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
 
 		// 4. Restore interaction if it was disabled while moving
-		if (disableInteractionWhileMoving)
+		if (_activeOverrideProfile != null && _activeOverrideProfile.DisableInteractionWhileMoving)
 			controller.IsInteractable = true;
 
 		// 5. Trigger optional arrival game flag
-		if (setFlagOnArrival && arrivalFlag != null && GameFlagManager.Instance != null)
-			GameFlagManager.Instance.SetGameFlag(arrivalFlag, true);
+		if (_activeOverrideProfile != null && _activeOverrideProfile.SetFlagOnArrival
+			&& _activeOverrideProfile.ArrivalFlag != null && GameFlagManager.Instance != null)
+			GameFlagManager.Instance.SetGameFlag(_activeOverrideProfile.ArrivalFlag, true);
 	}
 
 	/// <summary>
 	/// Exits this override state and returns the NPC to their scheduled state.
 	/// </summary>
-	protected void FinishOverride(bool disablePermanently = false)
-	{
-		if (disablePermanently)
-			_isStateFinished = true;
-
-		controller.ClearOverrideState();
-	}
+	protected void FinishOverride() => controller.ClearOverrideState();
 
 	#endregion
 }

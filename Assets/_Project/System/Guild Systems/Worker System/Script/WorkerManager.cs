@@ -733,10 +733,10 @@ public class WorkerManager : MonoBehaviour, ISaveable
 		// 2. Instantiate the worker NPC prefab and set up world placement
 		NPCController workerNpc = Instantiate(_workerNpcPrefab, spawnPosition, Quaternion.identity, _spawnedWorkersParent);
 		workerNpc.gameObject.name = $"Worker_{workerHired.WorkerName}";
-		workerNpc.currentLocation = spawnLocation;
+		workerNpc.CurrentLocation = spawnLocation;
 
-		if (workerNpc.aiLerp != null)
-			workerNpc.aiLerp.Teleport(spawnPosition);
+		if (workerNpc.AiLerp != null)
+			workerNpc.AiLerp.Teleport(spawnPosition);
 
 		// 3. Apply the generated worker's name and portrait to the NPC component
 		if (workerNpc.TryGetComponent(out Npc npcComponent))

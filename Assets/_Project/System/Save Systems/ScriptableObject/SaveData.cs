@@ -45,6 +45,9 @@ public class SaveData
 	public List<SavedWorker> SavedHiredWorkersList = new List<SavedWorker>();
 	public List<SavedWorker> SavedRecruitsList = new List<SavedWorker>();
 
+	//----NPC Variables----
+	public List<SavedNpc> SavedNpcsList = new List<SavedNpc>();
+
 	//----Quest Variables----
 	public List<SavedQuest> SavedQuestsList = new List<SavedQuest>();
 	public List<string> CompletedQuestsList = new List<string>();
@@ -158,4 +161,15 @@ public struct SavedWorker
 	public bool IsHungry;
 	public bool IsUnpaid;
 	public string AssignedStationID;
+}
+
+/// <summary>
+/// Holds identity, world position, and active location id of one scene NPC
+/// </summary>
+[Serializable]
+public struct SavedNpc
+{
+	public string NpcID;
+	public Vector3 Position;
+	public string LocationID;
 }
