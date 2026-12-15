@@ -37,7 +37,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -54.8959, y: 0.9981}
-  m_SizeDelta: {x: 500, y: 100}
+  m_SizeDelta: {x: 450, y: 75}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &792135188113072188
 CanvasRenderer:
@@ -160,7 +160,7 @@ PrefabInstance:
     - target: {fileID: 48305560599942826, guid: 4c16344304b222741a9ed0c6826c5a9a, type: 3}
       propertyPath: m_sharedMaterial
       value: 
-      objectReference: {fileID: -2714582144081991851, guid: 30f98ab578262394e90981d1e16d8ee8, type: 2}
+      objectReference: {fileID: 1288058915978881189, guid: 094b297580c418841a3e44afc70b2943, type: 2}
     - target: {fileID: 48305560599942826, guid: 4c16344304b222741a9ed0c6826c5a9a, type: 3}
       propertyPath: m_VerticalAlignment
       value: 512

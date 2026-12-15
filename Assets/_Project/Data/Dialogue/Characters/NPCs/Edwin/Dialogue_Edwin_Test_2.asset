@@ -10,20 +10,23 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c92a9b4f46c14cc44a1e693c22b029d7, type: 3}
-  m_Name: Dialogue_Edwin_Quest_Tutorial08
+  m_Name: Dialogue_Edwin_Test_2
   m_EditorClassIdentifier: Assembly-CSharp::DialogueGroup
   startingNodeID: Intro
   dialogueNodes:
-  - nodeID: Intro
+  - nodeID: Test_1
     dialogueLines:
-    - Oh! You've managed to get the Guild Ledger. Wonderful.
-    - Now, next thing we need to do is to get a Research Station in here!
-    - Afterall, a Guild can't grow if it isn't researching new technologies.
+    - I see you have talked to Mai. Here is your reward as promised.
     dialogueOptions: []
-    nodeEvents: []
+    nodeEvents:
+    - rid: 3808553581133168652
     requirements: []
     selectionWeight: 0
     isImportant: 0
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 3808553581133168652
+      type: {class: DialogueActionCompleteQuest, ns: , asm: Assembly-CSharp}
+      data:
+        questToComplete: {fileID: 11400000, guid: 8f93fd35a4e8cfe4c8ae9c9c5138f06b, type: 2}

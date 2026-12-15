@@ -43,15 +43,6 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Navigate",
-                    "type": "PassThrough",
-                    "id": "82557ab4-ed33-4e6b-92c1-eaf642aa1790",
-                    "expectedControlType": "Vector2",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
                     "name": "Interact",
                     "type": "Button",
                     "id": "e18476c8-bdee-4bc7-9e4c-144a675ba619",
@@ -427,270 +418,6 @@
                     "isPartOfComposite": false
                 },
                 {
-                    "name": "Gamepad",
-                    "id": "48ba9e85-6bf4-4adc-931d-7157c3faf395",
-                    "path": "2DVector",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Navigate",
-                    "isComposite": true,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "up",
-                    "id": "96cc9bac-bf33-440b-8401-9c66ff06bade",
-                    "path": "<Gamepad>/leftStick/up",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Gamepad",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "up",
-                    "id": "3082159f-e28d-4d41-9460-5ca2c407cf3d",
-                    "path": "<Gamepad>/rightStick/up",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Gamepad",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "down",
-                    "id": "ae71e99f-46bf-4f1a-bf98-a774a1d8e998",
-                    "path": "<Gamepad>/leftStick/down",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Gamepad",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "down",
-                    "id": "e00d9232-8088-4470-bcb7-288b42768749",
-                    "path": "<Gamepad>/rightStick/down",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Gamepad",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "left",
-                    "id": "56c397b9-88a4-4086-93ef-643556a61c5b",
-                    "path": "<Gamepad>/leftStick/left",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Gamepad",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "left",
-                    "id": "6dadbd03-0d28-4421-b87a-9a3b0ba53e97",
-                    "path": "<Gamepad>/rightStick/left",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Gamepad",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "right",
-                    "id": "328d31ab-dd43-4089-a61b-a2626e52000a",
-                    "path": "<Gamepad>/leftStick/right",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Gamepad",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "right",
-                    "id": "e2f2259b-2266-4555-93f0-cfbc3a7c0329",
-                    "path": "<Gamepad>/rightStick/right",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Gamepad",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "",
-                    "id": "7ad38c24-a6db-489c-92a9-9d64b7a77a5f",
-                    "path": "<Gamepad>/dpad",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Gamepad",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "Joystick",
-                    "id": "d5bd4d65-313c-4f40-bd0d-378e66e47f0c",
-                    "path": "2DVector",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Navigate",
-                    "isComposite": true,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "up",
-                    "id": "84cdfef8-8a27-40ca-b219-ef3a9a60f5c6",
-                    "path": "<Joystick>/stick/up",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Joystick",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "down",
-                    "id": "6d4a355a-6826-4862-b9f3-d781985ddfea",
-                    "path": "<Joystick>/stick/down",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Joystick",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "left",
-                    "id": "36a20656-ea49-4fa8-85ec-7e093658bdc6",
-                    "path": "<Joystick>/stick/left",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Joystick",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "right",
-                    "id": "1669f4b0-0549-4473-9d50-c10395423da8",
-                    "path": "<Joystick>/stick/right",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Joystick",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "Keyboard",
-                    "id": "40e33670-3e48-42e8-957f-15b6239396c2",
-                    "path": "2DVector",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Navigate",
-                    "isComposite": true,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "up",
-                    "id": "0a795795-1e03-4654-84ac-6190a55762ec",
-                    "path": "<Keyboard>/w",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "up",
-                    "id": "3362bce1-f873-46c4-9893-f0c6198d33a1",
-                    "path": "<Keyboard>/upArrow",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "down",
-                    "id": "fd7ca892-aaad-413a-abc3-133bf6f3e1f9",
-                    "path": "<Keyboard>/s",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "down",
-                    "id": "26b9bec5-bedc-47c3-a229-7f4da9e74acd",
-                    "path": "<Keyboard>/downArrow",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "left",
-                    "id": "adf9b97f-3302-4b56-a1c2-35a7a566eca6",
-                    "path": "<Keyboard>/a",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "left",
-                    "id": "fdba283b-78bd-4ff9-8d63-01bcfd4be727",
-                    "path": "<Keyboard>/leftArrow",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "right",
-                    "id": "15b3781c-f61e-4d92-bc16-8daee58c2c8d",
-                    "path": "<Keyboard>/d",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
-                    "name": "right",
-                    "id": "bb6d7998-6421-4dd9-ba71-d0c57f6c4e47",
-                    "path": "<Keyboard>/rightArrow",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "Navigate",
-                    "isComposite": false,
-                    "isPartOfComposite": true
-                },
-                {
                     "name": "",
                     "id": "c5492288-d538-498a-8167-530adbb7feeb",
                     "path": "<Keyboard>/f",
@@ -1019,6 +746,15 @@
                     "initialStateCheck": true
                 },
                 {
+                  "name": "Navigate",
+                  "type": "PassThrough",
+                  "id": "81e70fe4-2ea7-4b2e-beaa-6f91cd5eb481",
+                  "expectedControlType": "Vector2",
+                  "processors": "",
+                  "interactions": "",
+                  "initialStateCheck": false
+                },
+              {
                     "name": "ScrollWheel",
                     "type": "PassThrough",
                     "id": "73f3ecc1-8d1a-4886-9d51-9ae5d6a67e7b",
@@ -1369,6 +1105,270 @@
                     "action": "Crafting Menu",
                     "isComposite": false,
                     "isPartOfComposite": false
+                },
+              {
+                "name": "Gamepad",
+                "id": "0afa40c2-7a16-4a38-8c82-cfa71ad5ddb6",
+                "path": "2DVector",
+                "interactions": "",
+                "processors": "",
+                "groups": "",
+                "action": "Navigate",
+                "isComposite": true,
+                "isPartOfComposite": false
+              },
+              {
+                "name": "up",
+                "id": "c0ac6c0e-0a6e-467f-83a0-3b15e65d5fd7",
+                "path": "<Gamepad>/leftStick/up",
+                "interactions": "",
+                "processors": "",
+                "groups": ";Gamepad",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "up",
+                "id": "07dc1c74-7b0d-4ec0-9616-8753db2f140b",
+                "path": "<Gamepad>/rightStick/up",
+                "interactions": "",
+                "processors": "",
+                "groups": ";Gamepad",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "down",
+                "id": "40aa7239-b47c-4876-8635-3c9884e74423",
+                "path": "<Gamepad>/leftStick/down",
+                "interactions": "",
+                "processors": "",
+                "groups": ";Gamepad",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "down",
+                "id": "4a8a8f84-cc1f-444c-9111-c352f10bb7f8",
+                "path": "<Gamepad>/rightStick/down",
+                "interactions": "",
+                "processors": "",
+                "groups": ";Gamepad",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "left",
+                "id": "38c75091-cd68-4280-a2a3-8366f3664f5e",
+                "path": "<Gamepad>/leftStick/left",
+                "interactions": "",
+                "processors": "",
+                "groups": ";Gamepad",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "left",
+                "id": "7d15712d-ae9e-4ba1-9be0-aaf28246fcb5",
+                "path": "<Gamepad>/rightStick/left",
+                "interactions": "",
+                "processors": "",
+                "groups": ";Gamepad",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "right",
+                "id": "c4494d05-5f2b-42e5-b152-02c81ae1cfe9",
+                "path": "<Gamepad>/leftStick/right",
+                "interactions": "",
+                "processors": "",
+                "groups": ";Gamepad",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "right",
+                "id": "17452c56-6f7a-4a04-bdd3-702040e3bc7c",
+                "path": "<Gamepad>/rightStick/right",
+                "interactions": "",
+                "processors": "",
+                "groups": ";Gamepad",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "",
+                "id": "2117ee05-0581-4d71-a7d5-dc381209b2c0",
+                "path": "<Gamepad>/dpad",
+                "interactions": "",
+                "processors": "",
+                "groups": ";Gamepad",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": false
+              },
+              {
+                "name": "Joystick",
+                "id": "c5a994a6-6a4d-43d0-86f2-6d960d6de881",
+                "path": "2DVector",
+                "interactions": "",
+                "processors": "",
+                "groups": "",
+                "action": "Navigate",
+                "isComposite": true,
+                "isPartOfComposite": false
+              },
+              {
+                "name": "up",
+                "id": "86296c53-aa0e-4d79-a7de-27e1a8f4ace2",
+                "path": "<Joystick>/stick/up",
+                "interactions": "",
+                "processors": "",
+                "groups": "Joystick",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "down",
+                "id": "c7ca500c-3733-4187-a96e-ed1dfba798aa",
+                "path": "<Joystick>/stick/down",
+                "interactions": "",
+                "processors": "",
+                "groups": "Joystick",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "left",
+                "id": "0063f4c7-2b6b-4bc4-ae09-788c99cefdf5",
+                "path": "<Joystick>/stick/left",
+                "interactions": "",
+                "processors": "",
+                "groups": "Joystick",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "right",
+                "id": "06299e0e-dd67-4b61-a546-e2c04ac2624c",
+                "path": "<Joystick>/stick/right",
+                "interactions": "",
+                "processors": "",
+                "groups": "Joystick",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "Keyboard",
+                "id": "28527bd3-ff63-457e-98a0-100cd8a08f69",
+                "path": "2DVector",
+                "interactions": "",
+                "processors": "",
+                "groups": "",
+                "action": "Navigate",
+                "isComposite": true,
+                "isPartOfComposite": false
+              },
+              {
+                "name": "up",
+                "id": "bd293fd0-3b70-4ee4-8dcd-417994a127a8",
+                "path": "<Keyboard>/w",
+                "interactions": "",
+                "processors": "",
+                "groups": "Keyboard&Mouse",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "up",
+                "id": "18fb5965-e253-4173-8ff1-4e08d0b9285c",
+                "path": "<Keyboard>/upArrow",
+                "interactions": "",
+                "processors": "",
+                "groups": "Keyboard&Mouse",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "down",
+                "id": "c6f3af77-f162-47e4-b072-9a33b96affb1",
+                "path": "<Keyboard>/s",
+                "interactions": "",
+                "processors": "",
+                "groups": "Keyboard&Mouse",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "down",
+                "id": "eefb307d-650f-4a6e-8db8-5933cdde8c78",
+                "path": "<Keyboard>/downArrow",
+                "interactions": "",
+                "processors": "",
+                "groups": "Keyboard&Mouse",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "left",
+                "id": "7f4a9641-83df-4e17-8011-ede53b661e1e",
+                "path": "<Keyboard>/a",
+                "interactions": "",
+                "processors": "",
+                "groups": "Keyboard&Mouse",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "left",
+                "id": "9e05e7a5-a449-48d8-93d2-de79e050357d",
+                "path": "<Keyboard>/leftArrow",
+                "interactions": "",
+                "processors": "",
+                "groups": "Keyboard&Mouse",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "right",
+                "id": "ad683a64-3a36-4912-8dca-2885f962083d",
+                "path": "<Keyboard>/d",
+                "interactions": "",
+                "processors": "",
+                "groups": "Keyboard&Mouse",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
+              },
+              {
+                "name": "right",
+                "id": "ca76834a-5576-467a-8e2e-fbc68a1b54af",
+                "path": "<Keyboard>/rightArrow",
+                "interactions": "",
+                "processors": "",
+                "groups": "Keyboard&Mouse",
+                "action": "Navigate",
+                "isComposite": false,
+                "isPartOfComposite": true
                 }
             ]
         }

@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c92a9b4f46c14cc44a1e693c22b029d7, type: 3}
+  m_Name: Dialogue_Edwin_Test_1
+  m_EditorClassIdentifier: Assembly-CSharp::DialogueGroup
+  startingNodeID: Intro
+  dialogueNodes:
+  - nodeID: Test_1
+    dialogueLines:
+    - Hello Eric, this is a test of the new systems
+    - I will give you a quest. p[lease go talk to Mai to complete it.
+    dialogueOptions:
+    - optionName: Accept Quest
+      targetNodeID: Test_Accepted
+      optionEvents:
+      - rid: 3808553581133168648
+    - optionName: Reject Quest
+      targetNodeID: Test_Rejected
+      optionEvents: []
+    nodeEvents: []
+    requirements: []
+    selectionWeight: 0
+    isImportant: 0
+  - nodeID: Test_Accepted
+    dialogueLines:
+    - You have accepted the quest, I will stand here until you complete the quest.
+    dialogueOptions: []
+    nodeEvents: []
+    requirements: []
+    selectionWeight: 0
+    isImportant: 0
+  - nodeID: Test_Rejected
+    dialogueLines:
+    - You have rejected the quest. I will stand here until you accept it.
+    dialogueOptions: []
+    nodeEvents: []
+    requirements: []
+    selectionWeight: 0
+    isImportant: 0
+  references:
+    version: 2
+    RefIds:
+    - rid: 3808553581133168648
+      type: {class: DialogueActionAcceptQuest, ns: , asm: Assembly-CSharp}
+      data:
+        questToAccept: {fileID: 11400000, guid: 8f93fd35a4e8cfe4c8ae9c9c5138f06b, type: 2}

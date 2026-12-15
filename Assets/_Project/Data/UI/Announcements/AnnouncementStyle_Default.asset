@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f330dc799e4360438ba61626ca976fc, type: 3}
+  m_Name: AnnouncementStyle_Default
+  m_EditorClassIdentifier: Assembly-CSharp::AnnouncementStyleSo
+  _channel: 0
+  _titleColor: {r: 1, g: 1, b: 1, a: 1}
+  _messageColor: {r: 0.9245283, g: 0.85530114, b: 0.763172, a: 1}
+  _titleFontSize: 40
+  _messageFontSize: 32
+  _backgroundSprite: {fileID: 0}
+  _backgroundTint: {r: 1, g: 1, b: 1, a: 1}
+  _fadeDuration: 0.35
+  _holdDuration: 2
+  _soundCue: {fileID: 0}

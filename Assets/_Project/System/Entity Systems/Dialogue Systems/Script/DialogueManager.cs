@@ -25,6 +25,7 @@ public class DialogueManager : MonoBehaviour
 	private DialogueUI _dialogueUI;
 	private Coroutine _flushPostDialogueRoutine;
 	private bool _isWaitingChoice;
+	private int _lastNavigateDirection;
 	private float _optionSelectionBufferTimer;
 
 	public static DialogueManager Instance { get; private set; }
@@ -53,17 +54,6 @@ public class DialogueManager : MonoBehaviour
 	}
 
 	private void OnEnable() => EventBus.OnMenuClosed += HandleForcedClose;
-
-	private void Update()
-	{
-		// Keep keyboard/gamepad focus locked onto an option button while waiting for a choice
-		if (_isWaitingChoice && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null)
-		{
-			GameObject firstButton = _dialogueOptionController?.GetFirstButton();
-			if (firstButton != null)
-				EventSystem.current.SetSelectedGameObject(firstButton);
-		}
-	}
 
 	private void OnDisable()
 	{
@@ -135,6 +125,32 @@ public class DialogueManager : MonoBehaviour
 	}
 
 	/// <summary>
+	/// Cycles dialogue option buttons up/down (W/S or Up/Down) while waiting for a player choice.
+	/// </summary>
+	public void OnNavigateDialogueInput(InputAction.CallbackContext context)
+	{
+		Vector2 input = context.ReadValue<Vector2>();
+
+		// 1. Reset direction latch when vertical input returns to neutral (handles both Value and PassThrough actions)
+		if (context.canceled || Mathf.Abs(input.y) < 0.5f)
+		{
+			_lastNavigateDirection = 0;
+			return;
+		}
+
+		if (!context.performed || !_isWaitingChoice || _dialogueUI == null || !_dialogueUI.IsVisible)
+			return;
+
+		// 2. Step down (+1) on S/Down or up (-1) on W/Up once per press
+		int direction = input.y < 0f ? 1 : -1;
+		if (direction == _lastNavigateDirection)
+			return;
+
+		_lastNavigateDirection = direction;
+		CycleDialogueOption(direction);
+	}
+
+	/// <summary>
 	/// Schedules <paramref name="action"/> to run one frame after the active dialogue closes.
 	/// </summary>
 	public void QueuePostDialogueAction(Action action)
@@ -203,14 +219,36 @@ public class DialogueManager : MonoBehaviour
 
 		// 1. Enter choice-wait mode with a short input buffer to prevent accidental instant clicks
 		_isWaitingChoice = true;
+		_lastNavigateDirection = 0;
 		_optionSelectionBufferTimer = Time.unscaledTime + OptionSelectionBuffer;
 
-		// 2. Spawn option buttons and focus the first one for keyboard/gamepad navigation
+		// 2. Spawn option buttons with none highlighted initially (mouse hover or W/S will highlight)
 		_dialogueOptionController.CreateButtons(_currentDialogueNode.dialogueOptions, HandleOptionSelected);
 
-		GameObject firstButton = _dialogueOptionController.GetFirstButton();
-		if (firstButton != null && EventSystem.current != null)
-			EventSystem.current.SetSelectedGameObject(firstButton);
+		if (EventSystem.current != null)
+			EventSystem.current.SetSelectedGameObject(null);
+	}
+
+	private void CycleDialogueOption(int direction)
+	{
+		if (_dialogueOptionController == null || EventSystem.current == null)
+			return;
+
+		int buttonCount = _dialogueOptionController.ButtonCount;
+		if (buttonCount == 0)
+			return;
+
+		// 1. Look up the currently highlighted option index (-1 if nothing is selected yet)
+		int currentIndex = _dialogueOptionController.GetButtonIndex(EventSystem.current.currentSelectedGameObject);
+
+		// 2. Pick the first option on S/Down or last on W/Up when nothing is selected; otherwise wrap around
+		int nextIndex = currentIndex < 0
+			? (direction > 0 ? 0 : buttonCount - 1)
+			: (currentIndex + direction + buttonCount)%buttonCount;
+
+		GameObject nextButton = _dialogueOptionController.GetButton(nextIndex);
+		if (nextButton != null)
+			EventSystem.current.SetSelectedGameObject(nextButton);
 	}
 
 	private void HandleOptionSelected(DialogueOption selectedOption)
@@ -219,6 +257,7 @@ public class DialogueManager : MonoBehaviour
 
 		// 1. Leave choice-wait mode and clear option buttons
 		_isWaitingChoice = false;
+		_lastNavigateDirection = 0;
 		_dialogueOptionController?.ClearOptions();
 
 		// 2. Execute option actions while CurrentSpeaker is still valid (e.g., opening a shop)
@@ -271,6 +310,7 @@ public class DialogueManager : MonoBehaviour
 		_currentDialogueGroup = null;
 		_currentDialogueNode = null;
 		_isWaitingChoice = false;
+		_lastNavigateDirection = 0;
 		_dialogueOptionController?.ClearOptions();
 		_currentSpeaker = null;
 

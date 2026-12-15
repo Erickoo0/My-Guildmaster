@@ -34,15 +34,15 @@ MonoBehaviour:
     - rid: 3505743600646619138
       type: {class: DialogueActionIncrementStat, ns: , asm: Assembly-CSharp}
       data:
-        statToIncrement: 0
+        statToIncrement: {fileID: 11400000, guid: 2309627f3c688584e8648bc15d7a3f25, type: 2}
         amount: 1
     - rid: 3505743604711161933
       type: {class: DialogueActionSetGameFlag, ns: , asm: Assembly-CSharp}
       data:
-        flagToSet: 0
+        flagToSet: {fileID: 11400000, guid: 8476b3b073f455e4e9b09711e25ee428, type: 2}
         stateToSet: 1
     - rid: 5971589033871016021
       type: {class: RequirementGameFlag, ns: , asm: Assembly-CSharp}
       data:
-        requiredGameFlag: 0
+        requiredGameFlag: {fileID: 0}
         requiredState: 0

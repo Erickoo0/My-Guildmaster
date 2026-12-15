@@ -12,25 +12,63 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aa0755dda66a5af4eb1db19137715feb, type: 3}
   m_Name: Dungeon_Data_Misten_Forest
   m_EditorClassIdentifier: Assembly-CSharp::DungeonData
-  dungeonLocation: {fileID: 11400000, guid: d4af3ea7900e4644f9c28f9fdc1767dd, type: 2}
-  baseEnemyCount: 5
-  enemiesPerRoundScaling: 2
-  delayBetweenRounds: 5
-  enemiesPerWave: 3
-  delayBetweenWaves: 2
-  enemySpawnPool:
-  - enemyPrefab: {fileID: 7477142461379063261, guid: 44b7f2adab97d0d4996abeec5d9ec67f, type: 3}
-    spawnWeight: 50
-    minRoundRequirement: 3
-  - enemyPrefab: {fileID: 7501037571369695415, guid: 1a903ede916c51e4f9eeacaf2250015f, type: 3}
-    spawnWeight: 50
-    minRoundRequirement: 4
-  - enemyPrefab: {fileID: 8717484381973821104, guid: be47aeb0ca3d0354097f97a3112e8df7, type: 3}
-    spawnWeight: 50
-    minRoundRequirement: 5
-  - enemyPrefab: {fileID: 6651961568987034968, guid: 96e456628781c1b43bcb780d203d957a, type: 3}
-    spawnWeight: 50
-    minRoundRequirement: 2
-  - enemyPrefab: {fileID: 876451078706167436, guid: 1e6ccb532640f8641b55b7edc842bdfe, type: 3}
-    spawnWeight: 50
-    minRoundRequirement: 1
+  DungeonLocation: {fileID: 11400000, guid: d4af3ea7900e4644f9c28f9fdc1767dd, type: 2}
+  BaseEnemyCount: 5
+  EnemiesPerRoundScaling: 2
+  DelayBetweenRounds: 5
+  EnemiesPerWave: 3
+  DelayBetweenWaves: 2
+  EnemySpawnPool:
+  - EnemyPrefab: {fileID: 876451078706167436, guid: 1e6ccb532640f8641b55b7edc842bdfe, type: 3}
+    SpawnWeight: 10
+    MinRoundRequirement: 1
+  - EnemyPrefab: {fileID: 2062926332558214943, guid: 27fa7d7039c2f9e4daf51d74b808c844, type: 3}
+    SpawnWeight: 10
+    MinRoundRequirement: 1
+  - EnemyPrefab: {fileID: 6651961568987034968, guid: 96e456628781c1b43bcb780d203d957a, type: 3}
+    SpawnWeight: 25
+    MinRoundRequirement: 3
+  - EnemyPrefab: {fileID: 7477142461379063261, guid: 44b7f2adab97d0d4996abeec5d9ec67f, type: 3}
+    SpawnWeight: 50
+    MinRoundRequirement: 5
+  - EnemyPrefab: {fileID: 8717484381973821104, guid: be47aeb0ca3d0354097f97a3112e8df7, type: 3}
+    SpawnWeight: 50
+    MinRoundRequirement: 5
+  - EnemyPrefab: {fileID: 7501037571369695415, guid: 1a903ede916c51e4f9eeacaf2250015f, type: 3}
+    SpawnWeight: 50
+    MinRoundRequirement: 5
+  RewardSettings:
+    BaseGold: 25
+    GoldPerRound: 15
+    BaseXp: 30
+    XpPerRound: 20
+    BaseItemRolls: 1
+    RoundsPerBonusRoll: 2
+    MaxItemRolls: 10
+    LootPool:
+    - Item: {fileID: 11400000, guid: 76701d19b0ba42b47b0f8dbe197e7787, type: 2}
+      Weight: 10
+      MinRoundRequirement: 1
+      MinQuantity: 1
+      MaxQuantity: 4
+    - Item: {fileID: 11400000, guid: bf4ec7f4a311af54e91d3c0d9500db72, type: 2}
+      Weight: 10
+      MinRoundRequirement: 1
+      MinQuantity: 1
+      MaxQuantity: 4
+    - Item: {fileID: 11400000, guid: 9a5af54d2141da74ba85747696a07a3a, type: 2}
+      Weight: 10
+      MinRoundRequirement: 3
+      MinQuantity: 1
+      MaxQuantity: 4
+    - Item: {fileID: 11400000, guid: 6c4adf68cec84284bbfc5c0222af1d92, type: 2}
+      Weight: 10
+      MinRoundRequirement: 3
+      MinQuantity: 1
+      MaxQuantity: 4
+    - Item: {fileID: 11400000, guid: 86de66359d1bf8d4d9a3378c33164cf3, type: 2}
+      Weight: 100
+      MinRoundRequirement: 3
+      MinQuantity: 30
+      MaxQuantity: 50
+    RewardMenuTitle: Dungeon Rewards
