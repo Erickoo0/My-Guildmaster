@@ -134,30 +134,30 @@ public class Npc : MonoBehaviour, IInteractable, ISpeaker, IShopKeeper
 	{
 		if (nodeGroup == null || nodeGroup.Length == 0) return null;
 
-		// 1. Collect all dialogue groups whose starting node requirements are met
+		// 1. Collect all dialogue groups whose starting node RequirementsList are met
 		List<DialogueGroup> validGroups = new List<DialogueGroup>();
 		foreach (DialogueGroup dialogueGroup in nodeGroup)
 		{
 			if (dialogueGroup == null) continue;
 
 			DialogueNode startNode = dialogueGroup.GetStartingNode();
-			if (startNode != null && startNode.requirements.All(r => r.IsMet()))
+			if (startNode != null && startNode.RequirementsList.All(r => r.IsMet()))
 				validGroups.Add(dialogueGroup);
 		}
 
 		if (validGroups.Count == 0) return null;
 
 		// 2. Prioritize any dialogue group marked as important
-		DialogueGroup importantGroup = validGroups.FirstOrDefault(n => n.GetStartingNode().isImportant);
+		DialogueGroup importantGroup = validGroups.FirstOrDefault(n => n.GetStartingNode().IsImportant);
 		if (importantGroup != null) return importantGroup;
 
 		// 3. Otherwise roll a random valid group using weighted probabilities
-		float totalWeight = validGroups.Sum(n => n.GetStartingNode().selectionWeight);
+		float totalWeight = validGroups.Sum(n => n.GetStartingNode().SelectionWeight);
 		float randomValue = Random.Range(0, totalWeight);
 		float currentWeight = 0f;
 		foreach (DialogueGroup dialogueGroup in validGroups)
 		{
-			currentWeight += dialogueGroup.GetStartingNode().selectionWeight;
+			currentWeight += dialogueGroup.GetStartingNode().SelectionWeight;
 			if (randomValue <= currentWeight) return dialogueGroup;
 		}
 

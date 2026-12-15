@@ -37,11 +37,11 @@ public abstract class BaseNPCOverrideWanderState : BaseNPCWanderState, IStateOve
 	public string[] GetSpeechBubbles() => speechBubbleDialogue;
 
 	/// <summary>
-	/// Returns true when all configured requirements are met and this override has not been permanently finished.
+	/// Returns true when all configured RequirementsList are met and this override has not been permanently finished.
 	/// </summary>
 	public virtual bool EvaluateRequirements()
 	{
-		// 1. Keep the override dormant if no requirements are configured or it has finished permanently
+		// 1. Keep the override dormant if no RequirementsList are configured or it has finished permanently
 		if (_isStateFinished || requirements == null || requirements.Count == 0)
 			return false;
 

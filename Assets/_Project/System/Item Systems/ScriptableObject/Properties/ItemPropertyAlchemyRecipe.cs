@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
-/// Defines the resource requirements and brewing duration needed to brew this item at an alchemy station.
+/// Defines the resource RequirementsList and brewing duration needed to brew this item at an alchemy station.
 /// </summary>
 [Serializable]
 public class ItemPropertyAlchemyRecipe : ItemPropertyBase

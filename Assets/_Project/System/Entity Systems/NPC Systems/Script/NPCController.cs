@@ -139,11 +139,11 @@ public class NPCController : ControllerBase
 	#region OVERRIDE_STATES
 
 	/// <summary>
-	/// Checks all dormant override states and activates the highest-priority one whose requirements are met.
+	/// Checks all dormant override states and activates the highest-priority one whose RequirementsList are met.
 	/// </summary>
 	public void EvaluateOverrideStates()
 	{
-		// 1. Find the highest-priority override whose requirements pass
+		// 1. Find the highest-priority override whose RequirementsList pass
 		IStateOverrider highestPriorityOverride = null;
 		foreach (BaseNPCOverrideWanderState overrideState in dormantOverrideStates)
 		{

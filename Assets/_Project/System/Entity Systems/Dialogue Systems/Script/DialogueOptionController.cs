@@ -10,88 +10,97 @@ using UnityEngine.UI;
 public class DialogueOptionController : MonoBehaviour
 {
 	[Header("References")]
-	[SerializeField] private GameObject dialogueOptionPanel;
-	[SerializeField] private GameObject buttonPrefab;
+	[SerializeField] private GameObject _dialogueOptionContainer;
+	[SerializeField] private GameObject _dialogueOptionPrefab;
 
-	private readonly List<GameObject> _buttons = new List<GameObject>();
+	private readonly List<GameObject> _dialogueOptionPrefabsList = new List<GameObject>();
 
-	public int ButtonCount => _buttons.Count;
+	public int DialogueOptionCount => _dialogueOptionPrefabsList.Count;
 
-	#region OPTION_BUTTONS
+	#region DIALOGUE_OPTIONS
 
 	/// <summary>
-	/// Instantiates a button for each dialogue option and binds its click callback.
+	/// Instantiates a DialogueOption for each dialogue option whose visibility <see cref="DialogueOption.RequirementsList"/> are met,
+	/// binds its click callback, and returns the number of DialogueOptions actually spawned so <see cref="DialogueManager"/>
+	/// never locks into choice-wait mode when all options are hidden.
 	/// </summary>
-	public void CreateButtons(DialogueOption[] options, Action<DialogueOption> onSelected)
+	public int CreateDialogueOption(DialogueOption[] options, Action<DialogueOption> onSelected)
 	{
-		ClearOptions();
+		ClearDialogueOptions();
 
-		if (options == null || buttonPrefab == null || dialogueOptionPanel == null)
-			return;
+		if (options == null || _dialogueOptionPrefab == null || _dialogueOptionContainer == null)
+			return 0;
 
 		for (int i = 0; i < options.Length; i++)
 		{
-			DialogueOption currentOption = options[i];
-			if (currentOption == null) continue;
+			DialogueOption currentDialogueOption = options[i];
+			if (currentDialogueOption == null)
+				continue;
 
-			// 1. Instantiate the option button under the option container
-			GameObject buttonObj = Instantiate(buttonPrefab, dialogueOptionPanel.transform);
+			// 1. Skip DialogueOptions whose visibility requirements are not met
+			if (!currentDialogueOption.AreRequirementsMet())
+				continue;
 
-			// 2. Populate the option label text
-			TextMeshProUGUI label = buttonObj.GetComponentInChildren<TextMeshProUGUI>();
-			if (label != null)
-				label.text = currentOption.optionName;
+			// 2. Instantiate DialogueOptions 
+			GameObject dialogueOption = Instantiate(_dialogueOptionPrefab, _dialogueOptionContainer.transform);
 
-			// 3. Disable automatic UGUI navigation (DialogueManager owns W/S cycling) and bind click callback
-			Button button = buttonObj.GetComponent<Button>();
-			if (button != null)
+			// 3. Populate DialogueOptions UI elements
+			TextMeshProUGUI dialogueOptionTitle = dialogueOption.GetComponentInChildren<TextMeshProUGUI>();
+			if (dialogueOptionTitle != null)
+				dialogueOptionTitle.text = currentDialogueOption.OptionName;
+
+			// 4. Disable automatic UGUI navigation (DialogueManager owns W/S cycling) and bind click callback
+			Button dialogueOptionButton = dialogueOption.GetComponent<Button>();
+			if (dialogueOptionButton != null)
 			{
-				Navigation navigation = button.navigation;
+				Navigation navigation = dialogueOptionButton.navigation;
 				navigation.mode = Navigation.Mode.None;
-				button.navigation = navigation;
+				dialogueOptionButton.navigation = navigation;
 
 				if (onSelected != null)
-					button.onClick.AddListener(() => onSelected(currentOption));
+					dialogueOptionButton.onClick.AddListener(() => onSelected(currentDialogueOption));
 			}
 
-			// 4. Clear keyboard selection on pointer hover so mouse and keyboard highlights never overlap
-			if (!buttonObj.TryGetComponent<DialogueOptionHoverHandler>(out _))
-				buttonObj.AddComponent<DialogueOptionHoverHandler>();
+			// 5. Clear keyboard selection on pointer hover so mouse and keyboard highlights never overlap
+			if (!dialogueOption.TryGetComponent<DialogueOptionHoverHandler>(out _))
+				dialogueOption.AddComponent<DialogueOptionHoverHandler>();
 
-			_buttons.Add(buttonObj);
+			_dialogueOptionPrefabsList.Add(dialogueOption);
 		}
+
+		return _dialogueOptionPrefabsList.Count;
 	}
 
 	/// <summary>
-	/// Returns the first spawned option button, or null if none exist.
+	/// Returns the first spawned DialogueOption, or null if none exist.
 	/// </summary>
-	public GameObject GetFirstButton() => _buttons.Count > 0 ? _buttons[0] : null;
+	public GameObject GetFirstDialogueOption() => _dialogueOptionPrefabsList.Count > 0 ? _dialogueOptionPrefabsList[0] : null;
 
 	/// <summary>
-	/// Returns the spawned option button at <paramref name="index"/>, or null if out of range.
+	/// Returns the spawned DialogueOption at <paramref name="index"/>, or null if out of range.
 	/// </summary>
-	public GameObject GetButton(int index) => index >= 0 && index < _buttons.Count ? _buttons[index] : null;
+	public GameObject GetDialogueOptionByIndex(int index) => index >= 0 && index < _dialogueOptionPrefabsList.Count ? _dialogueOptionPrefabsList[index] : null;
 
 	/// <summary>
-	/// Returns the index of <paramref name="buttonObj"/> in the spawned option list, or -1 if not found.
+	/// Returns the index of <paramref name="dialogueOption"/> in the spawned option list, or -1 if not found.
 	/// </summary>
-	public int GetButtonIndex(GameObject buttonObj) => buttonObj != null ? _buttons.IndexOf(buttonObj) : -1;
+	public int GetDialogueOptionIndex(GameObject dialogueOption) => dialogueOption != null ? _dialogueOptionPrefabsList.IndexOf(dialogueOption) : -1;
 
 	/// <summary>
-	/// Destroys all currently spawned option buttons and resets the tracked list.
+	/// Destroys all currently spawned DialogueOptions and resets the tracked list.
 	/// </summary>
-	public void ClearOptions()
+	public void ClearDialogueOptions()
 	{
-		if (EventSystem.current != null && _buttons.Contains(EventSystem.current.currentSelectedGameObject))
+		if (EventSystem.current != null && _dialogueOptionPrefabsList.Contains(EventSystem.current.currentSelectedGameObject))
 			EventSystem.current.SetSelectedGameObject(null);
 
-		foreach (GameObject button in _buttons)
+		foreach (GameObject dialogueOption in _dialogueOptionPrefabsList)
 		{
-			if (button != null)
-				Destroy(button);
+			if (dialogueOption != null)
+				Destroy(dialogueOption);
 		}
 
-		_buttons.Clear();
+		_dialogueOptionPrefabsList.Clear();
 	}
 
 	#endregion

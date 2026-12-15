@@ -32,6 +32,8 @@ public class DialogueManager : MonoBehaviour
 	public ISpeaker CurrentSpeaker => _currentSpeaker;
 	public bool IsDialogueActive => _currentDialogueNode != null;
 
+	public event Action<ISpeaker> OnDialogueEnded;
+
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 	private static void ResetStatics() => Instance = null;
 
@@ -94,7 +96,7 @@ public class DialogueManager : MonoBehaviour
 		_isWaitingChoice = false;
 
 		// 3. Clear stale option buttons, open the dialogue menu, and display the first line
-		_dialogueOptionController?.ClearOptions();
+		_dialogueOptionController?.ClearDialogueOptions();
 		EventBus.RequestOpenMenu(_dialogueUI.DialoguePanel);
 		UpdateDisplay();
 	}
@@ -175,7 +177,7 @@ public class DialogueManager : MonoBehaviour
 	{
 		_currentLineIndex++;
 
-		if (_currentDialogueNode.dialogueLines != null && _currentLineIndex < _currentDialogueNode.dialogueLines.Length)
+		if (_currentDialogueNode.DialogueLines != null && _currentLineIndex < _currentDialogueNode.DialogueLines.Length)
 			UpdateDisplay();
 		else
 			CloseDialogue();
@@ -184,24 +186,24 @@ public class DialogueManager : MonoBehaviour
 	private void UpdateDisplay()
 	{
 		// 1. Abort safely if the active node has no dialogue lines configured
-		if (_currentDialogueNode.dialogueLines == null || _currentDialogueNode.dialogueLines.Length == 0)
+		if (_currentDialogueNode.DialogueLines == null || _currentDialogueNode.DialogueLines.Length == 0)
 		{
-			Debug.LogWarning($"DialogueManager: Node '{_currentDialogueNode.nodeID}' has no dialogue lines.");
+			Debug.LogWarning($"DialogueManager: Node '{_currentDialogueNode.NodeID}' has no dialogue lines.");
 			CloseDialogue();
 			return;
 		}
 
 		// 2. Render speaker metadata and start typing the current line
-		string currentLine = _currentDialogueNode.dialogueLines[_currentLineIndex];
+		string currentLine = _currentDialogueNode.DialogueLines[_currentLineIndex];
 		_dialogueUI.UpdateUI(_currentSpeaker.DialogueName, currentLine, _currentSpeaker.DialoguePortrait);
 
 		// 3. On the final line of the node, run node actions and present any branching options
-		bool isLastLine = _currentLineIndex == _currentDialogueNode.dialogueLines.Length - 1;
+		bool isLastLine = _currentLineIndex == _currentDialogueNode.DialogueLines.Length - 1;
 		if (!isLastLine) return;
 
-		if (_currentDialogueNode.nodeEvents != null)
+		if (_currentDialogueNode.NodeEvents != null)
 		{
-			foreach (DialogueAction nodeEvent in _currentDialogueNode.nodeEvents)
+			foreach (DialogueAction nodeEvent in _currentDialogueNode.NodeEvents)
 				nodeEvent?.Execute();
 		}
 
@@ -214,17 +216,21 @@ public class DialogueManager : MonoBehaviour
 
 	private void PresentOptionsIfAvailable()
 	{
-		bool hasOptions = _currentDialogueNode.dialogueOptions != null && _currentDialogueNode.dialogueOptions.Length > 0;
-		if (!hasOptions || _dialogueOptionController == null) return;
+		bool hasOptions = _currentDialogueNode.DialogueOptions != null && _currentDialogueNode.DialogueOptions.Length > 0;
+		if (!hasOptions || _dialogueOptionController == null)
+			return;
 
-		// 1. Enter choice-wait mode with a short input buffer to prevent accidental instant clicks
+		// 1. Spawn DialogueOptions that have all visibility requirements met and verify atleast one DialogueOption has passed
+		int visibleDialogueOptions = _dialogueOptionController.CreateDialogueOption(_currentDialogueNode.DialogueOptions, HandleOptionSelected);
+		if (visibleDialogueOptions <= 0)
+			return;
+
+		// 2. Enter choice-wait mode with a short input buffer to prevent accidental instant clicks
 		_isWaitingChoice = true;
 		_lastNavigateDirection = 0;
 		_optionSelectionBufferTimer = Time.unscaledTime + OptionSelectionBuffer;
 
-		// 2. Spawn option buttons with none highlighted initially (mouse hover or W/S will highlight)
-		_dialogueOptionController.CreateButtons(_currentDialogueNode.dialogueOptions, HandleOptionSelected);
-
+		// 3. Ensure no DialogueOptions are pre-selected
 		if (EventSystem.current != null)
 			EventSystem.current.SetSelectedGameObject(null);
 	}
@@ -234,19 +240,19 @@ public class DialogueManager : MonoBehaviour
 		if (_dialogueOptionController == null || EventSystem.current == null)
 			return;
 
-		int buttonCount = _dialogueOptionController.ButtonCount;
+		int buttonCount = _dialogueOptionController.DialogueOptionCount;
 		if (buttonCount == 0)
 			return;
 
 		// 1. Look up the currently highlighted option index (-1 if nothing is selected yet)
-		int currentIndex = _dialogueOptionController.GetButtonIndex(EventSystem.current.currentSelectedGameObject);
+		int currentIndex = _dialogueOptionController.GetDialogueOptionIndex(EventSystem.current.currentSelectedGameObject);
 
 		// 2. Pick the first option on S/Down or last on W/Up when nothing is selected; otherwise wrap around
 		int nextIndex = currentIndex < 0
 			? (direction > 0 ? 0 : buttonCount - 1)
 			: (currentIndex + direction + buttonCount)%buttonCount;
 
-		GameObject nextButton = _dialogueOptionController.GetButton(nextIndex);
+		GameObject nextButton = _dialogueOptionController.GetDialogueOptionByIndex(nextIndex);
 		if (nextButton != null)
 			EventSystem.current.SetSelectedGameObject(nextButton);
 	}
@@ -258,19 +264,19 @@ public class DialogueManager : MonoBehaviour
 		// 1. Leave choice-wait mode and clear option buttons
 		_isWaitingChoice = false;
 		_lastNavigateDirection = 0;
-		_dialogueOptionController?.ClearOptions();
+		_dialogueOptionController?.ClearDialogueOptions();
 
 		// 2. Execute option actions while CurrentSpeaker is still valid (e.g., opening a shop)
-		if (selectedOption.optionEvents != null)
+		if (selectedOption.OptionEvents != null)
 		{
-			foreach (DialogueAction optionEvent in selectedOption.optionEvents)
+			foreach (DialogueAction optionEvent in selectedOption.OptionEvents)
 				optionEvent?.Execute();
 		}
 
 		// 3. Branch to the target dialogue node if one is linked
-		if (!string.IsNullOrEmpty(selectedOption.targetNodeID) && _currentDialogueGroup != null)
+		if (!string.IsNullOrEmpty(selectedOption.TargetNodeID) && _currentDialogueGroup != null)
 		{
-			DialogueNode nextNode = _currentDialogueGroup.GetNodeByID(selectedOption.targetNodeID);
+			DialogueNode nextNode = _currentDialogueGroup.GetNodeByID(selectedOption.TargetNodeID);
 			if (nextNode != null)
 			{
 				_currentDialogueNode = nextNode;
@@ -279,7 +285,7 @@ public class DialogueManager : MonoBehaviour
 				return;
 			}
 
-			Debug.LogError($"DialogueManager: Could not find node with ID '{selectedOption.targetNodeID}'.");
+			Debug.LogError($"DialogueManager: Could not find node with ID '{selectedOption.TargetNodeID}'.");
 		}
 
 		// 4. Close the dialogue session if there is no valid next node
@@ -306,16 +312,24 @@ public class DialogueManager : MonoBehaviour
 
 	private void ResetDialogueState()
 	{
+		ISpeaker endedSpeaker = _currentSpeaker;
+
+		// Reset state variables
 		_currentLineIndex = 0;
 		_currentDialogueGroup = null;
 		_currentDialogueNode = null;
 		_isWaitingChoice = false;
 		_lastNavigateDirection = 0;
-		_dialogueOptionController?.ClearOptions();
+		_dialogueOptionController?.ClearDialogueOptions();
 		_currentSpeaker = null;
 
 		if (_flushPostDialogueRoutine == null && _postDialogueActions.Count > 0 && isActiveAndEnabled)
 			_flushPostDialogueRoutine = StartCoroutine(FlushPostDialogueActionsNextFrame());
+
+		// Notify the speaker that Dialogue has ended so it can reevaluate itself (other npcs reevluated themselves earlier via EventBus.OnGameFlagChanged).
+		// Only the speaker is deffered to prevent walking away mid-speech.
+		if (endedSpeaker != null)
+			OnDialogueEnded?.Invoke(endedSpeaker);
 	}
 
 	private IEnumerator FlushPostDialogueActionsNextFrame()

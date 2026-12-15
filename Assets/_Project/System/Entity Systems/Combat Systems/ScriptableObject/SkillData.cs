@@ -5,7 +5,7 @@ using UnityEditor;
 #endif
 
 /// <summary>
-/// Static ScriptableObject blueprint defining a skill's base stats, requirements, and effects.
+/// Static ScriptableObject blueprint defining a skill's base stats, RequirementsList, and effects.
 /// Runtime casts and skill-tree modifications operate on cloned SkillDataInstance objects.
 /// </summary>
 [CreateAssetMenu(fileName = "Skill_Data_", menuName = "Skills/Skill Data")]
@@ -57,11 +57,11 @@ public class SkillData : ScriptableObject
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Returns true if all configured requirements for this skill are satisfied by the given context.
+	/// Returns true if all configured RequirementsList for this skill are satisfied by the given context.
 	/// </summary>
 	public bool AreRequirementsMet(GameObject context)
 	{
-		// 1. Skills without requirements are always usable
+		// 1. Skills without RequirementsList are always usable
 		if (RequirementsList == null || RequirementsList.Count == 0) return true;
 
 		// 2. Verify every configured requirement
