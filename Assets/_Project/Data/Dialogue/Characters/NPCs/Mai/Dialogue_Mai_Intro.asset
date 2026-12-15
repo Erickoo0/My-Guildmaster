@@ -44,5 +44,5 @@ MonoBehaviour:
     - rid: 5971589033871016021
       type: {class: RequirementGameFlag, ns: , asm: Assembly-CSharp}
       data:
-        requiredGameFlag: {fileID: 0}
+        requiredGameFlag: {fileID: 11400000, guid: 8476b3b073f455e4e9b09711e25ee428, type: 2}
         requiredState: 0
