@@ -48,7 +48,7 @@ public class DialogueNodeLinkDrawer : PropertyDrawer
 
 		serializedObject.Update();
 
-		SerializedProperty nodesProperty = serializedObject.FindProperty("dialogueNodes");
+		SerializedProperty nodesProperty = serializedObject.FindProperty("_dialogueNodesList");
 		if (nodesProperty == null) return;
 
 		// 1. Search for an existing node with the matching ID
@@ -56,7 +56,7 @@ public class DialogueNodeLinkDrawer : PropertyDrawer
 		for (int i = 0; i < nodesProperty.arraySize; i++)
 		{
 			SerializedProperty nodeProp = nodesProperty.GetArrayElementAtIndex(i);
-			SerializedProperty idProp = nodeProp.FindPropertyRelative("nodeID");
+			SerializedProperty idProp = nodeProp.FindPropertyRelative("NodeID");
 
 			if (idProp != null && idProp.stringValue == targetID)
 			{
@@ -72,20 +72,29 @@ public class DialogueNodeLinkDrawer : PropertyDrawer
 			targetIndex = nodesProperty.arraySize - 1;
 
 			SerializedProperty newNodeProp = nodesProperty.GetArrayElementAtIndex(targetIndex);
-			SerializedProperty newIdProp = newNodeProp.FindPropertyRelative("nodeID");
+			SerializedProperty newIdProp = newNodeProp.FindPropertyRelative("NodeID");
 			if (newIdProp != null) newIdProp.stringValue = targetID;
 
-			SerializedProperty linesProp = newNodeProp.FindPropertyRelative("dialogueLines");
+			SerializedProperty linesProp = newNodeProp.FindPropertyRelative("DialogueLines");
 			if (linesProp != null) linesProp.arraySize = 0;
 
-			SerializedProperty optionsProp = newNodeProp.FindPropertyRelative("dialogueOptions");
+			SerializedProperty optionsProp = newNodeProp.FindPropertyRelative("DialogueOptions");
 			if (optionsProp != null) optionsProp.arraySize = 0;
 
-			SerializedProperty eventsProp = newNodeProp.FindPropertyRelative("nodeEvents");
+			SerializedProperty eventsProp = newNodeProp.FindPropertyRelative("NodeEvents");
 			if (eventsProp != null) eventsProp.arraySize = 0;
 
-			SerializedProperty reqProp = newNodeProp.FindPropertyRelative("requirements");
+			SerializedProperty reqProp = newNodeProp.FindPropertyRelative("RequirementsList");
 			if (reqProp != null) reqProp.arraySize = 0;
+
+			SerializedProperty isEntryProp = newNodeProp.FindPropertyRelative("IsEntryNode");
+			if (isEntryProp != null) isEntryProp.boolValue = false;
+
+			SerializedProperty isImportantProp = newNodeProp.FindPropertyRelative("IsImportant");
+			if (isImportantProp != null) isImportantProp.boolValue = false;
+
+			SerializedProperty weightProp = newNodeProp.FindPropertyRelative("SelectionWeight");
+			if (weightProp != null) weightProp.floatValue = 10f;
 
 			Debug.Log($"[Dialogue System] Created missing node: '{targetID}'");
 		}

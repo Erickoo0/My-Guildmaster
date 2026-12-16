@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 /// <summary>
 /// AI entity pursuit state. Pathfinds toward <see cref="ControllerEntity.CurrentTarget"/>,
-/// transitioning into an available skill state when requirements are met or into
+/// transitioning into an available skill state when RequirementsList are met or into
 /// <see cref="EntityKiteStateBase"/> when the target gets too close.
 /// </summary>
 [Serializable]
@@ -44,7 +44,7 @@ public class EntityChaseState : EntityChaseStateBase
 		Vector2 targetPosition = controller.CurrentTarget.position;
 		float distanceToTarget = Vector2.Distance(currentPosition, targetPosition);
 
-		// 3. Attempt to select a ready skill whose requirements are satisfied
+		// 3. Attempt to select a ready skill whose RequirementsList are satisfied
 		EntitySkillStateBase selectedAttack = controller.SkillController?.GetRandomSkillState();
 
 		if (selectedAttack != null)

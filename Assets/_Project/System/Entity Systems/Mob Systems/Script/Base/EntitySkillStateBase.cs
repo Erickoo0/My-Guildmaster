@@ -181,7 +181,7 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 	}
 
 	/// <summary>
-	/// Returns true if all activation requirements for this skill are currently satisfied.
+	/// Returns true if all activation RequirementsList for this skill are currently satisfied.
 	/// </summary>
 	public bool CheckRequirementsMet(GameObject context) =>
 		SkillDataInstance != null && SkillDataInstance.AreRequirementsMet(context);

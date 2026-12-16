@@ -38,6 +38,14 @@ public class LocationManager : MonoBehaviour, ISaveable
 		Debug.Log($"[LocationManager] Location changed to {CurrentLocation.DisplayName}.");
 	}
 
+	/// <summary>
+	/// Looks up a <see cref="GameLocationSo"/> by its persistent location ID from <see cref="LocationDatabase"/>.
+	/// </summary>
+	public GameLocationSo GetLocationByID(string locationID)
+	{
+		return LocationDatabase != null ? LocationDatabase.GetLocationByID(locationID) : null;
+	}
+
 	#endregion
 
 	#region UNITY_LIFECYCLE

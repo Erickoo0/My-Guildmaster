@@ -59,7 +59,7 @@ public class SkillDataInstance
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Returns true if all configured requirements on the source SkillData are met for the given context.
+	/// Returns true if all configured RequirementsList on the source SkillData are met for the given context.
 	/// </summary>
 	public bool AreRequirementsMet(GameObject context) => _skillDataSource != null && _skillDataSource.AreRequirementsMet(context);
 

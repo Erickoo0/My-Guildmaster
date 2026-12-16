@@ -5,7 +5,7 @@
 public interface IStateOverrider
 {
 	int Priority { get; }
-	bool EvaluateRequirements();
+	bool AreRequirementsMet();
 	DialogueGroup GetDialogueGroup();
 	string[] GetSpeechBubbles();
 }

@@ -27,15 +27,15 @@ public class InteractableDialogue : MonoBehaviour, IInteractable, ISpeaker
 		// 2. Wrap the configured lines in a default "Intro" node
 		DialogueNode tempNode = new DialogueNode
 		{
-			nodeID = "Intro",
-			dialogueLines = _dialogueLines,
-			dialogueOptions = new DialogueOption[0],
-			isImportant = false,
-			selectionWeight = 10f
+			NodeID = "Intro",
+			DialogueLines = _dialogueLines,
+			DialogueOptions = new DialogueOption[0],
+			IsImportant = false,
+			SelectionWeight = 10f
 		};
 
 		// 3. Register the node on the runtime group
-		_runTimeDialogueGroup.DialogueNodes.Add(tempNode);
+		_runTimeDialogueGroup.DialogueNodesList.Add(tempNode);
 	}
 
 	#endregion

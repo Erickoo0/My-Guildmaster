@@ -36,24 +36,24 @@ public abstract class BaseNPCWanderState : State<NPCController>
 		_lastPosition = controller.transform.position;
 
 		// 2. Resolve target POI IDs through the global POIRegistry
-		_poiList = POIRegistry.GetPOIByIDs(GetPOITargetIDs());
+		_poiList = POIRegistry.GetPOIByIDs(GetTargetPOIList());
 
 		// 3. Enable pathfinding and pick a destination if valid POIs exist; otherwise stay idle in place
 		if (_poiList.Count > 0)
 		{
-			if (controller.aiLerp != null)
+			if (controller.AiLerp != null)
 			{
-				controller.aiLerp.canSearch = true;
-				controller.aiLerp.canMove = true;
+				controller.AiLerp.canSearch = true;
+				controller.AiLerp.canMove = true;
 			}
 
 			SetNewDestination();
 		} else
 		{
-			if (controller.aiLerp != null)
+			if (controller.AiLerp != null)
 			{
-				controller.aiLerp.canSearch = false;
-				controller.aiLerp.canMove = false;
+				controller.AiLerp.canSearch = false;
+				controller.AiLerp.canMove = false;
 			}
 
 			controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
@@ -65,21 +65,21 @@ public abstract class BaseNPCWanderState : State<NPCController>
 	/// </summary>
 	public override void Update()
 	{
-		if (controller.aiLerp == null) return;
+		if (controller.AiLerp == null) return;
 
 		// 1. Pause wander updates while knocked back or without an active destination
 		if (controller.EntityMover != null && controller.EntityMover.IsKnockedBack) return;
 		if (_selectedPOI == null) return;
 
 		// 2. Trigger arrival handling once A* pathfinding finishes reaching the target
-		if (!controller.aiLerp.pathPending && controller.aiLerp.reachedEndOfPath)
+		if (!controller.AiLerp.pathPending && controller.AiLerp.reachedEndOfPath)
 		{
 			OnReachedDestination();
 			return;
 		}
 
 		// 3. Drive movement animations and monitor for stuck movement
-		controller.EntityAnimator?.SetMoveAnimation(controller.aiLerp.velocity);
+		controller.EntityAnimator?.SetMoveAnimation(controller.AiLerp.velocity);
 		CheckForStuck();
 	}
 
@@ -89,10 +89,10 @@ public abstract class BaseNPCWanderState : State<NPCController>
 	public override void Exit()
 	{
 		// 1. Stop pathfinding and anchor destination to current Position
-		if (controller.aiLerp != null)
+		if (controller.AiLerp != null)
 		{
-			controller.aiLerp.canSearch = false;
-			controller.aiLerp.destination = controller.transform.position;
+			controller.AiLerp.canSearch = false;
+			controller.AiLerp.destination = controller.transform.position;
 		}
 
 		// 2. Clear residual movement input and return animator to idle
@@ -110,7 +110,7 @@ public abstract class BaseNPCWanderState : State<NPCController>
 	/// <summary>
 	/// Returns the list of POI IDs this wander state should target. Overridden by concrete schedule/override states.
 	/// </summary>
-	protected virtual List<string> GetPOITargetIDs() => new List<string>();
+	protected virtual List<string> GetTargetPOIList() => new List<string>();
 
 	/// <summary>
 	/// Selects the next target POI, routes through a transit doorway if in a different <see cref="GameLocationSo"/>,
@@ -133,16 +133,16 @@ public abstract class BaseNPCWanderState : State<NPCController>
 		}
 
 		// 2. Route through the next transit node if the destination is in another location
-		if (controller.currentLocation != null && ultimateDestination.Location != null && controller.currentLocation != ultimateDestination.Location)
+		if (controller.CurrentLocation != null && ultimateDestination.Location != null && controller.CurrentLocation != ultimateDestination.Location)
 		{
-			PointOfInterest transitNode = LocationRouter.GetNextTransitNode(controller.currentLocation, ultimateDestination.Location);
+			PointOfInterest transitNode = LocationRouter.GetNextTransitNode(controller.CurrentLocation, ultimateDestination.Location);
 			if (transitNode != null)
 			{
 				_isMovingToTransit = true;
 				_selectedPOI = transitNode;
 			} else
 			{
-				Debug.LogError($"[{controller.gameObject.name}] is stuck! No route from {controller.currentLocation} to {ultimateDestination.Location}");
+				Debug.LogError($"[{controller.gameObject.name}] is stuck! No route from {controller.CurrentLocation} to {ultimateDestination.Location}");
 				return;
 			}
 		} else
@@ -153,8 +153,8 @@ public abstract class BaseNPCWanderState : State<NPCController>
 		}
 
 		// 3. Send the resolved destination to A* pathfinding
-		controller.aiLerp.destination = _selectedPOI.transform.position;
-		controller.aiLerp.SearchPath();
+		controller.AiLerp.destination = _selectedPOI.transform.position;
+		controller.AiLerp.SearchPath();
 	}
 
 	/// <summary>
@@ -171,14 +171,14 @@ public abstract class BaseNPCWanderState : State<NPCController>
 			PointOfInterest teleportTarget = POIRegistry.GetPOIByID(_selectedPOI.TeleportPOI);
 			if (teleportTarget != null)
 			{
-				controller.aiLerp.Teleport(teleportTarget.transform.position);
+				controller.AiLerp.Teleport(teleportTarget.transform.position);
 
 				// Clear lingering physics velocity after teleporting
-				if (controller._rigidbody2D != null)
-					controller._rigidbody2D.linearVelocity = Vector2.zero;
+				if (controller.Rigidbody2D != null)
+					controller.Rigidbody2D.linearVelocity = Vector2.zero;
 
 				if (teleportTarget.Location != null)
-					controller.currentLocation = teleportTarget.Location;
+					controller.CurrentLocation = teleportTarget.Location;
 				controller.EntityAnimator?.FaceDirection(teleportTarget.lookDirection);
 			} else
 			{
@@ -188,7 +188,7 @@ public abstract class BaseNPCWanderState : State<NPCController>
 		{
 			// 2. For standard non-teleporter POIs, update location and face the configured direction
 			if (_selectedPOI.Location != null)
-				controller.currentLocation = _selectedPOI.Location;
+				controller.CurrentLocation = _selectedPOI.Location;
 			controller.EntityAnimator?.FaceDirection(_selectedPOI.lookDirection);
 		}
 	}

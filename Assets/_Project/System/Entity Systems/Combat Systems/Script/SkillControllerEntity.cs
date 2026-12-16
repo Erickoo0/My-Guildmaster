@@ -16,7 +16,7 @@ public class SkillControllerEntity : SkillControllerBase
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Selects a weighted random skill state whose cooldown and requirements are satisfied, or null if none are ready.
+	/// Selects a weighted random skill state whose cooldown and RequirementsList are satisfied, or null if none are ready.
 	/// </summary>
 	public EntitySkillStateBase GetRandomSkillState()
 	{

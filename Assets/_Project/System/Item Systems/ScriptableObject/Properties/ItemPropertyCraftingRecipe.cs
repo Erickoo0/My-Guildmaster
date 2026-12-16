@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
-/// Defines the resource requirements and crafting duration needed to craft this item.
+/// Defines the resource RequirementsList and crafting duration needed to craft this item.
 /// </summary>
 [Serializable]
 public class ItemPropertyCraftingRecipe : ItemPropertyBase

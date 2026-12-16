@@ -6,5 +6,5 @@ using System.Collections.Generic;
 [Serializable]
 public class NPCWorkState : BaseNPCWorkState
 {
-	protected override List<string> GetPOITargetIDs() => controller.NpcScheduleData.WorkPOIList;
+	protected override List<string> GetTargetPOIList() => controller.NpcScheduleData.WorkPOIList;
 }

@@ -88,7 +88,7 @@ public class NPCScheduleController : MonoBehaviour
 		CurrentScheduledState = nextState;
 
 		// 3. Transition immediately unless an override state currently has control
-		if (!_npcController.IsOverrideState && _npcController.StateMachine.CurrentState != nextState)
+		if (!_npcController.IsInOverrideState && _npcController.StateMachine.CurrentState != nextState)
 		{
 			_npcController.StateMachine.ChangeState(nextState);
 		}
