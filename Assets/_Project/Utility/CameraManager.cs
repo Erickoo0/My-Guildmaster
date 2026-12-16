@@ -2,16 +2,30 @@ using System;
 using Unity.Cinemachine;
 using UnityEngine;
 /// <summary>
-/// Updates the Cinemachine 2D confiner bounds and orthographic zoom whenever the active game location changes.
+/// Updates Cinemachine 2D confiner bounds/zoom on location changes,
+/// and provides APIs for cutscenes to redirect camera tracking targets, toggle confiner bounds,
+/// and trigger camera shake via a <see cref="CinemachineImpulseSource"/>.
 /// </summary>
 public class CameraManager : MonoBehaviour
 {
 	[Header("References")]
 	[SerializeField] private CinemachineConfiner2D _confiner;
 	[SerializeField] private CinemachineCamera _camera;
+	[SerializeField] private CinemachineImpulseSource _impulseSource;
 
 	[Header("Location Bounds")]
 	[SerializeField] private LocationData[] _locationBounds;
+
+	private Transform _defaultFollowTarget;
+
+	public static CameraManager Instance { get; private set; }
+
+	public Vector3 CurrentCameraPosition => _camera != null && _camera.Target.TrackingTarget != null
+		? _camera.Target.TrackingTarget.transform.position
+		: (_camera != null ? _camera.transform.position : Vector3.zero);
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStatics() => Instance = null;
 
 	#region EVENT_HANDLERS
 
@@ -70,7 +84,24 @@ public class CameraManager : MonoBehaviour
 		public float ZoomLevel = 10f;
 	}
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
+
+	private void Awake()
+	{
+		if (Instance != null && Instance != this)
+		{
+			Destroy(this);
+			return;
+		}
+
+		Instance = this;
+
+		if (_impulseSource == null)
+			_impulseSource = GetComponent<CinemachineImpulseSource>();
+
+		if (_camera != null)
+			_defaultFollowTarget = _camera.Target.TrackingTarget;
+	}
 
 	private void Start()
 	{
@@ -85,6 +116,65 @@ public class CameraManager : MonoBehaviour
 	{
 		if (LocationManager.Instance != null)
 			LocationManager.Instance.OnLocationChanged -= HandleLocationChanged;
+	}
+
+	private void OnDestroy()
+	{
+		if (Instance == this)
+			Instance = null;
+	}
+
+	#endregion
+
+	#region PUBLIC_API
+
+	public void SetFollowTarget(Transform target)
+	{
+		if (_camera == null || target == null)
+			return;
+
+		_camera.Target.TrackingTarget = target;
+	}
+
+	public void ResetFollowTargetToPlayer()
+	{
+		if (_camera == null)
+			return;
+
+		if (_defaultFollowTarget == null)
+		{
+			GameObject player = GameObject.FindGameObjectWithTag("Player");
+			if (player != null)
+				_defaultFollowTarget = player.transform;
+		}
+
+		if (_defaultFollowTarget != null)
+			_camera.Target.TrackingTarget = _defaultFollowTarget;
+
+		SetConfinerEnabled(true);
+	}
+
+	/// <summary>
+	/// Enables or disables the Cinemachine 2D confiner (useful for cross-zone cutscene camera pans).
+	/// </summary>
+	public void SetConfinerEnabled(bool enabled)
+	{
+		if (_confiner == null)
+			return;
+
+		_confiner.enabled = enabled;
+		if (enabled)
+			_confiner.InvalidateBoundingShapeCache();
+	}
+
+	public void ShakeCamera(float intensity = 1f)
+	{
+		float clampedIntensity = Mathf.Max(0f, intensity);
+		if (clampedIntensity <= 0f)
+			return;
+
+		if (_impulseSource != null)
+			_impulseSource.GenerateImpulse(clampedIntensity);
 	}
 
 	#endregion

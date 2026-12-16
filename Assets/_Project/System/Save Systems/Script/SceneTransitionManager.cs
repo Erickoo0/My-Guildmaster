@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -10,10 +11,17 @@ public class SceneTransitionManager : MonoBehaviour
 
 	public bool IsTransitioning { get; private set; }
 
+	/// <summary>
+	/// Invoked right after SaveManager.NewGame() while the screen is still black.
+	/// Returns true if a subscriber (CutsceneManager) started an introcutscene and will handle FadeIn() itself.
+	/// </summary>
+	public static event Func<bool> OnNewGameReadyBeforeFadeIn;
+
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 	private static void ResetStatics()
 	{
 		Instance = null;
+		OnNewGameReadyBeforeFadeIn = null;
 	}
 
 	#region HELPERS
@@ -57,8 +65,23 @@ public class SceneTransitionManager : MonoBehaviour
 				SaveManager.Instance.LoadGame();
 		}
 
-		// 6. Fade into the newly loaded scene
-		if (FadeController.Instance != null)
+		// 6. Let a New Game Intro cutscene take over before FadeIn()
+		bool fadeHandledByCutscene = false;
+		if (applySaveAction && isNewGame && OnNewGameReadyBeforeFadeIn != null)
+		{
+			Delegate[] listeners = OnNewGameReadyBeforeFadeIn.GetInvocationList();
+			for (int i = 0; i < listeners.Length; i++)
+			{
+				if (listeners[i] is Func<bool> handler && handler.Invoke())
+				{
+					fadeHandledByCutscene = true;
+					break;
+				}
+			}
+		}
+
+		// 7. Fade into the newly loaded scene unless a cutscene took ownership of fading in
+		if (!fadeHandledByCutscene && FadeController.Instance != null)
 			yield return FadeController.Instance.FadeIn();
 
 		IsTransitioning = false;

@@ -7,6 +7,11 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 // Required for AdvancedDropdown
 
+/// <summary>
+/// Property drawer for <see cref="HierarchySelectorAttribute"/> that displays a searchable dropdown
+/// of scene objects matching the target type. Now resolves <see cref="ControllerBase.GetTargetID"/> for NPCs/entities
+/// in addition to <see cref="PointOfInterest.ID"/> so cutscene steps can pick NPCs without manual string typing.
+/// </summary>
 [CustomPropertyDrawer(typeof(HierarchySelectorAttribute))]
 public class HierarchySelectorDrawer : PropertyDrawer
 {
@@ -32,9 +37,18 @@ public class HierarchySelectorDrawer : PropertyDrawer
 
 			Object[] foundObjects = Object.FindObjectsByType(typeToFind, FindObjectsInactive.Include, FindObjectsSortMode.None);
 
-			// 2. Prefer PointOfInterest.ID when selecting POIs so runtime POIRegistry lookups never diverge from GameObject names
+			// 2. Prefer PointOfInterest.ID for POIs and ControllerBase.GetTargetID() for NPCs/entities
 			List<string> objectIdentifiers = foundObjects
-				.Select(obj => obj is PointOfInterest poi && !string.IsNullOrEmpty(poi.ID) ? poi.ID : obj.name)
+				.Select(obj =>
+				{
+					if (obj is PointOfInterest poi && !string.IsNullOrEmpty(poi.ID))
+						return poi.ID;
+
+					if (obj is ControllerBase controller && !string.IsNullOrEmpty(controller.GetTargetID()))
+						return controller.GetTargetID();
+
+					return obj.name;
+				})
 				.Where(id => !string.IsNullOrWhiteSpace(id))
 				.OrderBy(id => id)
 				.Distinct()
