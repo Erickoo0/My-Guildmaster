@@ -1,0 +1,107 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 964fbb35fd1f2c146b584e2b2ffb69d9, type: 3}
+  m_Name: Cutscene_Boat_Intro
+  m_EditorClassIdentifier: Assembly-CSharp::CutsceneSequenceSo
+  _cutsceneName: Boat Intro
+  _hideHud: 1
+  _pauseWorldTime: 1
+  _completionFlag: {fileID: 0}
+  _completionFlagSetState: 0
+  _cutsceneStepsList:
+  - rid: 3808553646753054804
+  - rid: 3808553646753054805
+  - rid: 3808553646753054806
+  - rid: 3808553646753054807
+  - rid: 3808553646753054808
+  - rid: 3808553646753054833
+  - rid: 3808553646753054810
+  - rid: 3808553646753054811
+  - rid: 3808553646753054812
+  - rid: 3808553646753054813
+  - rid: 3808553646753054814
+  - rid: 3808553646753054815
+  - rid: 3808553646753054816
+  references:
+    version: 2
+    RefIds:
+    - rid: 3808553646753054804
+      type: {class: CutsceneStepTeleportPlayer, ns: , asm: Assembly-CSharp}
+      data:
+        _targetPOI: POI_Boat_Middle
+        _updateLocation: 1
+    - rid: 3808553646753054805
+      type: {class: CutsceneStepTeleportNpc, ns: , asm: Assembly-CSharp}
+      data:
+        _npcEntityID: Npc_Felix
+        _targetPOI: POI_Scene_FelixSpot
+        _holdInPlaceUntilCutsceneEnds: 1
+    - rid: 3808553646753054806
+      type: {class: CutsceneStepWait, ns: , asm: Assembly-CSharp}
+      data:
+        _duration: 0.15
+    - rid: 3808553646753054807
+      type: {class: CutsceneStepFade, ns: , asm: Assembly-CSharp}
+      data:
+        _action: 1
+        _durationOverride: 0.8
+    - rid: 3808553646753054808
+      type: {class: CutsceneStepMovePlayer, ns: , asm: Assembly-CSharp}
+      data:
+        _targetPOI: POI_Scene_TalkToFelix
+        _arrivalDistance: 0.15
+        _maxDuration: 6
+        _updateLocationOnArrival: 1
+    - rid: 3808553646753054810
+      type: {class: CutsceneStepWait, ns: , asm: Assembly-CSharp}
+      data:
+        _duration: 0.25
+    - rid: 3808553646753054811
+      type: {class: CutsceneStepNpcSpeechBubble, ns: , asm: Assembly-CSharp}
+      data:
+        _npcEntityID: Npc_Felix
+        _line: Hi friend, excited to start your new life in SpellHarbor?
+        _duration: 3.5
+        _waitForCompletion: 1
+    - rid: 3808553646753054812
+      type: {class: CutsceneStepWait, ns: , asm: Assembly-CSharp}
+      data:
+        _duration: 0.25
+    - rid: 3808553646753054813
+      type: {class: CutsceneStepNpcSpeechBubble, ns: , asm: Assembly-CSharp}
+      data:
+        _npcEntityID: Npc_Felix
+        _line: I've been waiting a long time to come here.
+        _duration: 3.5
+        _waitForCompletion: 1
+    - rid: 3808553646753054814
+      type: {class: CutsceneStepWait, ns: , asm: Assembly-CSharp}
+      data:
+        _duration: 0.25
+    - rid: 3808553646753054815
+      type: {class: CutsceneStepNpcSpeechBubble, ns: , asm: Assembly-CSharp}
+      data:
+        _npcEntityID: Npc_Felix
+        _line: I'm going to become a powerful wizard and join the Lioness Guild one
+          day.
+        _duration: 3.5
+        _waitForCompletion: 1
+    - rid: 3808553646753054816
+      type: {class: CutsceneStepWait, ns: , asm: Assembly-CSharp}
+      data:
+        _duration: 0.25
+    - rid: 3808553646753054833
+      type: {class: CutsceneStepNpcFaceDirection, ns: , asm: Assembly-CSharp}
+      data:
+        _npcEntityID: Npc_Felix
+        _facePlayer: 1
+        _facingDirection: 3

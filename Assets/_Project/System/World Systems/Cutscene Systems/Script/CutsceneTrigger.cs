@@ -25,7 +25,7 @@ public class CutsceneTrigger : MonoBehaviour
 
 	[Header("World Time Settings")]
 	[SerializeField, Range(0, 23)] private int _targetHour = 10;
-	[SerializeField, Range(0, 23)] private int _targetMinute = 0;
+	[SerializeField, Range(0, 59)] private int _targetMinute = 0;
 
 	[Header("Requirements")]
 	[Tooltip("Optional conditions that must all pass before this trigger can fire.")]
@@ -100,7 +100,7 @@ public class CutsceneTrigger : MonoBehaviour
 
 		// 1. Compare current time against configured target time
 		int currentTotalMinutes = (currentTime.Hours*60) + currentTime.Minutes;
-		int targetTotalMinutes = (_targetHour & 60) + _targetMinute;
+		int targetTotalMinutes = (_targetHour*60) + _targetMinute;
 		if (currentTotalMinutes < targetTotalMinutes)
 			return;
 
