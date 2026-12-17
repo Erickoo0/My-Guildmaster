@@ -19,6 +19,7 @@ public class WorldTime : MonoBehaviour, ISaveable
 	private float _minuteAccumulator;
 	public static TimeSpan CurrentWorldTime { get; private set; }
 	public static bool HasInitializedTime { get; private set; }
+	public static bool IsTimePaused { get; private set; }
 
 	public int LoadPriority => 0;
 
@@ -27,21 +28,10 @@ public class WorldTime : MonoBehaviour, ISaveable
 	{
 		CurrentWorldTime = TimeSpan.Zero;
 		HasInitializedTime = false;
+		IsTimePaused = false;
 	}
 
-	#region PUBLIC_API
-
-	/// <summary>
-	/// Returns the normalized [0, 1) time-of-day preview percentage for Editor lighting previews.
-	/// </summary>
-	public float GetPreviewPercent()
-	{
-		return startHour/24f;
-	}
-
-	#endregion
-
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -55,7 +45,8 @@ public class WorldTime : MonoBehaviour, ISaveable
 
 	private void Update()
 	{
-		if (PauseManager.IsGamePaused || dayLength <= 0f) return;
+		if (PauseManager.IsGamePaused || IsTimePaused || dayLength <= 0f)
+			return;
 
 		// Convert elapsed real seconds into in-game minutes
 		float gameMinutesPassed = Time.deltaTime*(WorldTimeConstants.MinutesInDay/dayLength);
@@ -76,6 +67,7 @@ public class WorldTime : MonoBehaviour, ISaveable
 	private void OnDestroy()
 	{
 		HasInitializedTime = false;
+		IsTimePaused = false;
 	}
 
 #if UNITY_EDITOR
@@ -95,6 +87,20 @@ public class WorldTime : MonoBehaviour, ISaveable
 		}
 	}
 #endif
+
+	#endregion
+
+	#region PUBLIC_API
+
+	public static void SetTimePaused(bool isPaused) => IsTimePaused = isPaused;
+
+	/// <summary>
+	/// Returns the normalized [0, 1) time-of-day preview percentage for Editor lighting previews.
+	/// </summary>
+	public float GetPreviewPercent()
+	{
+		return startHour/24f;
+	}
 
 	#endregion
 

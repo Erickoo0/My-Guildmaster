@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LocationDatabase
   GameLocations:
   - {fileID: 11400000, guid: e5dcfee12bc9c374d940a112c9b3d3fd, type: 2}
+  - {fileID: 11400000, guid: 1d4c5ca885f93764aa6c10043d6ff93e, type: 2}
   - {fileID: 11400000, guid: e9464fcf3a3aad04d9c69aa3894d893b, type: 2}
   - {fileID: 11400000, guid: 48ee74d7a730ecd45a360654f1e524ac, type: 2}
   - {fileID: 11400000, guid: 1502ccbc7dadd42438b7e489f126383a, type: 2}

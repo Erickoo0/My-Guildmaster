@@ -20,6 +20,10 @@ public class UIManager : MonoBehaviour
 		if (!context.performed)
 			return;
 
+		// Ignore ESC menu / close input during active cutscenes
+		if (CutsceneManager.IsPlaying)
+			return;
+
 		PruneDestroyedPanels();
 		if (_panelStack.Count > 0)
 			HandleMenuCloseRequest();
@@ -64,24 +68,31 @@ public class UIManager : MonoBehaviour
 		if (menu == null || _panelStack.Contains(menu))
 			return;
 
+		// 2. During cutscenes, only permit DialoguePanel to open, block all other menus
+		if (CutsceneManager.IsPlaying)
+		{
+			GameObject dialoguePanel = DialogueManager.Instance != null ? DialogueManager.Instance.DialoguePanel : null;
+			if (dialoguePanel == null || menu != dialoguePanel)
+				return;
+		}
+
+		// 3. Do not allow other menus to open while the Pause Menu is active
 		GameObject pauseMenuPanel = PauseManager.Instance != null ? PauseManager.Instance.PauseMenuPanel : null;
 		bool isPauseMenu = pauseMenuPanel != null && menu == pauseMenuPanel;
-
-		// 2. Do not allow other menus to open while the Pause Menu is active
 		if (pauseMenuPanel != null && _panelStack.Contains(pauseMenuPanel) && !isPauseMenu)
 			return;
 
-		// 3. Cancel any pending return to Player action map from a menu closed earlier this frame
+		// 4. Cancel any pending return to Player action map from a menu closed earlier this frame
 		CancelPendingActionMapSwitch();
 
-		// 4. If first menu is opening, lock player movement and switch to UI Input Map
+		// 5. If first menu is opening, lock player movement and switch to UI Input Map
 		if (_panelStack.Count == 0)
 		{
 			EventBus.RequestPlayerMovementToggle(false);
 			SwitchCurrentActionMapSafe("UI");
 		}
 
-		// 5. Only pause world simulation when the Pause Menu itself is opened
+		// 6. Only pause world simulation when the Pause Menu itself is opened
 		if (isPauseMenu)
 			PauseManager.SetPause(true);
 
@@ -135,8 +146,8 @@ public class UIManager : MonoBehaviour
 		if (closedMenu != null)
 			EventBus.NotifyMenuClosed(closedMenu);
 
-		// 6. If no menus remain, restore gameplay movement and defer action-map switch to end of frame to avoid ESC bleed-through
-		if (_panelStack.Count <= 0)
+		// 6. If no menus remain And no cutscene owns control, restore gameplay movement and defer action-map switch to end of frame to avoid ESC bleed-through
+		if (_panelStack.Count <= 0 && !CutsceneManager.IsPlaying)
 		{
 			EventBus.RequestPlayerMovementToggle(true);
 			PauseManager.SetPause(false);
@@ -195,7 +206,7 @@ public class UIManager : MonoBehaviour
 
 		// Re-verify no menu reopened before the end of the frame
 		PruneDestroyedPanels();
-		if (_panelStack.Count == 0)
+		if (_panelStack.Count == 0 && !CutsceneManager.IsPlaying)
 			SwitchCurrentActionMapSafe(mapName);
 	}
 

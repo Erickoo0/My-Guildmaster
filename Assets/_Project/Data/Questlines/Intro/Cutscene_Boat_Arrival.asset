@@ -1,0 +1,81 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 964fbb35fd1f2c146b584e2b2ffb69d9, type: 3}
+  m_Name: Cutscene_Boat_Arrival
+  m_EditorClassIdentifier: Assembly-CSharp::CutsceneSequenceSo
+  _cutsceneName: Boat Arrival
+  _hideHud: 1
+  _pauseWorldTime: 1
+  _completionFlag: {fileID: 0}
+  _completionFlagSetState: 1
+  _cutsceneStepsList:
+  - rid: 3808553646753054817
+  - rid: 3808553646753054818
+  - rid: 3808553646753054819
+  - rid: 3808553646753054820
+  - rid: 3808553646753054822
+  - rid: 3808553646753054823
+  - rid: 3808553646753054824
+  - rid: 3808553646753054825
+  - rid: 3808553646753054826
+  - rid: 3808553646753054827
+  references:
+    version: 2
+    RefIds:
+    - rid: 3808553646753054817
+      type: {class: CutsceneStepPlaySfx, ns: , asm: Assembly-CSharp}
+      data:
+        _soundCue: {fileID: 11400000, guid: 9be625a72bbd7a84f820d8cbc9025d1a, type: 2}
+    - rid: 3808553646753054818
+      type: {class: CutsceneStepCameraShake, ns: , asm: Assembly-CSharp}
+      data:
+        _intensity: 0.4
+    - rid: 3808553646753054819
+      type: {class: CutsceneStepWait, ns: , asm: Assembly-CSharp}
+      data:
+        _duration: 1
+    - rid: 3808553646753054820
+      type: {class: CutsceneStepFade, ns: , asm: Assembly-CSharp}
+      data:
+        _action: 0
+        _durationOverride: 0.8
+    - rid: 3808553646753054822
+      type: {class: CutsceneStepTeleportPlayer, ns: , asm: Assembly-CSharp}
+      data:
+        _targetPOI: POE_Dock_Arrival_1
+        _updateLocation: 1
+    - rid: 3808553646753054823
+      type: {class: CutsceneStepTeleportNpc, ns: , asm: Assembly-CSharp}
+      data:
+        _npcEntityID: Npc_Felix
+        _targetPOI: POE_Dock_Arrival_2
+        _holdInPlaceUntilCutsceneEnds: 1
+    - rid: 3808553646753054824
+      type: {class: CutsceneStepTeleportNpc, ns: , asm: Assembly-CSharp}
+      data:
+        _npcEntityID: Npc_Edwin
+        _targetPOI: POE_Dock_Loading_Point1
+        _holdInPlaceUntilCutsceneEnds: 1
+    - rid: 3808553646753054825
+      type: {class: CutsceneStepSetGameFlag, ns: , asm: Assembly-CSharp}
+      data:
+        _flag: {fileID: 11400000, guid: bafc9cbf2b68328429d04ec05381d859, type: 2}
+        _state: 1
+    - rid: 3808553646753054826
+      type: {class: CutsceneStepWait, ns: , asm: Assembly-CSharp}
+      data:
+        _duration: 0.2
+    - rid: 3808553646753054827
+      type: {class: CutsceneStepFade, ns: , asm: Assembly-CSharp}
+      data:
+        _action: 1
+        _durationOverride: 0.8

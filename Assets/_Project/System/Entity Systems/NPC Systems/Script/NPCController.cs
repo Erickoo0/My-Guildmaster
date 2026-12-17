@@ -21,7 +21,7 @@ public class NPCScheduleData
 /// <summary>
 /// Core controller for an NPC entity. Owns movement and state references, current world location,
 /// schedule POI data, reactive/priority-based <see cref="NpcOverrideStateSo"/> evaluation,
-/// mid-dialogue protection, and Save/Load position + location persistence.
+/// mid-dialogue protection, <see cref="NPCRegistry"/> registration, and Save/Load position + location persistence.
 /// </summary>
 public class NPCController : ControllerBase, ISaveable
 {
@@ -46,18 +46,17 @@ public class NPCController : ControllerBase, ISaveable
 	[SerializeField] private bool _saveWorldPosition = true;
 	private DialogueManager _dialogueManager;
 	private float _evaluationTimer;
+	private bool _isCutsceneHeld;
 
 	private Npc _npc;
 	private NPCOverrideState _npcOverrideState;
 	private NPCScheduleController _npcScheduleController;
-
 	public AILerp AiLerp { get; private set; }
 	public Rigidbody2D Rigidbody2D { get; private set; }
 	public IStateOverrider ActiveOverrideState { get; private set; }
 	public bool IsInOverrideState => ActiveOverrideState != null;
 	public bool IsInteractable { get; set; } = true;
 	public IReadOnlyList<NpcOverrideStateSo> OverrideProfiles => _overrideProfiles;
-
 	public bool IsInDialogueWithPlayer
 	{
 		get
@@ -69,6 +68,7 @@ public class NPCController : ControllerBase, ISaveable
 				&& ReferenceEquals(dialogueManager.CurrentSpeaker, _npc);
 		}
 	}
+
 	public int LoadPriority => 40;
 
 	#region UNITY_LIFECYCLE
@@ -103,6 +103,7 @@ public class NPCController : ControllerBase, ISaveable
 
 	private void OnEnable()
 	{
+		NPCRegistry.Register(this);
 		EventBus.OnGameFlagChanged += HandleFlagOrStatChanged;
 		EventBus.OnGameStatChanged += HandleFlagOrStatChanged;
 		EventBus.OnUpdateQuestRequested += HandleQuestsUpdated;
@@ -127,6 +128,8 @@ public class NPCController : ControllerBase, ISaveable
 
 	private void OnDisable()
 	{
+		_isCutsceneHeld = false;
+		NPCRegistry.Unregister(this);
 		EventBus.OnGameFlagChanged -= HandleFlagOrStatChanged;
 		EventBus.OnGameStatChanged -= HandleFlagOrStatChanged;
 		EventBus.OnUpdateQuestRequested -= HandleQuestsUpdated;
@@ -143,7 +146,8 @@ public class NPCController : ControllerBase, ISaveable
 
 	protected override void Update()
 	{
-		if (PauseManager.IsGamePaused) return;
+		// Do nothing if game is paused or in a cutscene
+		if (PauseManager.IsGamePaused || _isCutsceneHeld) return;
 
 		base.Update();
 
@@ -153,6 +157,101 @@ public class NPCController : ControllerBase, ISaveable
 		{
 			EvaluateOverrideStates();
 			_evaluationTimer = 0f;
+		}
+	}
+
+	protected override void FixedUpdate()
+	{
+		// Do nothing (skip physics state ticks) while paused or in cutscene
+		if (PauseManager.IsGamePaused || _isCutsceneHeld)
+			return;
+
+		base.FixedUpdate();
+	}
+
+	#endregion
+
+	#region CUTSCENE_HELPERS
+
+	/// <summary>
+	/// Immediately warps this NPC to <paramref name="targetPOI"/>, clears velocity/animation,
+	/// updates <see cref="CurrentLocation"/>, and faces the POI's configured direction.
+	/// When <paramref name="holdInPlace"/> is true, freezes AI wandering until <see cref="ReleaseCutsceneHold"/> is called.
+	/// </summary>
+	public void TeleportToPOI(PointOfInterest targetPOI, bool holdInPlace = false)
+	{
+		if (targetPOI == null)
+			return;
+
+		// 1. Update Npc location before teleporting so LocationRouter matches new zone
+		if (targetPOI.Location != null)
+			CurrentLocation = targetPOI.Location;
+
+		// 2. Stop active A* movement and warp cleanly to target POI
+		if (AiLerp != null)
+		{
+			AiLerp.canSearch = false;
+			AiLerp.canMove = false;
+			AiLerp.Teleport(targetPOI.transform.position);
+		} else
+		{
+			transform.position = targetPOI.transform.position;
+		}
+
+		if (Rigidbody2D != null)
+			Rigidbody2D.linearVelocity = Vector2.zero;
+
+		// 3. Reset walk animation and orient sprite towards POI's look direction
+		EntityMover?.SetMoveDirection(Vector2.zero);
+		EntityAnimator?.SetMoveAnimation(Vector2.zero);
+		EntityAnimator?.FaceDirection(targetPOI.lookDirection);
+
+		// 4. Freeze AI state ticks until the caller releases the hold
+		if (holdInPlace)
+			_isCutsceneHeld = true;
+	}
+
+	/// <summary>
+	/// Releases a cutscene staging hold, evaluates any override profiles unlocked during the cutscene,
+	/// and cleanly resumes A* navigation from the NPC's current location.
+	/// </summary>
+	public void ReleaseCutsceneHold()
+	{
+		if (!_isCutsceneHeld)
+			return;
+
+		_isCutsceneHeld = false;
+
+		if (StateMachine == null)
+			return;
+
+		// 1. Capture pre-evaluation state so we know whether EvaluateOverrideStates() already entered a new state
+		State previousState = StateMachine.CurrentState;
+		NpcOverrideStateSo previousProfile = IsInOverrideState ? _npcOverrideState.ActiveOverrideProfile : null;
+
+		// 2. Re-evaluate override profiles against any flags or quests modified during the cutscene
+		EvaluateOverrideStates();
+
+		// If EvaluateOverrideStates() has already assigned an override state to the NPC, then we don't need to do anything
+		bool stateChanged = StateMachine.CurrentState != previousState;
+		bool profileChanged = IsInOverrideState && _npcOverrideState.ActiveOverrideProfile != previousProfile;
+		if (stateChanged || profileChanged)
+			return;
+
+		// 3. Re-enter the previous state before NPC entered cutscene so AILerp pathfinding can recalculate and resume cleanly
+
+		// If we were previously in an override state, re-enter it
+		if (IsInOverrideState)
+			StateMachine.ChangeState(_npcOverrideState);
+		else
+		{
+			// Find the scheduled state based on current time and enter it
+			State resumeState = _npcScheduleController != null && _npcScheduleController.CurrentScheduledState != null
+				? _npcScheduleController.CurrentScheduledState
+				: IdleState;
+
+			if (resumeState != null)
+				StateMachine.ChangeState(resumeState);
 		}
 	}
 
@@ -296,7 +395,7 @@ public class NPCController : ControllerBase, ISaveable
 			return;
 
 		// 1. Never switch or cancel an override while in dialogue with the player
-		if (IsInDialogueWithPlayer)
+		if (IsInDialogueWithPlayer || _isCutsceneHeld)
 			return;
 
 		// 2. Find the highest-priority override whose requirements pass (lower Priority number wins)

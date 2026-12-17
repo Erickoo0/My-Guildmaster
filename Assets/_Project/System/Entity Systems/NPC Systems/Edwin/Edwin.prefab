@@ -14,7 +14,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -6023604561836040514, guid: c97aa17d95a1c2b41b1bf599355a5d61, type: 3}
       propertyPath: entityID
-      value: NPC_Edwin
+      value: Npc_Edwin
       objectReference: {fileID: 0}
     - target: {fileID: -6023604561836040514, guid: c97aa17d95a1c2b41b1bf599355a5d61, type: 3}
       propertyPath: currentLocation
@@ -24,6 +24,18 @@ PrefabInstance:
       propertyPath: 'managedReferences[-2]'
       value: 
       objectReference: {fileID: 0}
+    - target: {fileID: -6023604561836040514, guid: c97aa17d95a1c2b41b1bf599355a5d61, type: 3}
+      propertyPath: _overrideProfiles.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -6023604561836040514, guid: c97aa17d95a1c2b41b1bf599355a5d61, type: 3}
+      propertyPath: '_overrideProfiles.Array.data[0]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 186d2e3f013bdbb4785587d7ba75c66b, type: 2}
+    - target: {fileID: -6023604561836040514, guid: c97aa17d95a1c2b41b1bf599355a5d61, type: 3}
+      propertyPath: <CurrentLocation>k__BackingField
+      value: 
+      objectReference: {fileID: 11400000, guid: 2a8b437f85e233c41a9cf932b9fa926b, type: 2}
     - target: {fileID: -6023604561836040514, guid: c97aa17d95a1c2b41b1bf599355a5d61, type: 3}
       propertyPath: dormantOverrideStates.Array.size
       value: 2

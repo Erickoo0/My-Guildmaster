@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc0b380c838ad2c42bf4ee40f95c77a5, type: 3}
+  m_Name: Override_Felix_OnBoat
+  m_EditorClassIdentifier: Assembly-CSharp::NpcOverrideStateSo
+  _overrideStateName: Felix on Boat
+  _priority: 0
+  _requirementsList:
+  - rid: 3808553646753054800
+  _targetPOIList:
+  - POI_Scene_FelixSpot
+  _walkInSequence: 0
+  _disableInteractionWhileMoving: 0
+  _dialogueGroup: {fileID: 11400000, guid: 1c798bbd8deba3f4888fbf30c4fae303, type: 2}
+  _speechBubbleDialogue: []
+  _setFlagOnArrival: 0
+  _arrivalFlag: {fileID: 0}
+  references:
+    version: 2
+    RefIds:
+    - rid: 3808553646753054800
+      type: {class: RequirementGameFlag, ns: , asm: Assembly-CSharp}
+      data:
+        requiredGameFlag: {fileID: 11400000, guid: bafc9cbf2b68328429d04ec05381d859, type: 2}
+        requiredState: 0

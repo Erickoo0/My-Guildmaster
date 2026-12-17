@@ -3,7 +3,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 /// <summary>
 /// Central player controller that routes input events, tracks world mouse Position,
-/// caches core player component references, and manages player state machine transitions.
+/// caches core player component references, and manages player state machine transitions,
+/// and supports scripted cutscene control via <see cref="PlayerCutsceneState"/>.
 /// </summary>
 public class ControllerPlayer : ControllerBase
 {
@@ -25,6 +26,7 @@ public class ControllerPlayer : ControllerBase
 
 	private bool _canMove = true;
 	private Camera _mainCam;
+	private PlayerCutsceneState _playerCutsceneState;
 	private Vector2 _rawInput;
 	private Vector2 _rawMousePosition;
 
@@ -33,32 +35,7 @@ public class ControllerPlayer : ControllerBase
 	public Vector2 MovementInput { get; private set; }
 	public Vector3 WorldMousePosition { get; private set; }
 
-	#region MOVEMENT_CONTROL
-
-	/// <summary>
-	/// Locks or unlocks player movement, clearing active movement/dash inputs when locked
-	/// and restoring any currently held movement keys when unlocked.
-	/// </summary>
-	public void SetCanMove(bool canMove)
-	{
-		_canMove = canMove;
-
-		// 1. Halt active movement and clear buffered inputs when locking movement
-		if (!_canMove)
-		{
-			MovementInput = Vector2.zero;
-			EntityMover?.SetMoveDirection(Vector2.zero);
-			DashInput = false;
-		} else
-		{
-			// 2. Restore any directional keys still held by the player
-			MovementInput = _rawInput;
-		}
-	}
-
-	#endregion
-
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	protected override void Awake()
 	{
@@ -75,6 +52,10 @@ public class ControllerPlayer : ControllerBase
 		MoveState?.Setup(this, StateMachine);
 		DashState?.Setup(this, StateMachine);
 		SitState?.Setup(this, StateMachine);
+
+		// 3. Initialize dedicated runtime cutscene state
+		_playerCutsceneState = new PlayerCutsceneState();
+		_playerCutsceneState.Setup(this, StateMachine);
 	}
 
 	private void OnEnable() => EventBus.OnPlayerMovementToggleRequested += SetCanMove;
@@ -103,6 +84,63 @@ public class ControllerPlayer : ControllerBase
 	}
 
 	private void OnDisable() => EventBus.OnPlayerMovementToggleRequested -= SetCanMove;
+
+	#endregion
+
+	#region MOVEMENT_CONTROL
+
+	/// <summary>
+	/// Locks or unlocks player movement, clearing active movement/dash inputs when locked
+	/// and restoring any currently held movement keys when unlocked.
+	/// </summary>
+	public void SetCanMove(bool canMove)
+	{
+		_canMove = canMove;
+
+		// 1. Halt active movement and clear buffered inputs when locking movement
+		if (!_canMove)
+		{
+			MovementInput = Vector2.zero;
+			EntityMover?.SetMoveDirection(Vector2.zero);
+			DashInput = false;
+		} else
+		{
+			// 2. Restore any directional keys still held by the player
+			MovementInput = _rawInput;
+		}
+	}
+
+	/// <summary>
+	/// Enters <see cref="PlayerCutsceneState"/> and locks player input so cutscenes
+	/// can control walk or animation.
+	/// </summary>
+	public void EnterCutsceneMode()
+	{
+		SetCanMove(false);
+
+		if (_playerCutsceneState != null && StateMachine != null)
+			StateMachine.ChangeState(_playerCutsceneState);
+	}
+
+	/// <summary>
+	/// Exits <see cref="PlayerCutsceneState"/> back to <see cref="IdleState"/> and restores movement controls.
+	/// </summary>
+	public void ExitCutsceneMode()
+	{
+		if (IdleState != null && StateMachine != null)
+			StateMachine.ChangeState(IdleState);
+
+		SetCanMove(true);
+	}
+
+	/// <summary>
+	/// Drives player movement and walk animation directly during an active cutscene.
+	/// </summary>
+	public void SetCutsceneMoveDirection(Vector2 direction)
+	{
+		EntityMover?.SetMoveDirection(direction);
+		EntityAnimator?.SetMoveAnimation(direction);
+	}
 
 	#endregion
 

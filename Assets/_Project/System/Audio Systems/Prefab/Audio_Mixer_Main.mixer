@@ -31,9 +31,9 @@ AudioMixerController:
   m_UpdateMode: 0
   m_ExposedParameters:
   - guid: b2767dba8a9d96d44bdee9b8bc1c355d
-    name: VolumeMaster
-  - guid: 6ac0d1ffc1939314faa5ac9bd7cdc837
     name: VolumeBgm
+  - guid: 6ac0d1ffc1939314faa5ac9bd7cdc837
+    name: VolumeMaster
   - guid: b5b6d70b01faaa64ea517a543ef24c6a
     name: VolumeSfx
   m_AudioMixerGroupViews:

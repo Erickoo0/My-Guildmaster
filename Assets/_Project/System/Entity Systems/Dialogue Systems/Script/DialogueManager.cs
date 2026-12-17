@@ -31,6 +31,7 @@ public class DialogueManager : MonoBehaviour
 	public static DialogueManager Instance { get; private set; }
 	public ISpeaker CurrentSpeaker => _currentSpeaker;
 	public bool IsDialogueActive => _currentDialogueNode != null;
+	public GameObject DialoguePanel => _dialogueUI != null ? _dialogueUI.DialoguePanel : null; // So UIManager can allow cutscene dialogues while blocking other ui
 
 	public event Action<ISpeaker> OnDialogueEnded;
 
