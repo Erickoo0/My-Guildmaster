@@ -42,7 +42,7 @@ public class PauseManager : MonoBehaviour
 		OnPauseStateChanged = null;
 	}
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -93,7 +93,11 @@ public class PauseManager : MonoBehaviour
 	/// </summary>
 	public void TogglePauseMenu(InputAction.CallbackContext context)
 	{
-		if (!context.performed || pauseMenuPanel == null) return;
+		if (!context.performed || pauseMenuPanel == null)
+			return;
+
+		if (CutsceneManager.IsPlaying)
+			return;
 
 		if (!pauseMenuPanel.activeSelf)
 			EventBus.RequestOpenMenu(pauseMenuPanel);

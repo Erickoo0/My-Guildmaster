@@ -1,7 +1,8 @@
 using UnityEngine;
 /// <summary>
 /// Periodically spawns and despawns floating ambient speech bubbles above an <see cref="Npc"/>
-/// using the NPC's schedule-appropriate speech bubble lines.
+/// using the NPC's schedule-appropriate lines, pauses random ambient bubbles during cutscenes,
+/// and exposes <see cref="PlayScriptedBubble"/> for deterministic cutscene speech lines.
 /// </summary>
 public class SpeechBubbleController : MonoBehaviour
 {
@@ -18,6 +19,33 @@ public class SpeechBubbleController : MonoBehaviour
 	private Npc _npc;
 	private float _timer;
 
+	#region PUBLIC_API
+
+	public void PlayScriptedBubble(string line, float duration = 2.5f)
+	{
+		if (speechBubblePrefab == null || string.IsNullOrWhiteSpace(line))
+			return;
+
+		// 1. Remove any currently visible speech bubble before spawning scripted line
+		if (_currentBubble != null)
+		{
+			Destroy(_currentBubble);
+			_currentBubble = null;
+		}
+
+		// 2. Spawn bubble at configured offset and start typing the requested line
+		_currentBubble = Instantiate(speechBubblePrefab, transform.position + spawnOffset, Quaternion.identity, transform);
+
+		TypeWriter typewriter = _currentBubble.GetComponentInChildren<TypeWriter>();
+		if (typewriter != null)
+			typewriter.StartTyping(line);
+
+		// 3. Schedule automatic despawn
+		_timer = Mathf.Max(0.1f, duration);
+	}
+
+	#endregion
+
 	#region UNITY_LIFECYCLE
 
 	private void Start()
@@ -28,15 +56,27 @@ public class SpeechBubbleController : MonoBehaviour
 
 	private void Update()
 	{
-		if (PauseManager.IsGamePaused) return;
+		if (PauseManager.IsGamePaused)
+			return;
 
 		_timer -= Time.deltaTime;
-		if (_timer > 0f) return;
+		if (_timer > 0f)
+			return;
 
 		if (_currentBubble != null)
+		{
 			DespawnBubble();
-		else
+		} else
+		{
+			// Suppress random ambient bubbles from spawning while a cutscene is playing
+			if (CutsceneManager.IsPlaying)
+			{
+				SetRandomWaitTime();
+				return;
+			}
+
 			SpawnBubble();
+		}
 	}
 
 	#endregion
