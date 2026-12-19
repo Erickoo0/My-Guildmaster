@@ -12,7 +12,8 @@ public class EntitySkillStateCast : EntitySkillStateBase
 {
 	protected override void HandleAnimationEvent()
 	{
-		if (HasTriggered || controller == null || SkillDataInstance == null) return;
+		if (HasTriggered || controller == null || SkillDataInstance == null)
+			return;
 
 		Vector3 casterPosition = controller.transform.position;
 		TryUpdateAttackDirection();
@@ -41,8 +42,8 @@ public class EntitySkillStateCast : EntitySkillStateBase
 				effect.Execute(initialCastPayload);
 		}
 
-		// 3. Apply strong-attack recoil if configured
-		if (SkillDataInstance.Animation == AnimationBool.IsAttackingStrong)
+		// 3. Apply recoil on Heavy casts
+		if (SkillDataInstance.AnimationWeight == SkillAnimationWeight.Heavy)
 			controller.EntityMover?.ApplyRecoil(castDirection);
 
 		// 4. Spawn cast VFX flipped toward the target horizontally

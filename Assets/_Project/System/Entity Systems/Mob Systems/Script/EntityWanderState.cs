@@ -4,22 +4,23 @@ using Random = UnityEngine.Random;
 
 /// <summary>
 /// AI entity wandering state. Picks random points within <see cref="ControllerEntity.WanderRadius"/>
-/// around the entity's spawn anchor, includes anti-stuck recovery, and transitions to chase when
-/// a target is spotted.
+/// around the entity's spawn anchor, includes anti-stuck recovery, and transitions to chase or Flee when
+/// a target is acquired.
 /// </summary>
 [Serializable]
 public class EntityWanderState : EntityWanderStateBase
 {
-	private const float PositionCheckInterval = 0.5f;
-	private const float StuckThreshold = 0.1f;
-	private const float StuckTimerMax = 5f;
+	private const float POSITION_CHECK_INTERVAL = 0.5f;
+	private const float STUCK_THRESHOLD = 0.1f;
+	private const float STUCK_TIMER_MAX = 5f;
 
 	private Vector2 _lastPosition;
 	private float _positionCheckTimer;
 	private float _stuckTimer;
 	private Vector2 _targetDestination;
+	private bool _wasKnockedBack;
 
-	#region STATE_LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	public override void Enter()
 	{
@@ -32,24 +33,42 @@ public class EntityWanderState : EntityWanderStateBase
 
 		// 2. Reset anti-stuck tracking timers and pick an initial destination
 		_stuckTimer = 0f;
-		_positionCheckTimer = PositionCheckInterval;
+		_positionCheckTimer = POSITION_CHECK_INTERVAL;
 		_lastPosition = controller.transform.position;
+		_wasKnockedBack = false;
 
 		SetNewDestination();
 	}
 
 	public override void Update()
 	{
-		// 1. Switch to chase immediately if a target is acquired
-		if (controller.CurrentTarget != null && controller.ChaseState != null)
+		// 1. Engage immediately if a target is acquired
+		if (controller.CurrentTarget != null)
 		{
-			stateMachine.ChangeState(controller.ChaseState);
+			State<ControllerEntity> engageState = controller.GetEngageState();
+			if (engageState != null && engageState != this)
+			{
+				stateMachine.ChangeState(engageState);
+				return;
+			}
+		}
+
+		// 2. Yield movement control while knocked back and immediately repath once knockback finishes
+		if (controller.EntityMover != null && controller.EntityMover.IsKnockedBack)
+		{
+			_wasKnockedBack = true;
 			return;
 		}
 
-		// 2. Yield movement control while knocked back
-		if (controller.EntityMover != null && controller.EntityMover.IsKnockedBack)
-			return;
+		if (_wasKnockedBack)
+		{
+			_wasKnockedBack = false;
+			if (controller.AILerp != null)
+			{
+				controller.AILerp.destination = _targetDestination;
+				controller.AILerp.SearchPath();
+			}
+		}
 
 		// 3. Pause in idle once the current wander destination is reached
 		if (controller.AILerp != null && !controller.AILerp.pathPending && controller.AILerp.reachedEndOfPath)
@@ -77,8 +96,8 @@ public class EntityWanderState : EntityWanderStateBase
 		}
 
 		// 2. Zero out rigidbody velocity, movement direction, and walk animation
-		if (controller._rigidBody2D != null)
-			controller._rigidBody2D.linearVelocity = Vector2.zero;
+		if (controller.Rigidbody2D != null)
+			controller.Rigidbody2D.linearVelocity = Vector2.zero;
 
 		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
@@ -103,13 +122,13 @@ public class EntityWanderState : EntityWanderStateBase
 		if (_positionCheckTimer > 0f) return;
 
 		// 1. Accumulate stuck time if the entity moved less than the threshold since the last check
-		if (Vector2.Distance(_lastPosition, controller.transform.position) < StuckThreshold)
-			_stuckTimer += PositionCheckInterval;
+		if (Vector2.Distance(_lastPosition, controller.transform.position) < STUCK_THRESHOLD)
+			_stuckTimer += POSITION_CHECK_INTERVAL;
 		else
 			_stuckTimer = 0f;
 
 		// 2. Pick a fresh wander point if stuck for longer than the maximum tolerance
-		if (_stuckTimer > StuckTimerMax)
+		if (_stuckTimer > STUCK_TIMER_MAX)
 		{
 			Debug.Log($"[{controller.gameObject.name}] stuck while wandering! Resetting path.");
 			_stuckTimer = 0f;
@@ -117,7 +136,7 @@ public class EntityWanderState : EntityWanderStateBase
 		}
 
 		_lastPosition = controller.transform.position;
-		_positionCheckTimer = PositionCheckInterval;
+		_positionCheckTimer = POSITION_CHECK_INTERVAL;
 	}
 
 	#endregion

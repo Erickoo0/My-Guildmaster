@@ -17,7 +17,7 @@ public class EntitySkillStateMelee : EntitySkillStateBase
 	[SerializeField] private float _lungeStoppingDistance = 1.5f;
 
 	private float _currentLungeDelay;
-	private float _deactivateTimer;
+	private float _deactivateTime;
 	private Collider2D _entityCollider;
 	private bool _hasLunged;
 	private bool _hasModifiedExcludeLayers;
@@ -29,7 +29,9 @@ public class EntitySkillStateMelee : EntitySkillStateBase
 
 	protected override void HandleAnimationEvent()
 	{
-		if (HasTriggered || SkillDataInstance == null || _meleeHitbox == null) return;
+		if (HasTriggered || SkillDataInstance == null || _meleeHitbox == null)
+			return;
+
 		HasTriggered = true;
 
 		// 1. Rotate the melee hitbox to face the attack direction
@@ -52,12 +54,12 @@ public class EntitySkillStateMelee : EntitySkillStateBase
 
 		// 4. End lunge momentum and schedule hitbox deactivation
 		controller.EntityMover?.StopMeleeLunge();
-		_deactivateTimer = Time.time + _activeDuration;
+		_deactivateTime = PauseManager.GameplayTime + _activeDuration;
 	}
 
 	#endregion
 
-	#region STATE_LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	public override void Setup(ControllerEntity controller, StateMachine stateMachine)
 	{
@@ -87,7 +89,7 @@ public class EntitySkillStateMelee : EntitySkillStateBase
 
 		// Abort safely if required melee components are missing
 		if (_meleeHitbox == null || _entityCollider == null)
-			stateMachine.ChangeState(controller.IdleState);
+			stateMachine.ChangeState(controller.GetPostActionState());
 	}
 
 	public override void Update()
@@ -129,7 +131,7 @@ public class EntitySkillStateMelee : EntitySkillStateBase
 		}
 
 		// 3. Deactivate the hitbox once its active swing window expires
-		if (_meleeHitbox != null && _meleeHitbox.EnableHitBox && Time.time >= _deactivateTimer)
+		if (_meleeHitbox != null && _meleeHitbox.EnableHitBox && PauseManager.GameplayTime >= _deactivateTime)
 			_meleeHitbox.EnableHitBox = false;
 	}
 

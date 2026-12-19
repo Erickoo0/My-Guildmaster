@@ -4,22 +4,22 @@ using Random = UnityEngine.Random;
 
 /// <summary>
 /// AI entity idle state. Halts movement for a short random pause, then transitions to
-/// <see cref="EntityWanderStateBase"/> unless a target triggers <see cref="EntityChaseStateBase"/>.
+/// <see cref="EntityWanderStateBase"/> unless a target triggers engagement (Chase or Flee).
 /// </summary>
 [Serializable]
 public class EntityIdleState : EntityIdleStateBase
 {
 	private float _idleTime;
 
-	#region STATE_LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	public override void Enter()
 	{
 		// 1. Stop entity movement, walk animation, and residual physics velocity
 		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
-		if (controller._rigidBody2D != null)
-			controller._rigidBody2D.linearVelocity = Vector2.zero;
+		if (controller.Rigidbody2D != null)
+			controller.Rigidbody2D.linearVelocity = Vector2.zero;
 
 		// 2. Pause AILerp pathfinding while idle
 		if (controller.AILerp != null)
@@ -34,11 +34,15 @@ public class EntityIdleState : EntityIdleStateBase
 
 	public override void Update()
 	{
-		// 1. Chase immediately if a target is present
-		if (controller.CurrentTarget != null && controller.ChaseState != null)
+		// 1. Engage immediately (Chase for Neutral/Aggressive, Flee for Passive) if a target is present
+		if (controller.CurrentTarget != null)
 		{
-			stateMachine.ChangeState(controller.ChaseState);
-			return;
+			State<ControllerEntity> engageState = controller.GetEngageState();
+			if (engageState != null && engageState != this)
+			{
+				stateMachine.ChangeState(engageState);
+				return;
+			}
 		}
 
 		// 2. Wait out the idle timer, then transition to wandering
