@@ -2,34 +2,41 @@ using UnityEngine;
 using UnityEngine.Pool;
 /// <summary>
 /// Manages the object pool and spawning of <see cref="FloatingText"/> combat numbers.
+/// Alternates horizontal drift direction on rapid hits and subtly scales larger hits for readability.
 /// </summary>
 public class FloatingManager : MonoBehaviour
 {
 	[Header("References")]
-	[SerializeField] private FloatingText textPrefab;
+	[SerializeField] private FloatingText _textPrefab;
 
 	[Header("Pool Settings")]
-	[SerializeField, Min(1)] private int defaultPoolSize = 15;
-	[SerializeField, Min(1)] private int maxSize = 50;
+	[SerializeField, Min(1)] private int _defaultPoolSize = 15;
+	[SerializeField, Min(1)] private int _maxPoolSize = 50;
 
 	[Header("Position Settings")]
-	[SerializeField] private float yOffset = 1.5f;
-	[SerializeField] private float xOffset = 0f;
-	[SerializeField] private float randomYRange = 0.2f;
-	[SerializeField] private float randomXRange = 0.5f;
+	[SerializeField] private float _yOffset = 1.5f;
+	[SerializeField] private float _xOffset = 0f;
+	[SerializeField] private float _randomYRange = 0.2f;
+	[SerializeField] private float _randomXRange = 0.5f;
 
 	[Header("Color Settings")]
-	[Tooltip("How much the hue shifts. 0.05 is usually enough for a subtle variation.")]
-	[SerializeField, Range(0f, 0.5f)] private float hueVariation = 0.05f;
+	[SerializeField] private Color damageColor = new Color(1f, 0.36f, 0.32f, 1f);
+	[SerializeField] private Color healColor = new Color(0.36f, 0.90f, 0.48f, 1f);
+	[SerializeField, Range(0f, 0.5f)] private float hueVariation = 0.03f;
+
+	[Header("Emphasis Settings")]
+	[SerializeField, Min(1)] private int _bigHitThreshold = 50;
+	[SerializeField, Range(1f, 1.5f)] private float _bigHitScaleMultiplier = 1.22f;
+	private int _nextDriftSign = 1;
 
 	private IObjectPool<FloatingText> _textPool;
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
-		int safeDefaultCapacity = Mathf.Max(1, defaultPoolSize);
-		int safeMaxSize = Mathf.Max(safeDefaultCapacity, maxSize);
+		int safeDefaultCapacity = Mathf.Max(1, _defaultPoolSize);
+		int safeMaxSize = Mathf.Max(safeDefaultCapacity, _maxPoolSize);
 
 		_textPool = new ObjectPool<FloatingText>(
 			createFunc: CreatePooledItem,
@@ -54,9 +61,13 @@ public class FloatingManager : MonoBehaviour
 
 	#region SPAWNING
 
+	/// <summary>
+	/// Spawns and configures a pooled FloatingText number whenever EventBus.OnFloatingTextRequested fires.
+	/// Flips _nextDriftSign (+1 / -1) on every spawn so rapid multi-hits (e.g., Lightning Orb) fan left and right instead of overlapping.
+	/// </summary>
 	private void HandleFloatingTextRequested(int amount, Vector3 position)
 	{
-		if (textPrefab == null || _textPool == null)
+		if (_textPrefab == null || _textPool == null)
 			return;
 
 		// 1. Acquire a pooled FloatingText instance
@@ -65,15 +76,23 @@ public class FloatingManager : MonoBehaviour
 			return;
 
 		// 2. Apply configured Position and random scatter offsets
-		position.y += yOffset + Random.Range(-randomYRange, randomYRange);
-		position.x += xOffset + Random.Range(-randomXRange, randomXRange);
+		position.y += _yOffset + Random.Range(-_randomYRange, _randomYRange);
+		position.x += _xOffset + Random.Range(-_randomXRange, _randomXRange);
 
 		// 3. Pick base color and apply subtle hue variation
-		Color baseColor = amount >= 0 ? Color.green : Color.red;
+		Color baseColor = amount >= 0 ? healColor : damageColor;
 		Color randomizedColor = GetVariedColor(baseColor);
 
-		// 4. Initialize animation and pool return reference
-		textObject.Initialize(amount, position, randomizedColor, _textPool);
+		// 4. Emphasize larger damage numbers and alternate sideways drift so multi-hits fan cleanly apart
+		float scaleMultiplier = (amount < 0 && Mathf.Abs(amount) >= _bigHitThreshold)
+			? _bigHitScaleMultiplier
+			: 1f;
+
+		float driftDirection = _nextDriftSign*Random.Range(0.55f, 1f);
+		_nextDriftSign *= -1;
+
+		// 5. Initialize animation and pool return reference
+		textObject.Initialize(amount, position, randomizedColor, _textPool, scaleMultiplier, driftDirection);
 	}
 
 	private Color GetVariedColor(Color baseColor)
@@ -93,7 +112,7 @@ public class FloatingManager : MonoBehaviour
 
 	#region POOLING
 
-	private FloatingText CreatePooledItem() => Instantiate(textPrefab, transform);
+	private FloatingText CreatePooledItem() => Instantiate(_textPrefab, transform);
 
 	private void OnTakeFromPool(FloatingText textObject)
 	{
