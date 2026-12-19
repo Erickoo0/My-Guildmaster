@@ -9,12 +9,18 @@ using Object = UnityEngine.Object;
 [Serializable]
 public class EffectSpawnProjectile : Effect
 {
+	// Within this distance of the caster, linear shots use HitDirection for knockback to prevent FirePoint aim inversion.
+	private const float CloseRangeAimThreshold = 1.25f;
+	private const float MinCurvedLandingDistance = 0.75f;
+	// Used to compute linear target points along spread angles
+	private const float DefaultLinearTargetDistance = 20f;
+
 	[Header("Projectile Prefab")]
 	[field: SerializeField] public GameObject Prefab { get; private set; }
 	[field: SerializeField] public float Scale { get; private set; } = 1f;
 
 	[Header("Flight Physics")]
-	[field: SerializeField] public float Speed { get; private set; } = 12f;
+	[field: SerializeField] public float Speed { get; private set; } = 18f;
 	[field: SerializeField] public float Duration { get; private set; } = 3f;
 	[field: SerializeField] public float ProjectileHeight { get; private set; } = 0f;
 	[field: SerializeField] public AnimationCurve ProjectileCurve { get; private set; }
@@ -23,13 +29,13 @@ public class EffectSpawnProjectile : Effect
 	[Tooltip("Number of projectiles to spawn. Rounded to nearest integer at runtime.")]
 	[field: SerializeField] public float ProjectileCount { get; private set; } = 1f;
 	[Tooltip("Total arc spread in degrees. Projectiles are evenly distributed across this arc, centered on the aim direction.")]
-	[field: SerializeField] public float SpreadAngle { get; private set; } = 0f;
+	[field: SerializeField] public float SpreadAngle { get; private set; } = 10f;
 
 	[Header("Barrage Settings")]
 	[Tooltip("How many volleys to shoot in a row.")]
 	[field: SerializeField] public int BarrageCount { get; private set; } = 1;
 	[Tooltip("Time in seconds between each volley in the barrage.")]
-	[field: SerializeField] public float BarrageDelay { get; private set; } = 0.2f;
+	[field: SerializeField] public float BarrageDelay { get; private set; } = 0.35f;
 
 	[Header("Hitbox Settings")]
 	[field: SerializeField] public int MaxEnemiesHit { get; private set; } = 1;
@@ -113,18 +119,32 @@ public class EffectSpawnProjectile : Effect
 	private bool SpawnVolley(EffectPayload effectPayload, FirePoint firePoint, bool isBonusHit)
 	{
 		// Guard against caster destruction mid-barrage
-		if (effectPayload.User == null) return false;
+		if (effectPayload.User == null)
+			return false;
 
-		// 1. Resolve spawn origin from the caster's FirePoint or transform
-		Vector3 spawnPosition = firePoint != null ? firePoint.transform.position : effectPayload.User.transform.position;
+		// 1. Resolve spawn origin from the caster's FirePoint or root transform
+		Vector3 casterPosition = effectPayload.User.transform.position;
+		Vector3 spawnPosition = firePoint != null ? firePoint.transform.position : casterPosition;
 
-		// 2. Compute base aim angle and target travel distance
-		Vector3 baseDirection = (effectPayload.TargetPosition - spawnPosition).normalized;
-		if (baseDirection == Vector3.zero) baseDirection = Vector3.right;
+		// 2. Resolve base direction cleanly without close-range parallax inversion near FirePoint
+		float distanceFromCaster = Vector2.Distance(casterPosition, effectPayload.TargetPosition);
+		bool isCurved = ProjectileHeight > 0f;
+
+		Vector3 baseDirection;
+		if (!isCurved && distanceFromCaster < CloseRangeAimThreshold && effectPayload.HitDirection != Vector2.zero)
+			baseDirection = ((Vector3)effectPayload.HitDirection).normalized;
+		else
+			baseDirection = (effectPayload.TargetPosition - spawnPosition).normalized;
+
+		if (baseDirection == Vector3.zero)
+			baseDirection = effectPayload.HitDirection != Vector2.zero ? (Vector3)effectPayload.HitDirection.normalized : Vector3.right;
+
 		float baseAngle = Mathf.Atan2(baseDirection.y, baseDirection.x)*Mathf.Rad2Deg;
 
-		float distance = Vector3.Distance(spawnPosition, effectPayload.TargetPosition);
-		if (distance < 1f) distance = 100f;
+		// 3. Compute safe target distance for curved landing vs linear projection
+		float targetDistance = isCurved
+			? Mathf.Max(MinCurvedLandingDistance, Vector3.Distance(spawnPosition, effectPayload.TargetPosition))
+			: DefaultLinearTargetDistance;
 
 		// 3. Share one hit-target list across the volley when multi-projectile hits are disabled
 		HashSet<IDamagable> sharedVolleyHitTargets = AllowMultiProjectileHit ? null : new HashSet<IDamagable>();
@@ -146,7 +166,7 @@ public class EffectSpawnProjectile : Effect
 				Mathf.Sin(projectileAngleDeg*Mathf.Deg2Rad),
 				0f
 				).normalized;
-			Vector3 rotatedTargetPosition = spawnPosition + projectileDirection*distance;
+			Vector3 rotatedTargetPosition = spawnPosition + projectileDirection*targetDistance;
 
 			// When multi-projectile hits are enabled, non-center projectiles bypass invulnerability frames
 			// while the center projectile triggers standard hit feedback

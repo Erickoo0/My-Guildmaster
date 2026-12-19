@@ -16,7 +16,9 @@ public class SkillData : ScriptableObject
 	public string Name;
 	public Sprite Icon;
 	public GameObject Prefab;
-	public AnimationBool Animation;
+
+	[Header("Animation")]
+	public SkillAnimationWeight AnimationWeight = SkillAnimationWeight.Light;
 
 	[Header("Base Stats")]
 	public float DamageBase = 0f;
@@ -26,8 +28,13 @@ public class SkillData : ScriptableObject
 	public float MpCostBase = 0f; // Not needed for enemies
 	public float CastTimeBase = 1f;
 
-	[Header("Game Feel Settings")]
+	[Header("Casting Modifiers")]
 	public bool CastBarDisplay = true;
+	[Tooltip("Movement speed ratio allowed while casting.")]
+	[Range(0f, 1f)] public float CastMoveSpeedMultiplierBase = 0f;
+	public bool IsUninterruptibleBase = false;
+
+	[Header("Game Feel Settings")]
 	public SoundCueSo SoundEffect;
 
 	[Header("Behavior Settings")]
@@ -37,9 +44,7 @@ public class SkillData : ScriptableObject
 	[Header("Selection Settings")]
 	public float SelectionWeight = 10f;
 
-	public int AnimationTag => Animator.StringToHash(Animation.ToString());
-
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 #if UNITY_EDITOR
 	protected void OnValidate()
@@ -62,7 +67,8 @@ public class SkillData : ScriptableObject
 	public bool AreRequirementsMet(GameObject context)
 	{
 		// 1. Skills without RequirementsList are always usable
-		if (RequirementsList == null || RequirementsList.Count == 0) return true;
+		if (RequirementsList == null || RequirementsList.Count == 0)
+			return true;
 
 		// 2. Verify every configured requirement
 		foreach (Requirement requirement in RequirementsList)
@@ -100,6 +106,12 @@ public class SkillData : ScriptableObject
 			},
 			{
 				SkillStat.DisplayCastBar, CastBarDisplay ? 1f : 0f
+			},
+			{
+				SkillStat.CastMoveSpeedMultiplier, CastMoveSpeedMultiplierBase
+			},
+			{
+				SkillStat.Uninterruptible, IsUninterruptibleBase ? 1f : 0f
 			}
 		};
 
@@ -119,13 +131,4 @@ public class SkillData : ScriptableObject
 	}
 
 	#endregion
-}
-
-/// <summary>
-/// Animator boolean parameter played while executing a skill.
-/// </summary>
-public enum AnimationBool
-{
-	IsAttacking,
-	IsAttackingStrong
 }

@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 /// <summary>
 /// Standard player locomotion state. Drives movement and walk animation from player input,
-/// returning to idle when input stops or transitioning to dash when requested.
+/// returning to idle when input stops or transitioning to dash when requested/buffered.
 /// </summary>
 [Serializable]
 public class PlayerMoveState : State<ControllerPlayer>
@@ -18,12 +18,15 @@ public class PlayerMoveState : State<ControllerPlayer>
 			return;
 		}
 
-		// 2. Apply movement direction and update walk animation
+		// 2. Transition into a dash if dash input is buffered and off cooldown
+		if (controller.CanStartDash())
+		{
+			stateMachine.ChangeState(controller.DashState);
+			return;
+		}
+
+		// 3. Apply movement direction and update walk animation
 		controller.EntityMover?.SetMoveDirection(input);
 		controller.EntityAnimator?.SetMoveAnimation(input);
-
-		// 3. Transition into a dash if dash input was buffered
-		if (controller.DashInput)
-			stateMachine.ChangeState(controller.DashState);
 	}
 }

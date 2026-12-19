@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
-/// Controls entity Animator parameters (movement, facing, sitting, spell/attack actions)
+/// Controls entity Animator parameters (movement, facing, sitting, and weight-based attack actions)
 /// and relays animation timeline events to active states.
+/// Supports graceful parameter fallback so simpler controllers (e.g., Melee / 2Frame) do not need
+/// separate Light/Medium/Heavy states unless desired.
 /// </summary>
 [RequireComponent(typeof(Animator))]
 public class EntityAnimator : MonoBehaviour, IFaceable
@@ -20,27 +23,41 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	private static readonly int _runMultiHash = Animator.StringToHash("RunMulti");
 	private static readonly int _attackMultiHash = Animator.StringToHash("AttackMulti");
 
-	[HideInInspector] public Animator animator;
+	// Standardized weight-based attack parameters
+	private static readonly int _isAttackLightHash = Animator.StringToHash("IsAttackLight");
+	private static readonly int _isAttackMediumHash = Animator.StringToHash("IsAttackMedium");
+	private static readonly int _isAttackHeavyHash = Animator.StringToHash("IsAttackHeavy");
+
+	// Legacy fallbacks so existing AnimatorControllers keep working smoothly while migrating
+	private static readonly int _legacyAttackHash = Animator.StringToHash("IsAttacking");
+	private static readonly int _legacyAttackStrongHash = Animator.StringToHash("IsAttackingStrong");
+
+	[HideInInspector] public Animator Animator;
 
 	[Header("Animation Speed Settings")]
 	[SerializeField] private float IdleSpeedMultiplier = 1f;
 	[SerializeField] private float RunSpeedMultiplier = 1f;
 	[SerializeField] private float AttackSpeedMultiplier = 1f;
 
+	private readonly HashSet<int> _availableParamHashes = new HashSet<int>();
 	private int _currentActionBoolHash;
 	private bool _isAnimatorPaused;
 	private bool _isEventRequested;
 	private float _prePauseAnimatorSpeed = 1f;
 
+	public bool IsAttackAnimationActive =>
+		Animator != null && _currentActionBoolHash != 0 && Animator.GetBool(_currentActionBoolHash);
+
 	public event Action OnAnimationEventRequested;
 	public event Action OnAnimationFinished;
 	public event Action OnAnimationCanceled;
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
-		animator = GetComponent<Animator>();
+		Animator = GetComponent<Animator>();
+		CacheAvailableParameters();
 		ApplySpeedMultipliers();
 	}
 
@@ -69,11 +86,11 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	/// </summary>
 	public void ApplySpeedMultipliers()
 	{
-		if (animator == null) return;
+		if (Animator == null) return;
 
-		animator.SetFloat(_idleMultiHash, IdleSpeedMultiplier);
-		animator.SetFloat(_runMultiHash, RunSpeedMultiplier);
-		animator.SetFloat(_attackMultiHash, AttackSpeedMultiplier);
+		if (HasParameter(_idleMultiHash)) Animator.SetFloat(_idleMultiHash, IdleSpeedMultiplier);
+		if (HasParameter(_runMultiHash)) Animator.SetFloat(_runMultiHash, RunSpeedMultiplier);
+		if (HasParameter(_attackMultiHash)) Animator.SetFloat(_attackMultiHash, AttackSpeedMultiplier);
 	}
 
 	/// <summary>
@@ -87,26 +104,53 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 		ApplySpeedMultipliers();
 	}
 
+	/// <summary>
+	/// Sets Animator playback speed safely without corrupting stored pause speed while paused.
+	/// </summary>
+	public void SetAnimatorSpeed(float speed)
+	{
+		if (Animator == null)
+			return;
+
+		float safeSpeed = Mathf.Max(0f, speed);
+		if (_isAnimatorPaused)
+			_prePauseAnimatorSpeed = safeSpeed;
+		else
+			Animator.speed = safeSpeed;
+	}
+
 	#endregion
 
 	#region MOVEMENT_AND_FACING
 
 	/// <summary>
 	/// Drives run/idle blend tree parameters from a movement velocity or input vector.
+	/// Pass <paramref name="facingOverride"/> to animate running while facing a target.
 	/// </summary>
-	public void SetMoveAnimation(Vector2 moveDirection)
+	public void SetMoveAnimation(Vector2 moveDirection, Vector2? facingOverride = null)
 	{
-		if (animator == null) return;
+		if (Animator == null)
+			return;
 
 		bool isRunning = moveDirection.sqrMagnitude > (MoveThreshold*MoveThreshold);
-		animator.SetBool(_isRunningHash, isRunning);
+		Animator.SetBool(_isRunningHash, isRunning);
+
+		Vector2 displayDirection = facingOverride.HasValue && facingOverride.Value != Vector2.zero
+			? SnapToCardinal(facingOverride.Value)
+			: moveDirection;
 
 		if (isRunning)
 		{
-			animator.SetFloat(_inputXHash, moveDirection.x);
-			animator.SetFloat(_inputYHash, moveDirection.y);
-			animator.SetFloat(_lastInputXHash, moveDirection.x);
-			animator.SetFloat(_lastInputYHash, moveDirection.y);
+			Animator.SetFloat(_inputXHash, displayDirection.x);
+			Animator.SetFloat(_inputYHash, displayDirection.y);
+			Animator.SetFloat(_lastInputXHash, displayDirection.x);
+			Animator.SetFloat(_lastInputYHash, displayDirection.y);
+		} else if (facingOverride.HasValue && facingOverride.Value != Vector2.zero)
+		{
+			Animator.SetFloat(_inputXHash, displayDirection.x);
+			Animator.SetFloat(_inputYHash, displayDirection.y);
+			Animator.SetFloat(_lastInputXHash, displayDirection.x);
+			Animator.SetFloat(_lastInputYHash, displayDirection.y);
 		}
 	}
 
@@ -124,16 +168,16 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	/// </summary>
 	public void FaceDirection(Vector2 lookDirection)
 	{
-		if (animator == null || lookDirection == Vector2.zero) return;
+		if (Animator == null || lookDirection == Vector2.zero) return;
 
 		// Forcing a direction represents a stationary orientation update
-		animator.SetBool(_isRunningHash, false);
+		Animator.SetBool(_isRunningHash, false);
 
 		Vector2 snappedDirection = SnapToCardinal(lookDirection);
-		animator.SetFloat(_inputXHash, snappedDirection.x);
-		animator.SetFloat(_inputYHash, snappedDirection.y);
-		animator.SetFloat(_lastInputXHash, snappedDirection.x);
-		animator.SetFloat(_lastInputYHash, snappedDirection.y);
+		Animator.SetFloat(_inputXHash, snappedDirection.x);
+		Animator.SetFloat(_inputYHash, snappedDirection.y);
+		Animator.SetFloat(_lastInputXHash, snappedDirection.x);
+		Animator.SetFloat(_lastInputYHash, snappedDirection.y);
 	}
 
 	#endregion
@@ -141,15 +185,52 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	#region ACTION_ANIMATIONS
 
 	/// <summary>
-	/// Activates a spell/attack animation bool parameter and resets the animation event latch.
+	/// Starts the attack animation matching <paramref name="weight"/>, falling back if
+	/// this entity's AnimationController only defines fewer attack tiers.
+	/// Immediately evaluates the transition so clip timing queries return newly entered clip.
 	/// </summary>
-	public void SetSpellAnimation(int boolHash)
+	public void PlayAttackAnimation(SkillAnimationWeight weight)
 	{
-		if (animator == null) return;
+		if (Animator == null)
+			return;
 
-		_currentActionBoolHash = boolHash;
+		// 1. Clear any previously active attack bool before starting a new action
+		if (_currentActionBoolHash != 0)
+			Animator.SetBool(_currentActionBoolHash, false);
+
+		// 2. Resolve the best matching Animator parameter for this weight
+		int targetHash = ResolveAttackParameterHash(weight);
+		if (targetHash == 0)
+		{
+			Debug.LogWarning($"EntityAnimator: No compatible attack bool parameter found on '{gameObject.name}' for weight '{weight}'.");
+			return;
+		}
+
+		// 3. Activate animaiton parameter and force an immediate state transition
+		_currentActionBoolHash = targetHash;
 		_isEventRequested = false;
-		animator.SetBool(_currentActionBoolHash, true);
+		Animator.SetBool(_currentActionBoolHash, true);
+		Animator.Update(0f);
+	}
+
+	/// <summary>
+	/// Stops any active attack animation, restores normal playback speed, and notifies particle listeners.
+	/// </summary>
+	public void StopAttackAnimation()
+	{
+		if (Animator == null)
+			return;
+
+		SetAnimatorSpeed(1f);
+
+		if (_currentActionBoolHash != 0)
+		{
+			Animator.SetBool(_currentActionBoolHash, false);
+			_currentActionBoolHash = 0;
+		}
+
+		Animator.Update(0f);
+		RequestAnimationCancel();
 	}
 
 	/// <summary>
@@ -157,27 +238,25 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	/// </summary>
 	public void SetSitAnimation(bool isSitting)
 	{
-		if (animator == null) return;
+		if (Animator == null || !HasParameter(_isSittingHash))
+			return;
 
 		if (isSitting)
-			animator.SetBool(_isRunningHash, false);
+			Animator.SetBool(_isRunningHash, false);
 
-		animator.SetBool(_isSittingHash, isSitting);
+		Animator.SetBool(_isSittingHash, isSitting);
 	}
 
 	/// <summary>
 	/// Returns the timestamp (in seconds) of the RequestAnimationEvent keyframe on the active clip,
 	/// or falls back to the full clip length if no event keyframe is placed.
-	/// Used by skill states to scale animator speed to match a skill's CastTime.
 	/// </summary>
 	public float GetCurrentClipEventTime()
 	{
-		if (animator == null) return 0f;
+		AnimationClip clip = GetCurrentActiveClip();
+		if (clip == null)
+			return 0f;
 
-		AnimatorClipInfo[] clipInfo = animator.GetCurrentAnimatorClipInfo(0);
-		if (clipInfo.Length == 0 || clipInfo[0].clip == null) return 0f;
-
-		AnimationClip clip = clipInfo[0].clip;
 		foreach (AnimationEvent eventInfo in clip.events)
 		{
 			if (eventInfo.functionName == AnimationEventMethodName)
@@ -186,6 +265,12 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 
 		// Default to full clip length if no event keyframe was placed on the clip timeline
 		return clip.length;
+	}
+
+	public float GetCurrentClipLength()
+	{
+		AnimationClip clip = GetCurrentActiveClip();
+		return clip != null ? clip.length : 0f;
 	}
 
 	#endregion
@@ -197,8 +282,8 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	/// </summary>
 	public void OnAttackAnimationFinished()
 	{
-		if (animator != null && _currentActionBoolHash != 0)
-			animator.SetBool(_currentActionBoolHash, false);
+		if (Animator != null && _currentActionBoolHash != 0)
+			Animator.SetBool(_currentActionBoolHash, false);
 
 		_isEventRequested = false;
 		OnAnimationFinished?.Invoke();
@@ -227,18 +312,74 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 
 	#region PRIVATE_HELPERS
 
+	private void CacheAvailableParameters()
+	{
+		_availableParamHashes.Clear();
+
+		if (Animator == null || Animator.runtimeAnimatorController == null)
+			return;
+
+		// Finds every animation parameter 
+		foreach (AnimatorControllerParameter parameter in Animator.parameters)
+			_availableParamHashes.Add(parameter.nameHash);
+	}
+
+	private bool HasParameter(int paramHash)
+	{
+		return _availableParamHashes.Contains(paramHash);
+	}
+
+	private int ResolveAttackParameterHash(SkillAnimationWeight weight)
+	{
+		// 1. Check standardized weight parameters with graceful fallback to lighter weights and legacy params
+		switch (weight)
+		{
+		case SkillAnimationWeight.Heavy:
+			if (HasParameter(_isAttackHeavyHash)) return _isAttackHeavyHash;
+			if (HasParameter(_legacyAttackStrongHash)) return _legacyAttackStrongHash;
+			if (HasParameter(_isAttackMediumHash)) return _isAttackMediumHash;
+			if (HasParameter(_isAttackLightHash)) return _isAttackLightHash;
+			if (HasParameter(_legacyAttackHash)) return _legacyAttackHash;
+			return 0;
+
+		case SkillAnimationWeight.Medium:
+			if (HasParameter(_isAttackMediumHash)) return _isAttackMediumHash;
+			if (HasParameter(_isAttackLightHash)) return _isAttackLightHash;
+			if (HasParameter(_legacyAttackHash)) return _legacyAttackHash;
+			return 0;
+
+		case SkillAnimationWeight.Light:
+		default:
+			if (HasParameter(_isAttackLightHash)) return _isAttackLightHash;
+			if (HasParameter(_legacyAttackHash)) return _legacyAttackHash;
+			return 0;
+		}
+	}
+
+	private AnimationClip GetCurrentActiveClip()
+	{
+		if (Animator == null)
+			return null;
+
+		AnimatorClipInfo[] clipInfo = Animator.GetCurrentAnimatorClipInfo(0);
+		if (clipInfo.Length == 0 || clipInfo[0].clip == null)
+			return null;
+
+		return clipInfo[0].clip;
+	}
+
 	private void HandlePauseStateChanged(bool isPaused)
 	{
-		if (animator == null) return;
+		if (Animator == null) return;
 
 		if (isPaused && !_isAnimatorPaused)
 		{
-			_prePauseAnimatorSpeed = animator.speed;
-			animator.speed = 0f;
+			_prePauseAnimatorSpeed = Animator.speed;
+			Animator.speed = 0f;
 			_isAnimatorPaused = true;
 		} else if (!isPaused && _isAnimatorPaused)
 		{
-			animator.speed = _prePauseAnimatorSpeed;
+			Animator.speed = _prePauseAnimatorSpeed;
 			_isAnimatorPaused = false;
 		}
 	}

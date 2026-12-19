@@ -2,7 +2,7 @@ using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
 /// <summary>
-/// Central player controller that routes input events, tracks world mouse Position,
+/// Central player controller that routes input events, tracks world mouse Position, manages dash,
 /// caches core player component references, and manages player state machine transitions,
 /// and supports scripted cutscene control via <see cref="PlayerCutsceneState"/>.
 /// </summary>
@@ -13,18 +13,23 @@ public class ControllerPlayer : ControllerBase
 	public SpriteRenderer PlayerSpriteRenderer;
 	public Collider2D PlayerCollider;
 
-	[Header("Movement Settings")]
-	[Tooltip("Duration of a dash in FixedUpdate physics ticks.")]
-	public float DefaultDashTime = 10f;
-	[HideInInspector] public bool DashInput;
+	[Header("Dash Settings")]
+	[Min(0.01f)] public float DashSpeed = 18f;
+	[Min(0.01f)] public float DashDuration = 0.14f;
+	[Min(0.5f)] public float DashCooldown = 3f;
+	[Min(0f)] public float DashInputBufferTime = 0.15f;
+	[Tooltip("Physics layers excluded during dash so the player can pass through cleanly.")]
+	public LayerMask DashPassthroughLayers;
 
 	[Header("States")]
 	[SerializeReference, SubclassSelector] public State<ControllerPlayer> IdleState;
 	[SerializeReference, SubclassSelector] public State<ControllerPlayer> MoveState;
 	[SerializeReference, SubclassSelector] public State<ControllerPlayer> DashState;
 	[SerializeReference, SubclassSelector] public State<ControllerPlayer> SitState;
-
 	private bool _canMove = true;
+	private float _dashBufferExpiry = -1f;
+	private float _lastDashTime = float.NegativeInfinity;
+
 	private Camera _mainCam;
 	private PlayerCutsceneState _playerCutsceneState;
 	private Vector2 _rawInput;
@@ -34,6 +39,10 @@ public class ControllerPlayer : ControllerBase
 	public CinemachineImpulseSource CinemachineImpulseSource { get; private set; }
 	public Vector2 MovementInput { get; private set; }
 	public Vector3 WorldMousePosition { get; private set; }
+	public HurtBox HurtBox { get; private set; } // To trigger Dash I-Frames
+	public bool CanMove => _canMove;
+	public bool HasBufferedDash => _dashBufferExpiry > 0f && PauseManager.GameplayTime <= _dashBufferExpiry;
+	public bool IsDashOnCooldown => PauseManager.GameplayTime < _lastDashTime + DashCooldown;
 
 	#region UNITY_LIFECYCLE
 
@@ -44,6 +53,7 @@ public class ControllerPlayer : ControllerBase
 		// 1. Cache core player references
 		SkillController = GetComponent<SkillControllerPlayer>();
 		StatProvider = GetComponent<IStatProvider>();
+		HurtBox = GetComponent<HurtBox>();
 		_mainCam = Camera.main;
 		CinemachineImpulseSource = GetComponent<CinemachineImpulseSource>();
 
@@ -102,7 +112,8 @@ public class ControllerPlayer : ControllerBase
 		{
 			MovementInput = Vector2.zero;
 			EntityMover?.SetMoveDirection(Vector2.zero);
-			DashInput = false;
+			ConsumeDashBuffer();
+			SkillController?.ClearHeldAndBufferedInputs();
 		} else
 		{
 			// 2. Restore any directional keys still held by the player
@@ -144,6 +155,50 @@ public class ControllerPlayer : ControllerBase
 
 	#endregion
 
+	#region DASH_CONTROL
+
+	/// <summary>
+	/// Returns true when a dash input is buffered, the player is actively holding a movement key,
+	/// dash is off cooldown, and the player is not currently knocked back.
+	/// </summary>
+	public bool CanStartDash()
+	{
+		if (!_canMove || DashState == null)
+			return false;
+		if (!HasBufferedDash || IsDashOnCooldown)
+			return false;
+		if (MovementInput == Vector2.zero)
+			return false;
+		if (EntityMover != null && EntityMover.IsKnockedBack)
+			return false;
+
+		return true;
+	}
+
+	/// <summary>
+	/// Consumes the buffered dash request.
+	/// </summary>
+	public void ConsumeDashBuffer() => _dashBufferExpiry = -1f;
+
+	/// <summary>
+	/// Starts the dash cooldown timer.
+	/// </summary>
+	public void TriggerDashCooldown() => _lastDashTime = PauseManager.GameplayTime;
+
+	/// <summary>
+	/// Returns normalized [0, 1] remaining dash cooldown for UI display
+	/// </summary>
+	public float GetRemainingDashCooldownRatio()
+	{
+		if (DashCooldown <= 0f)
+			return 0f;
+
+		float remaining = Mathf.Max(0f, (_lastDashTime + DashCooldown) - PauseManager.GameplayTime);
+		return Mathf.Clamp01(remaining/DashCooldown);
+	}
+
+	#endregion
+
 	#region INPUT_ROUTING
 
 	/// <summary>
@@ -165,7 +220,7 @@ public class ControllerPlayer : ControllerBase
 	public void OnDash(InputAction.CallbackContext context)
 	{
 		if (_canMove && context.performed)
-			DashInput = true;
+			_dashBufferExpiry = PauseManager.GameplayTime + DashInputBufferTime;
 	}
 
 	/// <summary>

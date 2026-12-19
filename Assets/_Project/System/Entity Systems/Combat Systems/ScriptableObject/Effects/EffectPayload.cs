@@ -86,6 +86,7 @@ public struct DamageData
 	public float Amount;
 	public Vector2 Direction;
 	public Vector2 ImpactPoint;
+	public KnockbackTier KnockbackTier;
 	public float KnockbackForce;
 	public float KnockbackDuration;
 	public float KnockbackHeight;

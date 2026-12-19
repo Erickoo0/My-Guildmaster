@@ -115,9 +115,9 @@ public class EntitySkillStateCharge : EntitySkillStateBase
 
 		float chargeSpeed = controller.EntityMover.moveSpeed*_chargeSpeedMultiplier;
 
-		// 1. Freeze the animator so the clip does not fire animationEnd before the charge finishes
+		// 1. Freeze the Animator so the clip does not fire animationEnd before the charge finishes
 		if (controller.EntityAnimator != null)
-			controller.EntityAnimator.animator.speed = 0f;
+			controller.EntityAnimator.Animator.speed = 0f;
 
 		// 2. Compute charge direction and travel duration (distance to target plus overshoot)
 		TryUpdateAttackDirection();

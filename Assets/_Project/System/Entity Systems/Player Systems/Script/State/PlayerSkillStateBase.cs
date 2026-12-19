@@ -2,24 +2,26 @@ using System;
 using UnityEngine;
 /// <summary>
 /// Base class for all player skill execution states.
-/// Handles skill data compilation, cast-speed animation scaling, cast bar management,
-/// animation event subscription, and live recompilation when skill tree upgrades change.
+/// Handles skill compilation, weight-based animation playback, CastTime scaling, instant-cast scaling,
+/// hold-to-cast canceling, dash-cancel during windup,and knockback interruption.
 /// </summary>
 [Serializable]
 public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 {
-	[Header("Spell Meta Data")]
+	private const float InstantCastTotalDuration = 0.15f;
+
+	[Header("Skill Meta Data")]
 	[SerializeField] protected string _skillID;
 	[HideInInspector] public int CurrentSlotIndex = -1;
-
 	protected bool HasTriggered;
 	protected bool IsCasting;
-	protected SkillData SkillDataSource;
+
+	protected SkillData SkillData;
 	protected SkillTree SkillTree;
 
 	public SkillDataInstance SkillDataInstance { get; private set; }
-	public float MpCost => SkillDataInstance != null ? SkillDataInstance.MpCost : 0f;
 	public SkillTree SkillTreeInstance => SkillTree;
+	public float MpCost => SkillDataInstance != null ? SkillDataInstance.MpCost : 0f;
 
 	#region SKILL_HOOKS
 
@@ -30,7 +32,7 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 
 	#endregion
 
-	#region STATE_LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	public override void Setup(ControllerPlayer controller, StateMachine stateMachine)
 	{
@@ -41,8 +43,8 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 		if (controller.SkillController?.SkillDatabase != null)
 		{
 			// 1. Resolve the base SkillData asset from the database
-			SkillDataSource = controller.SkillController.SkillDatabase.GetSkillDataByID<SkillData>(_skillID);
-			if (SkillDataSource != null)
+			SkillData = controller.SkillController.SkillDatabase.GetSkillDataByID<SkillData>(_skillID);
+			if (SkillData != null)
 			{
 				// 2. Resolve the optional SkillTree associated with this skill
 				SkillTree = controller.SkillController.SkillTreeDatabase != null
@@ -74,27 +76,34 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 		IsCasting = false;
 
 		// 1. Abort safely if skill metadata or slot binding is missing
-		if (SkillDataSource == null || SkillDataInstance == null || CurrentSlotIndex == -1)
+		if (SkillData == null || SkillDataInstance == null || CurrentSlotIndex == -1)
 		{
-			Debug.LogWarning($"PlayerSkillStateBase: SkillDataSource or CurrentSlotIndex is invalid for {controller.gameObject.name}");
+			Debug.LogWarning($"PlayerSkillStateBase: SkillData or CurrentSlotIndex is invalid for {controller.gameObject.name}");
 			stateMachine.ChangeState(controller.IdleState);
 			return;
 		}
 
-		// 2. Halt movement and immediately transition into the skill animation clip
-		controller.EntityMover.SetMoveDirection(Vector2.zero);
-		controller.EntityAnimator.SetSpellAnimation(SkillDataInstance.AnimationTag);
-		controller.EntityAnimator.animator.Update(0f);
+		// 2. Configure movement: rooted by default, or slow-walk if unlocked via skill tree perk
+		if (SkillDataInstance.CastMoveSpeedMultiplier > 0f)
+		{
+			controller.EntityMover?.SetTemporarySpeedMultiplier(SkillDataInstance.CastMoveSpeedMultiplier);
+			controller.EntityMover?.SetMoveDirection(controller.MovementInput);
+		} else
+		{
+			controller.EntityMover?.SetMoveDirection(Vector2.zero);
+		}
 
-		// 3. Scale animator playback speed so the animation event aligns with CastTime
-		float eventTime = controller.EntityAnimator.GetCurrentClipEventTime();
-		float castSpeedMultiplier = SkillDataInstance.CastTime > 0f
-			? eventTime/SkillDataInstance.CastTime
-			: 1f;
-		controller.EntityAnimator.animator.speed = castSpeedMultiplier;
+		// 3. Play the appropriate attack weight clip (instant casts reuse light, scaled to InstantCastTotalDuration time
+		bool isInstantCast = SkillDataInstance.CastTime <= 0f;
+		SkillAnimationWeight skillWeight = isInstantCast ? SkillAnimationWeight.Light : SkillDataInstance.AnimationWeight;
+		controller.EntityAnimator?.PlayAttackAnimation(skillWeight);
 
-		// 4. Begin cast bar feedback if this skill displays a cast bar
-		if (SkillDataInstance.DisplayCastBar)
+		// 4. Scale Animator speed based off CastTime
+		float castSpeedMultiplier = ComputeAnimationSpeedMultiplier(isInstantCast);
+		controller.EntityAnimator?.SetAnimatorSpeed(castSpeedMultiplier);
+
+		// 5. Display cast bar if set true and not an instant cast
+		if (SkillDataInstance.DisplayCastBar && !isInstantCast)
 		{
 			IsCasting = true;
 			controller.SkillController.CastBar?.BeginCast(SkillDataInstance.CastTime, SkillDataInstance.Name);
@@ -103,29 +112,54 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 
 	public override void Update()
 	{
-		if (SkillDataInstance == null || CurrentSlotIndex == -1) return;
+		if (SkillDataInstance == null || CurrentSlotIndex == -1)
+			return;
 
-		// 1. Cancel the cast if the player releases the skill keybind before execution
-		if (!HasTriggered && IsCasting)
+		// 1. Handle windup-only cancelation rules
+		if (!HasTriggered)
 		{
-			if (!controller.SkillController.IsSkillKeyHeld(CurrentSlotIndex))
+
+			// Knockback interupts active casts unless the player has an Uninteruptable skill perk
+			if (controller.EntityMover != null && controller.EntityMover.IsKnockedBack && !SkillDataInstance.IsUninterruptible)
 			{
-				controller.SkillController.CastBar?.StopCast();
+				stateMachine.ChangeState(controller.IdleState);
+				return;
+			}
+
+			// Dashing can immediately cancel cast windup
+			if (controller.CanStartDash())
+			{
+				stateMachine.ChangeState(controller.DashState);
+				return;
+			}
+
+			// Preserve hold-to-cast behavior. Releasing the skill key cancels cast-bar skills before trigger
+			if (IsCasting && !controller.SkillController.IsSkillKeyHeld(CurrentSlotIndex))
+			{
 				stateMachine.ChangeState(controller.IdleState);
 				return;
 			}
 		}
 
-		// 2. Hide the cast bar once the skill's animation event has fired
+		// 2. Update movement for skills with cast-while-moving perk
+		if (SkillDataInstance.CastMoveSpeedMultiplier > 0f)
+			controller.EntityMover?.SetMoveDirection(controller.MovementInput);
+		else
+			controller.EntityMover?.SetMoveDirection(Vector2.zero);
+
+		// 3. Hide the cast bar once the skill's animation event has fired
 		if (HasTriggered && IsCasting)
 		{
 			IsCasting = false;
 			controller.SkillController.CastBar?.StopCast();
 		}
 
-		// 3. Return to idle once the animation controller clears the skill tag
-		if (!controller.EntityAnimator.animator.GetBool(SkillDataInstance.AnimationTag))
-			stateMachine.ChangeState(controller.IdleState);
+		// 4. Return to Idle or Move state once full animation finishes
+		if (!controller.EntityAnimator.IsAttackAnimationActive)
+		{
+			State<ControllerPlayer> nextState = controller.MovementInput != Vector2.zero ? controller.MoveState : controller.IdleState;
+			stateMachine.ChangeState(nextState);
+		}
 	}
 
 	public override void Exit()
@@ -136,17 +170,29 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 		IsCasting = false;
 		controller.SkillController.CastBar?.StopCast();
 
-		// 2. Restore normal animator speed, exit the skill animation clip, and clear any spell particle sprites
-		controller.EntityAnimator.animator.speed = 1f;
-		if (SkillDataInstance != null)
-			controller.EntityAnimator.animator.SetBool(SkillDataInstance.AnimationTag, false);
-		controller.EntityAnimator.animator.Update(0f);
-		controller.EntityAnimator.RequestAnimationCancel();
+		// 2. Restores normal movement
+		controller.EntityMover?.ClearTemporarySpeedMultiplier();
+		controller.EntityMover?.SetMoveDirection(Vector2.zero);
+
+		// 3. Restore normal animator speed, exit the skill clip, and clear any spell particle sprites
+		controller.EntityAnimator.StopAttackAnimation();
 	}
 
 	#endregion
 
-	#region SKILL_DATA
+	#region HELPERS
+
+	private float ComputeAnimationSpeedMultiplier(bool isInstantCast)
+	{
+		if (isInstantCast)
+		{
+			float clipLength = controller.EntityAnimator.GetCurrentClipLength();
+			return clipLength > 0f ? clipLength/InstantCastTotalDuration : 1f;
+		}
+
+		float eventTime = controller.EntityAnimator.GetCurrentClipEventTime();
+		return eventTime > 0f ? eventTime/SkillDataInstance.CastTime : 1f;
+	}
 
 	private void HandleSkillTreeLedgerChanged(string skillDataID)
 	{
@@ -156,12 +202,12 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 
 	private void RefreshSkillDataInstance()
 	{
-		if (SkillDataSource == null) return;
+		if (SkillData == null) return;
 
 		// Compile with active skill tree modifiers when available, otherwise clone base SkillData
 		SkillDataInstance = SkillTree != null
 			? SkillTreeCompiler.CompileSkillDataInstance(SkillTree)
-			: SkillDataSource.CreateSkillDataInstance();
+			: SkillData.CreateSkillDataInstance();
 	}
 
 	#endregion

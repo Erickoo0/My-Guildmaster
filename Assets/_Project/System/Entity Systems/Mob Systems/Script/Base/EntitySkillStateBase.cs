@@ -70,7 +70,7 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 		// 1. Abort safely if skill data was not resolved
 		if (SkillDataSource == null || SkillDataInstance == null)
 		{
-			Debug.LogWarning($"EntitySkillStateBase: SkillDataSource is null for {controller.gameObject.name}");
+			Debug.LogWarning($"EntitySkillStateBase: SkillData is null for {controller.gameObject.name}");
 			stateMachine.ChangeState(controller.IdleState);
 			return;
 		}
@@ -98,14 +98,14 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 		// 5. Halt EntityMover and force an immediate transition into the skill clip
 		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 		controller.EntityAnimator.SetSpellAnimation(SkillDataInstance.AnimationTag);
-		controller.EntityAnimator.animator.Update(0f);
+		controller.EntityAnimator.Animator.Update(0f);
 
-		// 6. Scale animator playback speed so the animation event aligns with CastTime
+		// 6. Scale Animator playback speed so the animation event aligns with CastTime
 		float eventTime = controller.EntityAnimator.GetCurrentClipEventTime();
 		float castSpeedMultiplier = SkillDataInstance.CastTime > 0f
 			? eventTime/SkillDataInstance.CastTime
 			: 1f;
-		controller.EntityAnimator.animator.speed = castSpeedMultiplier;
+		controller.EntityAnimator.Animator.speed = castSpeedMultiplier;
 
 		// 7. Show cast bar UI if configured for this skill
 		if (SkillDataInstance.DisplayCastBar)
@@ -127,7 +127,7 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 		}
 
 		// 2. Return to idle once the animation controller clears the skill bool parameter
-		if (!controller.EntityAnimator.animator.GetBool(SkillDataInstance.AnimationTag))
+		if (!controller.EntityAnimator.Animator.GetBool(SkillDataInstance.AnimationTag))
 		{
 			stateMachine.ChangeState(controller.IdleState);
 			return;
@@ -154,18 +154,18 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 		IsCasting = false;
 		controller.SkillController.CastBar?.StopCast();
 
-		// 2. Restore normal animator speed, exit the skill animation clip, and clear any spell particle sprites
-		controller.EntityAnimator.animator.speed = 1f;
+		// 2. Restore normal Animator speed, exit the skill animation clip, and clear any spell particle sprites
+		controller.EntityAnimator.Animator.speed = 1f;
 		if (SkillDataInstance != null)
-			controller.EntityAnimator.animator.SetBool(SkillDataInstance.AnimationTag, false);
-		controller.EntityAnimator.animator.Update(0f);
+			controller.EntityAnimator.Animator.SetBool(SkillDataInstance.AnimationTag, false);
+		controller.EntityAnimator.Animator.Update(0f);
 		controller.EntityAnimator.RequestAnimationCancel();
 
 		// 3. Re-orient toward the target on exit
 		if (TryUpdateAttackDirection())
 		{
 			controller.EntityAnimator.FaceDirection(SkillDirection);
-			controller.EntityAnimator.animator.Update(0f);
+			controller.EntityAnimator.Animator.Update(0f);
 		}
 
 		// 4. Restore the original target leash range if Enter() overrode it
