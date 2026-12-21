@@ -14,17 +14,23 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 	[SerializeField, SkillIDSelector] protected string _skillID;
 	[Tooltip("Short cooldown applied if this mob's cast windup is interrupted by knockback (prevents instant re-cast spam).")]
 	[SerializeField, Min(0f)] protected float _interruptCooldown = 1.5f;
+	[Tooltip("Locks aim direction this many seconds before the trigger frame so players can fairly sidestep attacks.")]
+	[SerializeField, Min(0f)] protected float _aimLockBeforeTrigger = 0.25f;
 
 	protected float DefaultDetectionLostRange;
+	protected bool HasLockedTargetPosition;
 	protected bool HasTriggered;
 	protected bool IsCasting;
+	protected Vector3 LockedTargetPosition;
 	protected SkillData SkillDataSource;
 	protected Vector2 SkillDirection;
 	protected SkillTree SkillTree; // Usually null for non-player entities
 
 	private bool _hasOverriddenTargetRange;
 	private bool _wasInterrupted;
+	private float _windupRemainingTimer;
 
+	protected bool IsAimLocked => HasTriggered || (_aimLockBeforeTrigger > 0f && _windupRemainingTimer <= _aimLockBeforeTrigger);
 	public SkillDataInstance SkillDataInstance { get; private set; }
 	public float SelectionWeight => SkillDataSource != null ? SkillDataSource.SelectionWeight : 0f;
 
@@ -66,10 +72,12 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 	{
 		controller.EntityAnimator.OnAnimationEventRequested += HandleAnimationEvent;
 
+		HasLockedTargetPosition = false;
 		HasTriggered = false;
 		IsCasting = false;
 		_hasOverriddenTargetRange = false;
 		_wasInterrupted = false;
+		_windupRemainingTimer = 0f;
 
 		// 1. Abort safely if skill data was not resolved
 		if (SkillDataSource == null || SkillDataInstance == null)
@@ -108,6 +116,12 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 		float castSpeedMultiplier = ComputeAnimationSpeedMultiplier(isInstantCast);
 		controller.EntityAnimator?.SetAnimatorSpeed(castSpeedMultiplier);
 
+		// Compute remaining windup duration so aim locks cleanly at _aimLockBeforeTrigger seconds before trigger
+		float clipEventTime = controller.EntityAnimator != null ? controller.EntityAnimator.GetCurrentClipEventTime() : 0f;
+		_windupRemainingTimer = isInstantCast
+			? (castSpeedMultiplier > 0f ? clipEventTime/castSpeedMultiplier : INSTANT_CAST_TOTAL_DURATION)
+			: SkillDataInstance.CastTime;
+
 		// 6. Show cast bar UI if configured for this skill
 		if (SkillDataInstance.DisplayCastBar && !isInstantCast)
 		{
@@ -144,9 +158,13 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 			return;
 		}
 
-		// 4. Continue tracking the target during windup before the skill fires
+		// 4. Track the target during early windup, then lock aim for the final _aimLockBeforeTrigger seconds
 		if (!HasTriggered)
-			TryUpdateAttackDirection();
+		{
+			_windupRemainingTimer -= Time.deltaTime;
+			if (!IsAimLocked)
+				TryUpdateAttackDirection();
+		}
 		controller.EntityAnimator.FaceDirection(SkillDirection);
 	}
 
@@ -204,7 +222,7 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 	protected abstract void HandleAnimationEvent();
 
 	/// <summary>
-	/// Updates <see cref="SkillDirection"/> toward the controller's current target.
+	/// Updates <see cref="SkillDirection"/> and <see cref="LockedTargetPosition"/> toward the controller's current target.
 	/// Returns false if no target is assigned.
 	/// </summary>
 	protected bool TryUpdateAttackDirection()
@@ -212,7 +230,10 @@ public abstract class EntitySkillStateBase : EntityActionStateBase
 		if (controller.CurrentTarget == null)
 			return false;
 
-		Vector2 raw = (Vector2)controller.CurrentTarget.position - (Vector2)controller.transform.position;
+		LockedTargetPosition = controller.CurrentTarget.position;
+		HasLockedTargetPosition = true;
+
+		Vector2 raw = (Vector2)LockedTargetPosition - (Vector2)controller.transform.position;
 		if (raw != Vector2.zero)
 			SkillDirection = raw.normalized;
 		return true;

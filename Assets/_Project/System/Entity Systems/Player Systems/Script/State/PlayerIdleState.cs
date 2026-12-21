@@ -15,15 +15,22 @@ public class PlayerIdleState : State<ControllerPlayer>
 
 	public override void Update()
 	{
+		// 1. Allow dashing directly out of idle on the same frame movement and dash are pressed
+		if (controller.CanStartDash())
+		{
+			stateMachine.ChangeState(controller.DashState);
+			return;
+		}
+
 		Vector2 input = controller.MovementInput;
 
-		// 1. Transition to walking when directional input is detected
+		// 2. Transition to walking when directional input is detected
 		if (input != Vector2.zero)
 		{
 			stateMachine.ChangeState(controller.MoveState);
 		} else
 		{
-			// 2. Keep movement and walk animation halted while idle
+			// 3. Keep movement and walk animation halted while idle
 			controller.EntityMover?.SetMoveDirection(Vector2.zero);
 			controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
 		}

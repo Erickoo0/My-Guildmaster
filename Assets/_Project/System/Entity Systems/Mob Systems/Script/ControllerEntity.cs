@@ -47,6 +47,11 @@ public class ControllerEntity : ControllerBase
 	[Header("Alert Settings")]
 	[SerializeField] private GameObject _alertIcon;
 
+	[Header("Combat Pacing")]
+	[Tooltip("Randomized delay applied across skills when first aggroing so groups don't attack on the exact same frame.")]
+	[SerializeField, Min(0f)] private float _initialAggroAttackDelayMin = 0.2f;
+	[SerializeField, Min(0f)] private float _initialAggroAttackDelayMax = 0.75f;
+
 	[Header("States")]
 	[SerializeReference, SubclassSelector] public EntitySpawnStateBase SpawnState;
 	[SerializeReference, SubclassSelector] public EntityIdleStateBase IdleState;
@@ -62,6 +67,7 @@ public class ControllerEntity : ControllerBase
 	private ContactFilter2D _targetingFilter;
 
 	public IStatProvider StatProvider { get; private set; }
+	public HurtBox HurtBox => _hurtBox;
 	public Vector2 SpawnPosition { get; private set; }
 
 	#region EVENT_HANDLERS
@@ -88,7 +94,11 @@ public class ControllerEntity : ControllerBase
 		_provokedGraceTimer = _provokedGraceDuration;
 
 		if (!hadTarget)
+		{
 			ShowAlertIcon();
+			if (MobType != MobType.Passive)
+				ApplyOpeningAttackStagger();
+		}
 
 		// 4. Passive mobs immediately enter FleeState when struck
 		if (MobType == MobType.Passive && FleeState != null && StateMachine.CurrentState != FleeState)
@@ -295,9 +305,24 @@ public class ControllerEntity : ControllerBase
 		if (closestTarget == null)
 			return;
 
-		// 3. Assign target and trigger Alert Icon
+		// 3. Assign target, show alert icon, and stagger opening attack timing
 		CurrentTarget = closestTarget;
 		ShowAlertIcon();
+		ApplyOpeningAttackStagger();
+	}
+
+	private void ApplyOpeningAttackStagger()
+	{
+		if (SkillController == null)
+			return;
+
+		float minDelay = Mathf.Min(_initialAggroAttackDelayMin, _initialAggroAttackDelayMax);
+		float maxDelay = Mathf.Max(_initialAggroAttackDelayMin, _initialAggroAttackDelayMax);
+		if (maxDelay <= 0f)
+			return;
+
+		float delay = Random.Range(minDelay, maxDelay);
+		SkillController.ApplyOpeningAttackDelay(delay);
 	}
 
 	private void ShowAlertIcon()

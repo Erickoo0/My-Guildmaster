@@ -21,9 +21,10 @@ public class HurtBox : MonoBehaviour, IDamagable
 	private CinemachineImpulseSource _impulseSource;
 	private float _invulnerabilityTimer;
 	private bool _isDashInvulnerable;
+	private bool _isSpawnInvulnerable;
 	private SquashAndStretch _squashAndStretch;
 
-	public bool IsInvulnerable => _isDashInvulnerable || _invulnerabilityTimer > 0f;
+	public bool IsInvulnerable => _isDashInvulnerable || _isSpawnInvulnerable || _invulnerabilityTimer > 0f;
 
 	/// <summary>
 	/// Fired whenever a valid hit deals damage to this HurtBox.
@@ -56,6 +57,7 @@ public class HurtBox : MonoBehaviour, IDamagable
 	private void OnDisable()
 	{
 		_isDashInvulnerable = false;
+		_isSpawnInvulnerable = false;
 	}
 
 	#endregion
@@ -68,6 +70,11 @@ public class HurtBox : MonoBehaviour, IDamagable
 	public void SetDashInvulnerable(bool isInvulnerable) => _isDashInvulnerable = isInvulnerable;
 
 	/// <summary>
+	/// Toggles spawn-in invulnerability independently of dash and post-hit i-frames.
+	/// </summary>
+	public void SetSpawnInvulnerable(bool isInvulnerable) => _isSpawnInvulnerable = isInvulnerable;
+
+	/// <summary>
 	/// Processes an incoming hit, applying resolved damage, invulnerability FX, and knockback.
 	/// </summary>
 	public void TakeDamage(DamageData damageData)
@@ -76,8 +83,8 @@ public class HurtBox : MonoBehaviour, IDamagable
 		if (_health == null || _health.IsDead)
 			return;
 
-		// 2. Ignore hits while dashing
-		if (_isDashInvulnerable)
+		// 2. Ignore hits while dashing or spawning in
+		if (_isDashInvulnerable || _isSpawnInvulnerable)
 			return;
 
 		// 3. Ignore hits while invulnerable unless this is a bonus hit

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 /// <summary>
 /// Manages the player's equipped skill slots, input hold tracking, M1 hold-to-auto-cast,
@@ -15,11 +16,13 @@ public class SkillControllerPlayer : SkillControllerBase
 
 	[Header("Input Buffer Settings")]
 	[SerializeField, Min(0f)] private float _skillInputBufferTime = 0.15f;
+
+	private readonly List<RaycastResult> _uiRaycastResults = new List<RaycastResult>();
 	private float _bufferedSkillExpiry = -1f;
 	private int _bufferedSkillKeyIndex = -1;
-
 	private ControllerPlayer _controllerPlayer;
 	private bool[] _isSkillKeyHeld;
+	private PointerEventData _uiPointerEventData;
 
 	public IReadOnlyList<PlayerSkillStateBase> SkillSlots => _skillSlots;
 
@@ -30,6 +33,11 @@ public class SkillControllerPlayer : SkillControllerBase
 		base.Awake();
 		_controllerPlayer = GetComponent<ControllerPlayer>();
 		_isSkillKeyHeld = new bool[Mathf.Max(5, _skillSlots?.Count ?? 0)];
+	}
+
+	private void OnEnable()
+	{
+		PauseManager.OnPauseStateChanged += HandlePauseStateChanged;
 	}
 
 	private void Start()
@@ -71,6 +79,7 @@ public class SkillControllerPlayer : SkillControllerBase
 
 	private void OnDisable()
 	{
+		PauseManager.OnPauseStateChanged -= HandlePauseStateChanged;
 		ClearHeldAndBufferedInputs();
 	}
 
@@ -91,14 +100,10 @@ public class SkillControllerPlayer : SkillControllerBase
 	/// </summary>
 	public void TryTriggerSkill(int skillKeyIndex, InputAction.CallbackContext context)
 	{
-		// 1. Validate slot bounds and controller references
-		if (_skillSlots == null || skillKeyIndex < 0 || skillKeyIndex >= _skillSlots.Count || _skillSlots[skillKeyIndex] == null)
-			return;
-
-		// Always clear key-held state on release so entering menus or placement mode cannot leave a slot stuck
+		// 1. Always process key release first so releasing over UI, while paused, or in menus cannot stick held state
 		if (context.canceled)
 		{
-			if (skillKeyIndex < _isSkillKeyHeld.Length)
+			if (_isSkillKeyHeld != null && skillKeyIndex >= 0 && skillKeyIndex < _isSkillKeyHeld.Length)
 				_isSkillKeyHeld[skillKeyIndex] = false;
 
 			if (_bufferedSkillKeyIndex == skillKeyIndex)
@@ -107,20 +112,31 @@ public class SkillControllerPlayer : SkillControllerBase
 			return;
 		}
 
-		// 2. Block skill activation while in prop placement mode or when player controls are locked
+		// 2. Validate slot bounds and assigned skill state
+		if (_skillSlots == null || skillKeyIndex < 0 || skillKeyIndex >= _skillSlots.Count || _skillSlots[skillKeyIndex] == null)
+			return;
+
+		// 3. Block new skill presses while paused, in placement mode, or when player controls are locked
+		if (PauseManager.IsGamePaused)
+			return;
+
 		if (PlacementManager.Instance != null && PlacementManager.Instance.IsPlacementMode)
 			return;
 
 		if (_controllerPlayer == null || !_controllerPlayer.CanMove)
 			return;
 
-		// 3. Track held input state and only trigger/buffer casts on performed callbacks
+		// 4. Ignore M1 clicks that land on HUD or UI elements so clicking buttons never fires the primary skill
+		if (skillKeyIndex == PrimaryAttackSlotIndex && IsPointerOverUI())
+			return;
+
+		// 5. Track held input state and only trigger/buffer casts on performed callbacks
 		if ((context.started || context.performed) && skillKeyIndex < _isSkillKeyHeld.Length)
 			_isSkillKeyHeld[skillKeyIndex] = true;
 
 		if (!context.performed) return;
 
-		// 4. Buffer the input if the player is currently mid-dash, mid-cast, or mid-knockback
+		// 6. Buffer the input if the player is currently mid-dash, mid-cast, or mid-knockback
 		if (!CanBeginSkillNow())
 		{
 			if (_skillInputBufferTime > 0f)
@@ -131,7 +147,7 @@ public class SkillControllerPlayer : SkillControllerBase
 			return;
 		}
 
-		// 5. Otherwise, attempt to enter the skill state
+		// 7. Otherwise, attempt to enter the skill state
 		TryEnterSkillState(skillKeyIndex);
 	}
 
@@ -162,6 +178,26 @@ public class SkillControllerPlayer : SkillControllerBase
 	#endregion
 
 	#region HELPERS
+
+	private void HandlePauseStateChanged(bool isPaused)
+	{
+		if (isPaused)
+			ClearHeldAndBufferedInputs();
+	}
+
+	private bool IsPointerOverUI()
+	{
+		if (EventSystem.current == null || Pointer.current == null)
+			return false;
+
+		// Use EventSystem.RaycastAll directly to avoid InputSystem's IsPointerOverGameObject() callback warning
+		_uiPointerEventData ??= new PointerEventData(EventSystem.current);
+		_uiPointerEventData.position = Pointer.current.position.ReadValue();
+
+		_uiRaycastResults.Clear();
+		EventSystem.current.RaycastAll(_uiPointerEventData, _uiRaycastResults);
+		return _uiRaycastResults.Count > 0;
+	}
 
 	// Returns true when the player is idle/moving, able to move, not in placement mode, and not knocked back.
 	private bool CanBeginSkillNow()

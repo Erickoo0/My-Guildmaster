@@ -46,7 +46,7 @@ public class EntityKiteState : EntityKiteStateBase
 		{
 			// Rotate the away direction around Z by angleDeg to sample diagonal/sideways retreat routes
 			Vector2 candidateDir = (Quaternion.Euler(0f, 0f, angleDeg)*awayDirection).normalized;
-			Vector2 rawPoint = currentPosition + candidateDir*kiteDistance;
+			Vector2 rawPoint = currentPosition + candidateDir*_kiteDistance;
 
 			// Reject directions blocked immediately by a wall
 			if (_obstacleLayerMask.value != 0 && Physics2D.Linecast(currentPosition, rawPoint, _obstacleLayerMask).collider != null)
@@ -131,13 +131,17 @@ public class EntityKiteState : EntityKiteStateBase
 
 		// 3. Re-engage once spacing is restored OR if cornered past max kite duration
 		_kiteElapsedTimer += Time.deltaTime;
-		if (distanceToTarget >= preferredDistance || _kiteElapsedTimer >= _maxKiteDuration)
+		if (distanceToTarget >= _preferredDistance || _kiteElapsedTimer >= _maxKiteDuration)
 		{
 			EntitySkillStateBase selectedAttack = controller.SkillController?.GetRandomSkillState();
 			if (selectedAttack != null)
+			{
+				controller.EntityAnimator?.FaceDirection(directionToTarget);
 				stateMachine.ChangeState(selectedAttack);
-			else
+			} else
+			{
 				stateMachine.ChangeState(controller.ChaseState);
+			}
 
 			return;
 		}
@@ -147,7 +151,7 @@ public class EntityKiteState : EntityKiteStateBase
 		if (_recheckTimer <= 0f)
 		{
 			TrySetKiteDestination(currentPosition, targetPosition);
-			_recheckTimer = recheckPathInterval;
+			_recheckTimer = _recheckPathInterval;
 		}
 
 		// 5. Animate running while facing the player (fixes previous FaceDirection overwrite bug)
@@ -160,7 +164,10 @@ public class EntityKiteState : EntityKiteStateBase
 
 	public override void Exit()
 	{
-		// 1. Stop pathfinding movement cleanly
+		// 1. Start kite cooldown
+		TriggerKiteCooldown();
+
+		// 2. Stop pathfinding movement cleanly
 		if (controller.AILerp != null)
 		{
 			controller.AILerp.canSearch = false;
@@ -168,7 +175,7 @@ public class EntityKiteState : EntityKiteStateBase
 			controller.AILerp.destination = controller.transform.position;
 		}
 
-		// 2. Zero out entity movement and walk animations
+		// 3. Zero out entity movement and walk animations
 		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
 	}

@@ -16,12 +16,16 @@ public class EntitySkillStateCast : EntitySkillStateBase
 			return;
 
 		Vector3 casterPosition = controller.transform.position;
-		TryUpdateAttackDirection();
-		Vector2 castDirection = SkillDirection;
 
-		Vector3 targetPosition = controller.CurrentTarget != null
-			? controller.CurrentTarget.position
-			: casterPosition + (Vector3)castDirection;
+		// Preserve locked aim when aim-lock is active; otherwise refresh right before firing
+		if (!IsAimLocked)
+			TryUpdateAttackDirection();
+
+		Vector2 castDirection = SkillDirection != Vector2.zero ? SkillDirection : Vector2.right;
+
+		Vector3 targetPosition = HasLockedTargetPosition
+			? LockedTargetPosition
+			: (controller.CurrentTarget != null ? controller.CurrentTarget.position : casterPosition + (Vector3)castDirection);
 
 		// 1. Construct the effect payload and compute base skill damage
 		EffectPayload initialCastPayload = new EffectPayload(controller.gameObject)

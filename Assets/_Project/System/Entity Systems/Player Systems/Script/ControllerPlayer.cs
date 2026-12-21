@@ -79,18 +79,8 @@ public class ControllerPlayer : ControllerBase
 	{
 		if (PauseManager.IsGamePaused) return;
 
+		RefreshWorldMousePosition();
 		base.Update();
-
-		if (_mainCam != null)
-		{
-			// 1. Project the screen-space cursor onto the 2D gameplay plane (Z = 0)
-			float distanceToPlane = Mathf.Abs(_mainCam.transform.position.z);
-			Vector3 mouseScreenPos = new Vector3(_rawMousePosition.x, _rawMousePosition.y, distanceToPlane);
-			Vector3 worldPos = _mainCam.ScreenToWorldPoint(mouseScreenPos);
-
-			// 2. Lock Z to 0 for 2D top-down aiming
-			WorldMousePosition = new Vector3(worldPos.x, worldPos.y, 0f);
-		}
 	}
 
 	private void OnDisable() => EventBus.OnPlayerMovementToggleRequested -= SetCanMove;
@@ -215,27 +205,57 @@ public class ControllerPlayer : ControllerBase
 	}
 
 	/// <summary>
-	/// Queues a dash request when the dash input is performed while movement is unlocked.
+	/// Queues a dash request when the dash input is performed while unpaused and movement is unlocked.
 	/// </summary>
 	public void OnDash(InputAction.CallbackContext context)
 	{
-		if (_canMove && context.performed)
+		if (!PauseManager.IsGamePaused && _canMove && context.performed)
 			_dashBufferExpiry = PauseManager.GameplayTime + DashInputBufferTime;
 	}
 
 	/// <summary>
-	/// Stores the latest screen-space pointer coordinates for world-space aiming.
+	/// Stores the latest screen-space pointer coordinates and immediately refreshes world-space aiming.
 	/// </summary>
 	public void OnPoint(InputAction.CallbackContext context)
 	{
 		_rawMousePosition = context.ReadValue<Vector2>();
+		RefreshWorldMousePosition();
 	}
 
-	public void OnAttackM1(InputAction.CallbackContext context) => SkillController?.TryTriggerSkill(0, context);
-	public void OnAttackQ(InputAction.CallbackContext context) => SkillController?.TryTriggerSkill(1, context);
-	public void OnAttackE(InputAction.CallbackContext context) => SkillController?.TryTriggerSkill(2, context);
-	public void OnAttackR(InputAction.CallbackContext context) => SkillController?.TryTriggerSkill(3, context);
-	public void OnAttackF(InputAction.CallbackContext context) => SkillController?.TryTriggerSkill(4, context);
+	public void OnAttackM1(InputAction.CallbackContext context) => TriggerSkillWithFreshAim(0, context);
+	public void OnAttackQ(InputAction.CallbackContext context) => TriggerSkillWithFreshAim(1, context);
+	public void OnAttackE(InputAction.CallbackContext context) => TriggerSkillWithFreshAim(2, context);
+	public void OnAttackR(InputAction.CallbackContext context) => TriggerSkillWithFreshAim(3, context);
+	public void OnAttackF(InputAction.CallbackContext context) => TriggerSkillWithFreshAim(4, context);
+
+	#endregion
+
+	#region PRIVATE_HELPERS
+
+	private void RefreshWorldMousePosition()
+	{
+		if (_mainCam == null)
+			_mainCam = Camera.main;
+
+		if (_mainCam == null)
+			return;
+
+		// 1. Project the screen-space cursor onto the 2D gameplay plane (Z = 0)
+		float distanceToPlane = Mathf.Abs(_mainCam.transform.position.z);
+		Vector3 mouseScreenPos = new Vector3(_rawMousePosition.x, _rawMousePosition.y, distanceToPlane);
+		Vector3 worldPos = _mainCam.ScreenToWorldPoint(mouseScreenPos);
+
+		// 2. Lock Z to 0 for 2D top-down aiming
+		WorldMousePosition = new Vector3(worldPos.x, worldPos.y, 0f);
+	}
+
+	private void TriggerSkillWithFreshAim(int slotIndex, InputAction.CallbackContext context)
+	{
+		if (!context.canceled)
+			RefreshWorldMousePosition();
+
+		SkillController?.TryTriggerSkill(slotIndex, context);
+	}
 
 	#endregion
 }

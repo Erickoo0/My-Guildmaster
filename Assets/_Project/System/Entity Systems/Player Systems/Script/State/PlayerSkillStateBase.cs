@@ -136,7 +136,8 @@ public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 			// Preserve hold-to-cast behavior. Releasing the skill key cancels cast-bar skills before trigger
 			if (IsCasting && !controller.SkillController.IsSkillKeyHeld(CurrentSlotIndex))
 			{
-				stateMachine.ChangeState(controller.IdleState);
+				State<ControllerPlayer> cancelNextState = controller.MovementInput != Vector2.zero ? controller.MoveState : controller.IdleState;
+				stateMachine.ChangeState(cancelNextState);
 				return;
 			}
 		}

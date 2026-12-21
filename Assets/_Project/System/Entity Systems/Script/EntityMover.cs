@@ -328,10 +328,8 @@ public class EntityMover : MonoBehaviour
 
 		// 2. Resync AILerp to the entity's post-override Position
 		if (_aiLerp != null)
-		{
 			_aiLerp.Teleport(transform.position, clearPath: true);
-			_aiLerp.canMove = true;
-		}
+
 	}
 
 	private float GetEffectiveMoveSpeed()

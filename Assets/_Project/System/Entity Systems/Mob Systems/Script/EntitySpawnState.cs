@@ -12,6 +12,7 @@ public class EntitySpawnState : EntitySpawnStateBase
 	[Header("Spawn Settings")]
 	[SerializeField] private GameObject spawnFXPrefab;
 	[SerializeField] private float spawnDuration = 2f;
+	[SerializeField] private bool _invulnerableDuringSpawn = true;
 
 	private float _timer;
 
@@ -21,7 +22,11 @@ public class EntitySpawnState : EntitySpawnStateBase
 		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 		_timer = spawnDuration;
 
-		// 2. Instantiate and configure the optional spawn VFX
+		// 2. Grant spawn invulnerability while the spawn-in effect plays
+		if (_invulnerableDuringSpawn)
+			controller.HurtBox?.SetSpawnInvulnerable(true);
+
+		// 3. Instantiate and configure the optional spawn VFX
 		if (spawnFXPrefab != null)
 		{
 			GameObject spawnFxInstance = Object.Instantiate(spawnFXPrefab, controller.transform.position, Quaternion.identity);
@@ -35,6 +40,18 @@ public class EntitySpawnState : EntitySpawnStateBase
 		_timer -= Time.deltaTime;
 
 		if (_timer <= 0f)
-			stateMachine.ChangeState(controller.WanderState);
+		{
+			// Fall back to IdleState for stationary entities (e.g., training dummy) that omit WanderState
+			State<ControllerEntity> nextState = controller.WanderState != null
+				? (State<ControllerEntity>)controller.WanderState
+				: controller.IdleState;
+
+			stateMachine.ChangeState(nextState);
+		}
+	}
+
+	public override void Exit()
+	{
+		controller.HurtBox?.SetSpawnInvulnerable(false);
 	}
 }
