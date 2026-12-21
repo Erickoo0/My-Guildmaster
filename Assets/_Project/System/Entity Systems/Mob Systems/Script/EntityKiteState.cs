@@ -17,6 +17,7 @@ public class EntityKiteState : EntityKiteStateBase
 
 	[Header("Kite Settings")]
 	[SerializeField, Min(0.5f)] private float _maxKiteDuration = 1.8f;
+	[SerializeField] private bool _faceTargetWhileKiting = false;
 	[SerializeField] private LayerMask _obstacleLayerMask;
 
 	private Vector3 _currentKiteDestination;
@@ -154,12 +155,19 @@ public class EntityKiteState : EntityKiteStateBase
 			_recheckTimer = _recheckPathInterval;
 		}
 
-		// 5. Animate running while facing the player (fixes previous FaceDirection overwrite bug)
+		// 5. Animate retreat movement (facing the target if enabled, otherwise running naturally away)
 		Vector2 currentVelocity = controller.AILerp.velocity;
 		if (currentVelocity.sqrMagnitude > 0.001f)
-			controller.EntityAnimator?.SetMoveAnimation(currentVelocity, facingOverride: directionToTarget);
-		else
+		{
+			Vector2? facingOverride = _faceTargetWhileKiting ? directionToTarget : null;
+			controller.EntityAnimator?.SetMoveAnimation(currentVelocity, facingOverride: facingOverride);
+		} else if (_faceTargetWhileKiting)
+		{
 			controller.EntityAnimator?.FaceDirection(directionToTarget);
+		} else
+		{
+			controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
+		}
 	}
 
 	public override void Exit()

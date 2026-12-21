@@ -73,5 +73,9 @@ MonoBehaviour:
     - rid: 3505743958813966438
       type: {class: RequirementTargetRange, ns: , asm: Assembly-CSharp}
       data:
-        minimumRange: 4
+        minimumRange: 0
         maximumRange: 8
+        requireLineOfSight: 1
+        obstacleLayerMask:
+          serializedVersion: 2
+          m_Bits: 128

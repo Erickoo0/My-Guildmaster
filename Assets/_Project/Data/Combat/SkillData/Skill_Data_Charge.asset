@@ -51,3 +51,7 @@ MonoBehaviour:
       data:
         minimumRange: 0
         maximumRange: 10
+        requireLineOfSight: 1
+        obstacleLayerMask:
+          serializedVersion: 2
+          m_Bits: 128

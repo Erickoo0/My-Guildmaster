@@ -21,28 +21,28 @@ MonoBehaviour:
   EnemySpawnPool:
   - EnemyPrefab: {fileID: 2954495358610153901, guid: ed260eaa26cecf54aad1d8a4066f40ca, type: 3}
     SpawnWeight: 50
-    MinRoundRequirement: 2
-    MaxRoundRequirement: 2
+    MinRoundRequirement: 10
+    MaxRoundRequirement: 10
   - EnemyPrefab: {fileID: 2900858058789810784, guid: b52bde86bebc6164890025700c4dd1ca, type: 3}
     SpawnWeight: 50
-    MinRoundRequirement: 1
-    MaxRoundRequirement: 1
+    MinRoundRequirement: 2
+    MaxRoundRequirement: 10
   - EnemyPrefab: {fileID: 766103734965872150, guid: 8a4431735ccabfe4bb5693ec79d37e3a, type: 3}
     SpawnWeight: 100
-    MinRoundRequirement: 1
-    MaxRoundRequirement: 1
+    MinRoundRequirement: 10
+    MaxRoundRequirement: 10
   - EnemyPrefab: {fileID: 8249370058599700201, guid: cfd971744934781438849f6871493641, type: 3}
     SpawnWeight: 50
-    MinRoundRequirement: 4
-    MaxRoundRequirement: 100
+    MinRoundRequirement: 1
+    MaxRoundRequirement: 10
   - EnemyPrefab: {fileID: 8524560689533311742, guid: 819271d319410014d952d2fe47dece0c, type: 3}
     SpawnWeight: 50
-    MinRoundRequirement: 4
-    MaxRoundRequirement: 100
+    MinRoundRequirement: 2
+    MaxRoundRequirement: 10
   - EnemyPrefab: {fileID: 2182736775371803958, guid: f44d6a9c1bab2144a9098718970bf248, type: 3}
     SpawnWeight: 50
-    MinRoundRequirement: 4
-    MaxRoundRequirement: 100
+    MinRoundRequirement: 1
+    MaxRoundRequirement: 10
   RewardSettings:
     BaseGold: 25
     GoldPerRound: 15

@@ -99,17 +99,25 @@ MonoBehaviour:
       data:
         <Prefab>k__BackingField: {fileID: 3698822710426326111, guid: bfd57117074e2f942905245069369993, type: 3}
         <Scale>k__BackingField: 1
+        <Duration>k__BackingField: 1
         <AlignToHitDirection>k__BackingField: 1
+        <SpawnAtFirePoint>k__BackingField: 0
         <AttachToUser>k__BackingField: 0
     - rid: 3505743958813966439
       type: {class: RequirementTargetRange, ns: , asm: Assembly-CSharp}
       data:
-        minimumRange: 4
+        minimumRange: 0
         maximumRange: 8
+        requireLineOfSight: 1
+        obstacleLayerMask:
+          serializedVersion: 2
+          m_Bits: 128
     - rid: 3505744017709858899
       type: {class: EffectSpawnVFX, ns: , asm: Assembly-CSharp}
       data:
         <Prefab>k__BackingField: {fileID: 1314606969793590279, guid: 6a3de7416706f4c4a9c45222d1670fae, type: 3}
         <Scale>k__BackingField: 1
+        <Duration>k__BackingField: 1
         <AlignToHitDirection>k__BackingField: 1
+        <SpawnAtFirePoint>k__BackingField: 0
         <AttachToUser>k__BackingField: 1
