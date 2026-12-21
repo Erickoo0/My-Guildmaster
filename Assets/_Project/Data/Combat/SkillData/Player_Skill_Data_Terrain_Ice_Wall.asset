@@ -16,14 +16,17 @@ MonoBehaviour:
   Name: Ice Wall
   Icon: {fileID: 5234705123545024623, guid: b94d4d42ec62cf14bbc44c3a8e247d71, type: 3}
   Prefab: {fileID: 0}
-  Animation: 0
+  AnimationWeight: 1
   DamageBase: 0
   DamageScalingStat: 0
   DamageScalingRatio: 0
+  CooldownBase: 5
   MpCostBase: 0
   CastTimeBase: 0.5
   CastBarDisplay: 0
-  HitImpactBase: 1
+  CastMoveSpeedMultiplierBase: 0
+  IsUninterruptibleBase: 0
+  SoundEffect: {fileID: 0}
   EffectsList:
   - rid: 3505743946400399485
   RequirementsList: []

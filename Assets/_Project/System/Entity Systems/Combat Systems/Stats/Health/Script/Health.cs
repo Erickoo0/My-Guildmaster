@@ -21,8 +21,7 @@ public class Health : MonoBehaviour
 	[SerializeField] private SoundCueSo _deathSfx;
 	[SerializeField] private bool _useDefaultDeathSfx = true;
 
-	public float HpMax;
-
+	[HideInInspector] public float HpMax;
 	private float _hpCurrent;
 	private bool _isDead;
 

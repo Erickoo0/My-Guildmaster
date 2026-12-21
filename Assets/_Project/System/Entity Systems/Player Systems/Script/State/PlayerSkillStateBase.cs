@@ -8,10 +8,10 @@ using UnityEngine;
 [Serializable]
 public abstract class PlayerSkillStateBase : State<ControllerPlayer>
 {
-	private const float InstantCastTotalDuration = 0.15f;
+	private const float InstantCastTotalDuration = 0.5f;
 
 	[Header("Skill Meta Data")]
-	[SerializeField] protected string _skillID;
+	[SerializeField, SkillIDSelector] protected string _skillID;
 	[HideInInspector] public int CurrentSlotIndex = -1;
 	protected bool HasTriggered;
 	protected bool IsCasting;

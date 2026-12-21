@@ -4,7 +4,7 @@ using UnityEngine;
 using Random = UnityEngine.Random;
 
 /// <summary>
-/// Weighted spawn entry for an enemy eligible to appear in a dungeon starting at a minimum round.
+/// Weighted spawn entry for an enemy eligible to appear in a dungeon within a round range.
 /// </summary>
 [Serializable]
 public struct EnemySpawnWeight
@@ -12,6 +12,25 @@ public struct EnemySpawnWeight
 	public GameObject EnemyPrefab;
 	[Range(0, 100)] public int SpawnWeight;
 	[Min(1)] public int MinRoundRequirement;
+	[Tooltip("Maximum round this enemy can spawn in (inclusive). Set to 0 for no upper limit.")]
+	[Min(0)] public int MaxRoundRequirement;
+
+	/// <summary>
+	/// Returns true if this entry has a valid prefab, positive weight, and qualifies for <paramref name="currentRound"/>.
+	/// </summary>
+	public bool IsEligibleForRound(int currentRound)
+	{
+		if (EnemyPrefab == null || SpawnWeight <= 0)
+			return false;
+
+		if (currentRound < MinRoundRequirement)
+			return false;
+
+		if (MaxRoundRequirement > 0 && currentRound > MaxRoundRequirement)
+			return false;
+
+		return true;
+	}
 }
 
 /// <summary>
@@ -81,11 +100,11 @@ public class DungeonData : ScriptableObject
 		if (EnemySpawnPool == null || EnemySpawnPool.Count == 0)
 			return null;
 
-		// 1. Sum spawn weights for all valid enemies unlocked by the current round
+		// 1. Sum spawn weights for all valid enemies eligible in the current round
 		int totalWeight = 0;
 		foreach (EnemySpawnWeight enemy in EnemySpawnPool)
 		{
-			if (enemy.EnemyPrefab != null && enemy.SpawnWeight > 0 && currentRound >= enemy.MinRoundRequirement)
+			if (enemy.IsEligibleForRound(currentRound))
 				totalWeight += enemy.SpawnWeight;
 		}
 
@@ -98,7 +117,7 @@ public class DungeonData : ScriptableObject
 
 		foreach (EnemySpawnWeight enemy in EnemySpawnPool)
 		{
-			if (enemy.EnemyPrefab == null || enemy.SpawnWeight <= 0 || currentRound < enemy.MinRoundRequirement)
+			if (!enemy.IsEligibleForRound(currentRound))
 				continue;
 
 			cursor += enemy.SpawnWeight;

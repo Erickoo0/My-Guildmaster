@@ -195,7 +195,7 @@ MonoBehaviour:
     - rid: 6453299939246080084
       type: {class: ModifierSkillStat, ns: , asm: Assembly-CSharp}
       data:
-        _skillStat: 3
+        _skillStat: 4
         _operation: 1
         _value: -0.15
     - rid: 6453299939246080085

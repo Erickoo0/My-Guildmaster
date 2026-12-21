@@ -4,8 +4,6 @@ using UnityEngine;
 /// <summary>
 /// Controls entity Animator parameters (movement, facing, sitting, and weight-based attack actions)
 /// and relays animation timeline events to active states.
-/// Supports graceful parameter fallback so simpler controllers (e.g., Melee / 2Frame) do not need
-/// separate Light/Medium/Heavy states unless desired.
 /// </summary>
 [RequireComponent(typeof(Animator))]
 public class EntityAnimator : MonoBehaviour, IFaceable
@@ -13,31 +11,28 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	private const string AnimationEventMethodName = nameof(RequestAnimationEvent);
 	private const float MoveThreshold = 0.25f;
 
-	private static readonly int _isRunningHash = Animator.StringToHash("IsRunning");
-	private static readonly int _isSittingHash = Animator.StringToHash("IsSitting");
-	private static readonly int _inputXHash = Animator.StringToHash("InputX");
-	private static readonly int _inputYHash = Animator.StringToHash("InputY");
-	private static readonly int _lastInputXHash = Animator.StringToHash("LastInputX");
-	private static readonly int _lastInputYHash = Animator.StringToHash("LastInputY");
-	private static readonly int _idleMultiHash = Animator.StringToHash("IdleMulti");
-	private static readonly int _runMultiHash = Animator.StringToHash("RunMulti");
-	private static readonly int _attackMultiHash = Animator.StringToHash("AttackMulti");
+	// Standardized state bool parameters
+	private static readonly int _runHash = Animator.StringToHash("Run");
+	private static readonly int _sitHash = Animator.StringToHash("Sit");
+	private static readonly int _lightAttackHash = Animator.StringToHash("LightAttack");
+	private static readonly int _mediumAttackHash = Animator.StringToHash("MediumAttack");
+	private static readonly int _heavyAttackHash = Animator.StringToHash("HeavyAttack");
 
-	// Standardized weight-based attack parameters
-	private static readonly int _isAttackLightHash = Animator.StringToHash("IsAttackLight");
-	private static readonly int _isAttackMediumHash = Animator.StringToHash("IsAttackMedium");
-	private static readonly int _isAttackHeavyHash = Animator.StringToHash("IsAttackHeavy");
+	// Standardized directional blend-tree parameters
+	private static readonly int _moveXHash = Animator.StringToHash("MoveX");
+	private static readonly int _moveYHash = Animator.StringToHash("MoveY");
+	private static readonly int _faceXHash = Animator.StringToHash("FaceX");
+	private static readonly int _faceYHash = Animator.StringToHash("FaceY");
 
-	// Legacy fallbacks so existing AnimatorControllers keep working smoothly while migrating
-	private static readonly int _legacyAttackHash = Animator.StringToHash("IsAttacking");
-	private static readonly int _legacyAttackStrongHash = Animator.StringToHash("IsAttackingStrong");
+	// Standardized locomotion speed multiplier parameters (attack speed is driven by CastTime via Animator.speed)
+	private static readonly int _idleSpeedHash = Animator.StringToHash("IdleSpeed");
+	private static readonly int _runSpeedHash = Animator.StringToHash("RunSpeed");
 
 	[HideInInspector] public Animator Animator;
 
 	[Header("Animation Speed Settings")]
 	[SerializeField] private float IdleSpeedMultiplier = 1f;
 	[SerializeField] private float RunSpeedMultiplier = 1f;
-	[SerializeField] private float AttackSpeedMultiplier = 1f;
 
 	private readonly HashSet<int> _availableParamHashes = new HashSet<int>();
 	private int _currentActionBoolHash;
@@ -82,25 +77,23 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	#region SPEED_SETTINGS
 
 	/// <summary>
-	/// Pushes the configured idle, run, and attack speed multipliers to the Animator.
+	/// Pushes the configured idle and run speed multipliers to the Animator.
 	/// </summary>
 	public void ApplySpeedMultipliers()
 	{
 		if (Animator == null) return;
 
-		if (HasParameter(_idleMultiHash)) Animator.SetFloat(_idleMultiHash, IdleSpeedMultiplier);
-		if (HasParameter(_runMultiHash)) Animator.SetFloat(_runMultiHash, RunSpeedMultiplier);
-		if (HasParameter(_attackMultiHash)) Animator.SetFloat(_attackMultiHash, AttackSpeedMultiplier);
+		if (HasParameter(_idleSpeedHash)) Animator.SetFloat(_idleSpeedHash, IdleSpeedMultiplier);
+		if (HasParameter(_runSpeedHash)) Animator.SetFloat(_runSpeedHash, RunSpeedMultiplier);
 	}
 
 	/// <summary>
-	/// Updates and immediately applies all animation playback speed multipliers.
+	/// Updates and immediately applies idle and run animation playback speed multipliers.
 	/// </summary>
-	public void SetSpeedMultipliers(float idle, float run, float attack)
+	public void SetSpeedMultipliers(float idle, float run)
 	{
 		IdleSpeedMultiplier = idle;
 		RunSpeedMultiplier = run;
-		AttackSpeedMultiplier = attack;
 		ApplySpeedMultipliers();
 	}
 
@@ -132,25 +125,16 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 		if (Animator == null)
 			return;
 
+		// 1. Toggle the running parameter based on the movement threshold
 		bool isRunning = moveDirection.sqrMagnitude > (MoveThreshold*MoveThreshold);
-		Animator.SetBool(_isRunningHash, isRunning);
+		Animator.SetBool(_runHash, isRunning);
 
-		Vector2 displayDirection = facingOverride.HasValue && facingOverride.Value != Vector2.zero
-			? SnapToCardinal(facingOverride.Value)
-			: moveDirection;
-
-		if (isRunning)
+		// 2. Snap either the facing override or movement vector to its exact diagonal quadrant
+		bool hasFacingOverride = facingOverride.HasValue && facingOverride.Value != Vector2.zero;
+		if (isRunning || hasFacingOverride)
 		{
-			Animator.SetFloat(_inputXHash, displayDirection.x);
-			Animator.SetFloat(_inputYHash, displayDirection.y);
-			Animator.SetFloat(_lastInputXHash, displayDirection.x);
-			Animator.SetFloat(_lastInputYHash, displayDirection.y);
-		} else if (facingOverride.HasValue && facingOverride.Value != Vector2.zero)
-		{
-			Animator.SetFloat(_inputXHash, displayDirection.x);
-			Animator.SetFloat(_inputYHash, displayDirection.y);
-			Animator.SetFloat(_lastInputXHash, displayDirection.x);
-			Animator.SetFloat(_lastInputYHash, displayDirection.y);
+			Vector2 rawDirection = hasFacingOverride ? facingOverride.Value : moveDirection;
+			SetDirectionParameters(SnapToQuadrant(rawDirection));
 		}
 	}
 
@@ -164,20 +148,17 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	}
 
 	/// <summary>
-	/// Snaps a raw direction vector to a 4-way cardinal orientation and updates idle/directional parameters.
+	/// Snaps a raw direction vector to one of the 4 diagonal entity quadrants and updates directional parameters.
 	/// </summary>
 	public void FaceDirection(Vector2 lookDirection)
 	{
 		if (Animator == null || lookDirection == Vector2.zero) return;
 
 		// Forcing a direction represents a stationary orientation update
-		Animator.SetBool(_isRunningHash, false);
+		Animator.SetBool(_runHash, false);
 
-		Vector2 snappedDirection = SnapToCardinal(lookDirection);
-		Animator.SetFloat(_inputXHash, snappedDirection.x);
-		Animator.SetFloat(_inputYHash, snappedDirection.y);
-		Animator.SetFloat(_lastInputXHash, snappedDirection.x);
-		Animator.SetFloat(_lastInputYHash, snappedDirection.y);
+		Vector2 snappedDirection = SnapToQuadrant(lookDirection);
+		SetDirectionParameters(snappedDirection);
 	}
 
 	#endregion
@@ -238,13 +219,13 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 	/// </summary>
 	public void SetSitAnimation(bool isSitting)
 	{
-		if (Animator == null || !HasParameter(_isSittingHash))
+		if (Animator == null || !HasParameter(_sitHash))
 			return;
 
 		if (isSitting)
-			Animator.SetBool(_isRunningHash, false);
+			Animator.SetBool(_runHash, false);
 
-		Animator.SetBool(_isSittingHash, isSitting);
+		Animator.SetBool(_sitHash, isSitting);
 	}
 
 	/// <summary>
@@ -329,29 +310,33 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 		return _availableParamHashes.Contains(paramHash);
 	}
 
+	private void SetDirectionParameters(Vector2 direction)
+	{
+		Animator.SetFloat(_moveXHash, direction.x);
+		Animator.SetFloat(_moveYHash, direction.y);
+		Animator.SetFloat(_faceXHash, direction.x);
+		Animator.SetFloat(_faceYHash, direction.y);
+	}
+
 	private int ResolveAttackParameterHash(SkillAnimationWeight weight)
 	{
-		// 1. Check standardized weight parameters with graceful fallback to lighter weights and legacy params
+		// Resolve the matching standardized attack weight, falling back to lighter tiers if omitted
 		switch (weight)
 		{
 		case SkillAnimationWeight.Heavy:
-			if (HasParameter(_isAttackHeavyHash)) return _isAttackHeavyHash;
-			if (HasParameter(_legacyAttackStrongHash)) return _legacyAttackStrongHash;
-			if (HasParameter(_isAttackMediumHash)) return _isAttackMediumHash;
-			if (HasParameter(_isAttackLightHash)) return _isAttackLightHash;
-			if (HasParameter(_legacyAttackHash)) return _legacyAttackHash;
+			if (HasParameter(_heavyAttackHash)) return _heavyAttackHash;
+			if (HasParameter(_mediumAttackHash)) return _mediumAttackHash;
+			if (HasParameter(_lightAttackHash)) return _lightAttackHash;
 			return 0;
 
 		case SkillAnimationWeight.Medium:
-			if (HasParameter(_isAttackMediumHash)) return _isAttackMediumHash;
-			if (HasParameter(_isAttackLightHash)) return _isAttackLightHash;
-			if (HasParameter(_legacyAttackHash)) return _legacyAttackHash;
+			if (HasParameter(_mediumAttackHash)) return _mediumAttackHash;
+			if (HasParameter(_lightAttackHash)) return _lightAttackHash;
 			return 0;
 
 		case SkillAnimationWeight.Light:
 		default:
-			if (HasParameter(_isAttackLightHash)) return _isAttackLightHash;
-			if (HasParameter(_legacyAttackHash)) return _legacyAttackHash;
+			if (HasParameter(_lightAttackHash)) return _lightAttackHash;
 			return 0;
 		}
 	}
@@ -384,12 +369,12 @@ public class EntityAnimator : MonoBehaviour, IFaceable
 		}
 	}
 
-	private Vector2 SnapToCardinal(Vector2 rawDirection)
+	private static Vector2 SnapToQuadrant(Vector2 rawDirection)
 	{
-		// Strict > favors horizontal orientation when perfectly diagonal
-		return Mathf.Abs(rawDirection.x) > Mathf.Abs(rawDirection.y)
-			? new Vector2(Mathf.Sign(rawDirection.x), 0f)
-			: new Vector2(0f, Mathf.Sign(rawDirection.y));
+		// Entity sprites use 4 diagonal quadrants (UR, UL, DL, DR); snap directly to exact BlendTree diagonal points
+		float x = rawDirection.x < 0f ? -1f : 1f;
+		float y = rawDirection.y > 0f ? 1f : -1f;
+		return new Vector2(x, y);
 	}
 
 	#endregion

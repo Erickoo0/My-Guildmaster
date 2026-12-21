@@ -7,12 +7,12 @@ using UnityEngine;
 public class EffectDealDamage : Effect
 {
 	[Header("Damage Settings")]
-	[field: SerializeField] public float Amount { get; private set; }
-	[field: SerializeField] public DamageType Type { get; private set; }
-	[field: SerializeField] public float InvulnerableTimer { get; private set; } = 0.4f;
-	[field: SerializeField] public bool BonusHit { get; private set; } = false;
 	[Tooltip("If true, uses the skill's pre-computed BaseSkillDamage instead of Amount.")]
 	[field: SerializeField] public bool UseSkillBaseDamage { get; private set; } = true;
+	[field: SerializeField] public DamageType Type { get; private set; }
+	[field: SerializeField] public float Amount { get; private set; }
+	[field: SerializeField] public bool BonusHit { get; private set; } = false;
+	[field: SerializeField] public float InvulnerableTimer { get; private set; } = 0.4f;
 	[Tooltip("Multiplier on BaseSkillDamage. Useful for explosions for example.")]
 	[field: SerializeField] public float SkillDamageMultiplier { get; private set; } = 1f;
 

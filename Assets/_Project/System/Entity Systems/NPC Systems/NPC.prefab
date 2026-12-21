@@ -268,32 +268,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 37528c544f334944a9c5a60db6205526, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Npc
-  dialogueName: Worker NPC
-  dialoguePortrait: {fileID: 4723107735738678597, guid: b6e95c8ab9bc1aa43b9015542050a92c, type: 3}
-  npcDialogueData:
-    GlobalDialogueNodes: []
-    DefaultDialogueNode:
-    - {fileID: 0}
-    HomeDialogueNode:
-    - {fileID: 0}
-    SleepDialogueNode:
-    - {fileID: 0}
-    HobbyDialogueNode:
-    - {fileID: 0}
-    WorkDialogueNode:
-    - {fileID: 0}
-  speechBubbleData:
-    DefaultSpeechBubbles:
-    - Hello, this is the default speech
-    HomeSpeechBubbles:
-    - I'm... not working?
-    SleepSpeechBubbles:
-    - Zzzzz
-    HobbySpeechBubbles:
-    - Wow... time off work?
-    WorkSpeechBubbles:
-    - My sole purpose in life is to work.
-  shopList: []
+  _dialogueName: 
+  _dialoguePortrait: {fileID: 0}
+  _dialogueData:
+    GlobalDialogueGroups: []
+    DefaultDialogueGroups: []
+    HomeDialogueGroups: []
+    WorkDialogueGroups: []
+    HobbyDialogueGroups: []
+    SleepDialogueGroups: []
+  _speechBubbleData:
+    DefaultSpeechBubbles: []
+    HomeSpeechBubbles: []
+    WorkSpeechBubbles: []
+    HobbySpeechBubbles: []
+    SleepSpeechBubbles: []
+  _shopList: []
 --- !u!114 &-6023604561836040514
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -317,8 +307,8 @@ MonoBehaviour:
     rid: 5971588601634619497
   WorkState:
     rid: 5971588601634619512
-  dormantOverrideStates: []
-  currentLocation: {fileID: 11400000, guid: 2a8b437f85e233c41a9cf932b9fa926b, type: 2}
+  _overrideProfiles: []
+  <CurrentLocation>k__BackingField: {fileID: 0}
   <NpcScheduleData>k__BackingField:
     HomePOIList:
     - POI_Church_Interior_Chair1
@@ -333,9 +323,7 @@ MonoBehaviour:
     - POI_Questboard_Front
     - POI_Haven_Hills_Front
     WorkPOIList: []
-  aiLerp: {fileID: 0}
-  _rigidbody2D: {fileID: 0}
-  evaluationTimer: 0
+  _saveWorldPosition: 1
   references:
     version: 2
     RefIds:
@@ -404,6 +392,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EntityMover
   moveSpeed: 4
+  _isKnockbackImmune: 0
 --- !u!114 &5281906852817332908
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -590,7 +579,7 @@ Animator:
   m_GameObject: {fileID: 5377201774357574432}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: 22a89c78899c2554a89a7a33bc5b6840, type: 2}
+  m_Controller: {fileID: 9100000, guid: 1d80edf8139765546953c7b74a8c3340, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
@@ -614,10 +603,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7f7f655e61f1e57488fc13e5e41e56dd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EntityAnimator
-  animator: {fileID: 0}
+  Animator: {fileID: 0}
   IdleSpeedMultiplier: 1
   RunSpeedMultiplier: 1
-  AttackSpeedMultiplier: 1
 --- !u!114 &7178337551593566575
 MonoBehaviour:
   m_ObjectHideFlags: 0

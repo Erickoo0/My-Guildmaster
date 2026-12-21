@@ -8,10 +8,10 @@ using UnityEngine;
 [Serializable]
 public abstract class EntitySkillStateBase : EntityActionStateBase
 {
-	private const float INSTANT_CAST_TOTAL_DURATION = 0.15f;
+	private const float INSTANT_CAST_TOTAL_DURATION = 0.5f;
 
 	[Header("Attack Meta Data")]
-	[SerializeField] protected string _skillID;
+	[SerializeField, SkillIDSelector] protected string _skillID;
 	[Tooltip("Short cooldown applied if this mob's cast windup is interrupted by knockback (prevents instant re-cast spam).")]
 	[SerializeField, Min(0f)] protected float _interruptCooldown = 1.5f;
 
