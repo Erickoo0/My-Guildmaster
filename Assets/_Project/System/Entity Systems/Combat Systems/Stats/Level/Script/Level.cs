@@ -7,37 +7,31 @@ public class Level : MonoBehaviour
 {
 
 	[Header("Level Settings")]
-	[SerializeField] private int lvlCurrent = 1;
-	[SerializeField] private int lvlMax = 99;
-	[SerializeField] private int expCurrent = 0;
-	[SerializeField] private int baseExpOnDeath = 10;
+	[SerializeField] private int _lvlCurrent = 1;
+	[SerializeField] private int _lvlMax = ProgressionFormulas.MAX_LEVEL;
+	[SerializeField] private int _expCurrent = 0;
+	[SerializeField] private bool _grantExpOnDeath = true;
+	[SerializeField] private int _baseExpOnDeath = 10;
 
-	[Header("Experience Scaling Formula")]
-	[SerializeField] private int baseExpRequirement = 100;
-	[SerializeField] private float expScalingFactor = 1.5f;
-
-	[Header("Designer Overrides")]
-	[Tooltip("If true, ignores the formula and uses the curve below.")]
-	[SerializeField] private bool useCustomCurve = false;
-	[Tooltip("X-axis represents the Level. Y-axis represents the EXP required for that level.")]
-	[SerializeField] private AnimationCurve customExpCurve;
-
+	public int LvlMax => _lvlMax;
 	public int LvlCurrent
 	{
-		get => lvlCurrent;
-		set => lvlCurrent = Mathf.Clamp(value, 1, lvlMax);
+		get => _lvlCurrent;
+		set => _lvlCurrent = Mathf.Max(1, value);
 	}
-
-	public int LvlMax => lvlMax;
-
 	public int ExpCurrent
 	{
-		get => expCurrent;
-		set => expCurrent = Mathf.Max(0, value);
+		get => _expCurrent;
+		set => _expCurrent = Mathf.Max(0, value);
 	}
+	public bool GrantExpOnDeath
+	{
+		get => _grantExpOnDeath;
+		set => _grantExpOnDeath = value;
+	}
+	public int ExpToNextLvl => CalculateRequiredExp(_lvlCurrent);
+	public int ExpYield => _grantExpOnDeath ? _baseExpOnDeath*_lvlCurrent : 0;
 
-	public int ExpToNextLvl => CalculateRequiredExp(lvlCurrent);
-	public int ExpYield => baseExpOnDeath*LvlCurrent;
 	public event Action OnLevelUpdated;
 	public event Action OnExperienceGained;
 	public event Action OnMaxLevelReached;
@@ -50,33 +44,30 @@ public class Level : MonoBehaviour
 	public void AddExperience(int amount)
 	{
 		// 1. Reject invalid experience gains or already max-level entities
-		if (lvlCurrent >= lvlMax) return;
-		if (amount <= 0)
-		{
-			if (amount < 0)
-				Debug.LogWarning("[Level] Cannot add negative experience. Use a separate method for draining EXP if needed.");
+		if (_lvlCurrent >= _lvlMax)
 			return;
-		}
+		if (amount <= 0)
+			return;
 
 		// 2. Add the incoming experience
-		expCurrent += amount;
+		_expCurrent += amount;
 
 		// 3. Process level-ups while remaining experience meets the next level threshold
-		while (lvlCurrent < lvlMax)
+		while (_lvlCurrent < _lvlMax)
 		{
 			int expRequired = ExpToNextLvl;
 
 			// Guard against misconfigured curves/formulas returning <= 0 to prevent an infinite loop
-			if (expRequired <= 0 || expCurrent < expRequired)
+			if (expRequired <= 0 || _expCurrent < expRequired)
 				break;
 
-			expCurrent -= expRequired;
-			lvlCurrent += 1;
+			_expCurrent -= expRequired;
+			_lvlCurrent += 1;
 			OnLevelUpdated?.Invoke();
 
-			if (lvlCurrent >= lvlMax)
+			if (_lvlCurrent >= _lvlMax)
 			{
-				expCurrent = 0;
+				_expCurrent = 0;
 				OnMaxLevelReached?.Invoke();
 				break;
 			}
@@ -92,27 +83,33 @@ public class Level : MonoBehaviour
 	/// </summary>
 	public void SetLevelAndExp(int level, int exp)
 	{
-		lvlCurrent = Mathf.Clamp(level, 1, lvlMax);
-		expCurrent = lvlCurrent >= lvlMax ? 0 : Mathf.Max(0, exp);
+		_lvlCurrent = Mathf.Clamp(level, 1, _lvlMax);
+		_expCurrent = _lvlCurrent >= _lvlMax ? 0 : Mathf.Max(0, exp);
 		OnExperienceGained?.Invoke();
 	}
 
 	/// <summary>
-	/// Calculates the total EXP required to advance from the given level to the next level.
-	/// Returns 0 when the requested level is at or above LvlMax.
+	/// Sets an enemy's runtime combat level directly without firing level up toasts or xp events.
+	/// </summary>
+	public void SetEnemyLevel(int enemyLevel)
+	{
+		_lvlCurrent = Mathf.Max(1, enemyLevel);
+		_expCurrent = 0;
+	}
+
+	/// <summary>
+	/// Calculates the total EXP required to advance from the given level to the next level
+	/// via <see cref="ProgressionFormulas.CalculateRequiredExp"/>.
 	/// </summary>
 	public int CalculateRequiredExp(int level)
 	{
-		if (level >= lvlMax) return 0;
+		if (level >= _lvlMax)
+			return 0;
 
 		int clampedLevel = Mathf.Max(1, level);
 
-		// 1. Evaluate custom designer curve when enabled
-		if (useCustomCurve && customExpCurve != null && customExpCurve.length > 0)
-			return Mathf.Max(1, Mathf.RoundToInt(customExpCurve.Evaluate(clampedLevel)));
-
-		// 2. Otherwise apply the default power scaling formula
-		return Mathf.Max(1, Mathf.RoundToInt(baseExpRequirement*Mathf.Pow(clampedLevel, expScalingFactor)));
+		// 1. Otherwise apply the default power scaling formula
+		return ProgressionFormulas.CalculateRequiredExp(clampedLevel);
 	}
 
 	#endregion
