@@ -6,14 +6,11 @@ using UnityEngine;
 [Serializable]
 public class EffectDealDamage : Effect
 {
+
 	[Header("Damage Settings")]
-	[Tooltip("If true, uses the skill's pre-computed BaseSkillDamage instead of Amount.")]
-	[field: SerializeField] public bool UseSkillBaseDamage { get; private set; } = true;
-	[field: SerializeField] public DamageType Type { get; private set; }
-	[field: SerializeField] public float Amount { get; private set; }
 	[field: SerializeField] public bool BonusHit { get; private set; } = false;
 	[field: SerializeField] public float InvulnerableTimer { get; private set; } = 0.4f;
-	[Tooltip("Multiplier on BaseSkillDamage. Useful for explosions for example.")]
+	[Tooltip("Multiplier on the cast's SkillPower. Use 1.0 for normal hits, <1.0 for multi-hit/AoE splinters (e.g., 0.5 explosion).")]
 	[field: SerializeField] public float SkillDamageMultiplier { get; private set; } = 1f;
 
 	[Header("Impact & Knockback Settings")]
@@ -22,7 +19,8 @@ public class EffectDealDamage : Effect
 	[field: SerializeField] public float KnockbackForceMultiplier { get; private set; } = 1f;
 
 	/// <summary>
-	/// Resolves the target's IDamagable component and delivers the computed DamageData packet.
+	/// Resolves the target's IDamagable component and delivers the scaled DamageData packet
+	/// including the skill's unified ElementType and skill-tree Crit bonuses.
 	/// </summary>
 	public override bool Execute(EffectPayload effectPayload)
 	{
@@ -34,10 +32,13 @@ public class EffectDealDamage : Effect
 		if (target == null)
 			return false;
 
-		// 2. Compute raw damage and resolve knockback physics from knockback tier
-		float rawDamage = UseSkillBaseDamage
-			? effectPayload.SkillDamageBase*SkillDamageMultiplier
-			: Amount;
+		// 2. Compute raw scaled damage and resolve element + skill-tree crit bonuses from SkillDataInstance
+		float rawDamage = effectPayload.SkillDamageBase*SkillDamageMultiplier;
+
+		SkillDataInstance skill = effectPayload.SkillDataInstance;
+		ElementType resolvedElement = skill != null ? skill.Element : ElementType.Physical;
+		float critChanceBonus = skill != null ? skill.CritChanceBonus : 0f;
+		float critDamageBonus = skill != null ? skill.CritDamageBonus : 0f;
 
 		KnockbackProfile knockbackProfile = CombatImpactPresets.GetKnockbackProfile(KnockbackTier, KnockbackForceMultiplier);
 
@@ -50,10 +51,12 @@ public class EffectDealDamage : Effect
 			KnockbackForce = knockbackProfile.Force,
 			KnockbackDuration = knockbackProfile.Duration,
 			KnockbackHeight = knockbackProfile.Height,
-			Type = Type,
+			Type = resolvedElement,
 			Source = effectPayload.User,
 			IsBonusHit = BonusHit || effectPayload.IsBonusHit,
-			InvulnerableTimer = InvulnerableTimer
+			InvulnerableTimer = InvulnerableTimer,
+			CritChanceBonus = critChanceBonus,
+			CritDamageBonus = critDamageBonus
 		};
 
 		// 3. Deliver damage to the target
@@ -68,11 +71,8 @@ public class EffectDealDamage : Effect
 	{
 		return new EffectDealDamage
 		{
-			Amount = Amount,
-			Type = Type,
 			InvulnerableTimer = InvulnerableTimer,
 			BonusHit = BonusHit,
-			UseSkillBaseDamage = UseSkillBaseDamage,
 			SkillDamageMultiplier = SkillDamageMultiplier,
 			KnockbackTier = KnockbackTier,
 			KnockbackForceMultiplier = KnockbackForceMultiplier

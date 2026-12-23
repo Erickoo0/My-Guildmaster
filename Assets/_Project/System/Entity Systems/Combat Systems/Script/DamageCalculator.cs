@@ -1,20 +1,5 @@
 using UnityEngine;
 /// <summary>
-/// Identifies which offensive stat scales a skill's base damage.
-/// </summary>
-public enum DamageScalingStat
-{
-	AttackPower,
-	AttackPowerFire,
-	AttackPowerWater,
-	AttackPowerEarth,
-	AttackPowerLightning,
-	AttackPowerAir,
-	AttackPowerHoly,
-	AttackPowerDark
-}
-
-/// <summary>
 /// Centralized source of truth for all combat damage math.
 /// All damage calculations should flow through here so formulas live in one place.
 /// </summary>
@@ -23,55 +8,152 @@ public static class DamageCalculator
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Returns the Value of the requested scaling stat from the given stat provider.
+	/// Primary entry point for impact-time direct hit damage resolution (called by HurtBox.TakeDamage).
+	///
+	/// Full combat damage flow:
+	/// [Cast Time]   Skill State -> ComputeBaseSkillDamage -> GetEffectiveOffensePower (AttackPower + ElementPower)
+	///               * DamageScalingRatio * (1 + SkillDamageBonus) -> stored in EffectPayload.SkillDamageBase.
+	/// [Impact Prep] EffectDealDamage -> EffectPayload.SkillDamageBase * SkillDamageMultiplier -> stored in DamageData.Amount (rawDamage).
+	/// [This Method] rawDamage
+	///               -> ApplyBonusDamageMultipliers (attacker outgoing damage buffs)
+	///               -> ApplyCriticalStrikes (crit chance roll &amp; crit damage multiplier)
+	///               -> ApplyDamageTakenMultiplier (target incoming modifiers, e.g. Shock)
+	///               -> ApplyDefense (K = 400 %DR, floored at 1)
+	///               -> Final Damage (sent to Health.ApplyDamage for Shield -> HP).
 	/// </summary>
-	public static float GetScalingStat(DamageScalingStat scalingStat, IStatProvider statProvider)
+	public static float CalculateFinalDamage(
+		float rawDamage, ElementType element, GameObject user, GameObject target,
+		out bool isCrit, float bonusCritChance = 0f, float bonusCritDamage = 0f
+	)
 	{
-		// 1. Guard against missing stat provider or stats component
-		if (statProvider?.EntityStats == null)
-		{
-			Debug.LogWarning("[DamageCalculator] EntityStats is null; returning 0 scaling stat.");
+		isCrit = false;
+
+		// 1. Preserve non-damaging hits as 0 damage
+		if (rawDamage <= 0f)
 			return 0f;
+
+		// 2. Apply attacker's outgoing damage multiplier and roll crit
+		IStatProvider userStatProvider = null;
+		if (user != null)
+			user.TryGetComponent(out userStatProvider);
+
+		float resolvedDamage = ApplyBonusDamageMultipliers(rawDamage, userStatProvider);
+		resolvedDamage = ApplyCriticalStrikes(resolvedDamage, userStatProvider, bonusCritChance, bonusCritDamage, out isCrit);
+
+		// 3. Apply target's incoming damage multiplier and defense
+		if (target != null && target.TryGetComponent(out IStatProvider targetStatProvider))
+		{
+			resolvedDamage = ApplyDamageTakenMultiplier(resolvedDamage, targetStatProvider);
+			resolvedDamage = ApplyDefense(resolvedDamage, targetStatProvider);
+		} else
+		{
+			resolvedDamage = Mathf.Max(1f, resolvedDamage);
 		}
 
-		// 2. Return the requested scaling stat
-		return scalingStat switch
-		{
-			DamageScalingStat.AttackPower => statProvider.EntityStats.AttackPower,
-			DamageScalingStat.AttackPowerFire => statProvider.EntityStats.AttackPowerFire,
-			DamageScalingStat.AttackPowerWater => statProvider.EntityStats.AttackPowerWater,
-			DamageScalingStat.AttackPowerEarth => statProvider.EntityStats.AttackPowerEarth,
-			DamageScalingStat.AttackPowerLightning => statProvider.EntityStats.AttackPowerLightning,
-			DamageScalingStat.AttackPowerAir => statProvider.EntityStats.AttackPowerAir,
-			DamageScalingStat.AttackPowerHoly => statProvider.EntityStats.AttackPowerHoly,
-			DamageScalingStat.AttackPowerDark => statProvider.EntityStats.AttackPowerDark,
-			_ => 0f
-		};
+		return resolvedDamage;
 	}
 
 	/// <summary>
-	/// Computes a skill's scaled base damage for a cast: DamageBase + (ScalingStat * ScalingRatio).
-	/// Multi-hit skills only need to call this once when starting the cast.
+	/// Convenience overload when the caller does not need. 
+	/// </summary>
+	public static float CalculateFinalDamage(float rawDamage, ElementType element, GameObject user, GameObject target)
+	{
+		return CalculateFinalDamage(rawDamage, element, user, target, out _, 0f, 0f);
+	}
+
+	/// <summary>
+	/// [ADDED - Phase 5B]
+	/// Resolves a single periodic Burn DoT tick against the target's incoming damage multiplier and Defense.
+	/// Burn scales off SkillPower at application time and is mitigated by target Defense just like direct hits,
+	/// without rolling critical strikes or requiring the original caster GameObject to still be alive.
+	/// </summary>
+	public static float CalculateBurnTickDamage(float rawTickDamage, GameObject target)
+	{
+		// 1. Preserve non-damaging ticks as 0
+		if (rawTickDamage <= 0f)
+			return 0f;
+
+		float resolvedTick = rawTickDamage;
+
+		// 2. Apply target DamageTakenMultiplier and DR
+		if (target != null && target.TryGetComponent(out IStatProvider targetStatProvider))
+		{
+			resolvedTick = ApplyDamageTakenMultiplier(resolvedTick, targetStatProvider);
+			resolvedTick = ApplyDefense(resolvedTick, targetStatProvider);
+		} else
+		{
+			resolvedTick = Mathf.Max(1f, resolvedTick);
+		}
+
+		return resolvedTick;
+	}
+
+	/// <summary>
+	/// Returns the caster's combined Attack Power + Matching Elemental Power
+	/// </summary>
+	public static float GetEffectiveOffensePower(ElementType elementType, IStatProvider statProvider)
+	{
+		if (statProvider?.EntityStats == null)
+			return 0f;
+
+		// 1. Sum Attack Power with Elemental Power matching Skill
+		EntityStats entityStats = statProvider.EntityStats;
+		return entityStats.AttackPower + entityStats.GetElementPower(elementType);
+	}
+
+	/// <summary>
+	/// Computes a skill's total base scaled (AttackPower + Matching Element Power) * DamageScalingRatio * Max(0, 1 + SkillDamageBonus).
 	/// </summary>
 	public static float ComputeBaseSkillDamage(SkillDataInstance skillDataInstance, IStatProvider statProvider)
 	{
-		if (skillDataInstance == null) return 0f;
+		if (skillDataInstance == null)
+			return 0f;
 
-		float damageBase = skillDataInstance.DamageBase;
-		float damageScalingStat = GetScalingStat(skillDataInstance.DamageScalingStat, statProvider);
-		float damageScalingRatio = skillDataInstance.DamageScalingRatio;
+		// 1. Resolve combined Attack Power + Matching Element Power
+		float offensivePower = GetEffectiveOffensePower(skillDataInstance.Element, statProvider);
 
-		return damageBase + damageScalingStat*damageScalingRatio;
+		// 2. Apply skill's damage scaling ratio and skill bonus damage.
+		float scalingRatio = skillDataInstance.DamageScalingRatio;
+		float bonusDamageMultipliers = Mathf.Max(0f, 1f + skillDataInstance.SkillDamageBonus);
+
+		return offensivePower*scalingRatio*bonusDamageMultipliers;
 	}
 
 	/// <summary>
-	/// Applies the attacker's outgoing damage multiplier to the given damage.
+	/// Applies attacker's outgoing damage multiplier (Buffs / Potions) to the given damage.
 	/// </summary>
-	public static float ApplyDamageMultiplier(float damage, IStatProvider userStatProvider)
+	public static float ApplyBonusDamageMultipliers(float damage, IStatProvider statProvider)
 	{
-		if (userStatProvider?.EntityStats == null) return damage;
+		if (statProvider?.EntityStats == null)
+			return damage;
 
-		return damage*userStatProvider.EntityStats.DamageMultiplier;
+		return damage*statProvider.EntityStats.DamageMultiplier;
+	}
+
+	/// <summary>
+	/// Rolls a critical strike using EntityStats + exterior crit bonuses.
+	/// </summary>
+	public static float ApplyCriticalStrikes(float damage, IStatProvider statProvider, float bonusCritChance, float bonusCritDamage, out bool isCrit)
+	{
+		float baseCritChance = statProvider?.EntityStats != null ? statProvider.EntityStats.CritChance : 0f;
+		float totalCritChance = Mathf.Clamp01(baseCritChance + bonusCritChance);
+
+		// 1. If crit chance is 0 or critical strike didn't roll
+		if (totalCritChance <= 0f || Random.value >= totalCritChance)
+		{
+			isCrit = false;
+			return damage;
+		}
+
+		// 2. Combine entity base crit damage multiplier with exterior crit damage multiplier bonuses
+		float baseCritDamage = statProvider?.EntityStats != null
+			? statProvider.EntityStats.CritDamageMultiplier
+			: ProgressionFormulas.BASE_CRIT_DAMAGE_MULTIPLIER;
+
+		// 3. Return the final damage after crit
+		float totalCritMultiplier = Mathf.Max(1f, baseCritDamage + bonusCritDamage);
+		isCrit = true;
+		return damage*totalCritMultiplier;
 	}
 
 	/// <summary>
@@ -79,43 +161,53 @@ public static class DamageCalculator
 	/// </summary>
 	public static float ApplyDamageTakenMultiplier(float damage, IStatProvider targetStatProvider)
 	{
-		if (targetStatProvider?.EntityStats == null) return damage;
+		if (targetStatProvider?.EntityStats == null)
+			return damage;
 
 		return damage*targetStatProvider.EntityStats.DamageTakenMultiplier;
 	}
 
 	/// <summary>
-	/// Applies the target's flat defense reduction while keeping positive hits at a minimum of 1 damage.
+	/// Applies the target's percentage based DR.
 	/// </summary>
 	public static float ApplyDefense(float damage, IStatProvider targetStatProvider)
 	{
-		if (damage <= 0f) return 0f;
-		if (targetStatProvider?.EntityStats == null) return damage;
+		if (damage <= 0f)
+			return 0f;
+		if (targetStatProvider?.EntityStats == null)
+			return Mathf.Max(1f, damage);
 
-		return Mathf.Max(1f, damage - targetStatProvider.EntityStats.Defense);
+		float defenseMultiplier = ProgressionFormulas.CalculateDefenseMultiplier(targetStatProvider.EntityStats.Defense);
+		return Mathf.Max(1f, damage*defenseMultiplier);
 	}
 
 	/// <summary>
-	/// Single entry point for final damage resolution.
-	/// Applies attacker damage multiplier, target damage-taken multiplier, and target defense.
+	/// Pure deterministic damage formula helper used by automated unit tests to verify Hits-To-Kill
+	/// and multiplier brackets without needing Unity MonoBehaviours or random crit rolls.
 	/// </summary>
-	public static float CalculateFinalDamage(float rawDamage, DamageType damageType, GameObject user, GameObject target)
+	public static float EvaluateDamageDeterministic(
+		float attackPower,
+		float elementPower,
+		float damageScalingRatio,
+		float skillDamageBonus,
+		float outgoingDamageMultiplier,
+		float incomingDamageMultiplier,
+		float targetDefense,
+		bool isCrit = false,
+		float critDamageMultiplier = ProgressionFormulas.BASE_CRIT_DAMAGE_MULTIPLIER
+	)
 	{
-		// 1. Preserve non-damaging hits as 0 damage
-		if (rawDamage <= 0f) return 0f;
+		float skillPower = (attackPower + elementPower)*Mathf.Max(0f, damageScalingRatio)*Mathf.Max(0f, 1f + skillDamageBonus);
+		if (skillPower <= 0f) return 0f;
 
-		// 2. Apply the attacker's outgoing damage multiplier
-		if (user != null && user.TryGetComponent(out IStatProvider userStatProvider))
-			rawDamage = ApplyDamageMultiplier(rawDamage, userStatProvider);
+		float resolved = skillPower*Mathf.Max(0f, outgoingDamageMultiplier);
+		if (isCrit)
+			resolved *= Mathf.Max(1f, critDamageMultiplier);
 
-		// 3. Apply the target's incoming damage multiplier and defense
-		if (target != null && target.TryGetComponent(out IStatProvider targetStatProvider))
-		{
-			rawDamage = ApplyDamageTakenMultiplier(rawDamage, targetStatProvider);
-			rawDamage = ApplyDefense(rawDamage, targetStatProvider);
-		}
+		resolved *= Mathf.Max(0f, incomingDamageMultiplier);
+		resolved *= ProgressionFormulas.CalculateDefenseMultiplier(targetDefense);
 
-		return rawDamage;
+		return Mathf.Max(1f, resolved);
 	}
 
 	#endregion

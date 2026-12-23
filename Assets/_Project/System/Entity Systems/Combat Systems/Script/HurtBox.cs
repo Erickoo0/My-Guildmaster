@@ -2,7 +2,8 @@ using System;
 using Unity.Cinemachine;
 using UnityEngine;
 /// <summary>
-/// Receives incoming combat damage, manages invulnerability frames, and triggers hit feedback.
+/// Receives incoming combat damage, manages invulnerability frames, resolves damage with crits and Defense,
+/// routes damage through Health.ApplyDamage (Shield absorption first), and triggers hit feedback.
 /// </summary>
 [RequireComponent(typeof(Collider2D))]
 [RequireComponent(typeof(Rigidbody2D))]
@@ -90,16 +91,18 @@ public class HurtBox : MonoBehaviour, IDamagable
 		// 3. Ignore hits while invulnerable unless this is a bonus hit
 		if (_invulnerabilityTimer > 0f && !damageData.IsBonusHit) return;
 
-		// 4. Resolve and apply final damage to Health
+		// 4. Resolve and apply final damage to Shield and Health
 		float finalDamage = DamageCalculator.CalculateFinalDamage(
 			damageData.Amount,
 			damageData.Type,
 			damageData.Source,
-			gameObject
+			gameObject,
+			out bool isCrit,
+			damageData.CritChanceBonus,
+			damageData.CritDamageBonus
 			);
 
-		if (_health != null)
-			_health.HpCurrent -= finalDamage;
+		_health?.ApplyDamage(finalDamage);
 
 		// 5. Trigger hit flash, invulnerability blinking, squash-and-stretch, and hit audio on non-bonus hits
 		if (!damageData.IsBonusHit)

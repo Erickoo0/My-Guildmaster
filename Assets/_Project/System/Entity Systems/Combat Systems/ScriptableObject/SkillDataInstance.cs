@@ -21,9 +21,11 @@ public class SkillDataInstance
 	public SkillAnimationWeight AnimationWeight { get; private set; }
 
 	// Mutable runtime stats
-	public float DamageBase => GetStat(SkillStat.DamageBase);
-	public float DamageScalingRatio => GetStat(SkillStat.DamageScalingRatio);
-	public float Cooldown => Mathf.Max(0, GetStat(SkillStat.Cooldown));
+	public float DamageScalingRatio => Mathf.Max(0f, GetStat(SkillStat.DamageScalingRatio));
+	public float SkillDamageBonus => GetStat(SkillStat.SkillDamageBonus);
+	public float CritChanceBonus => GetStat(SkillStat.CritChanceBonus);
+	public float CritDamageBonus => GetStat(SkillStat.CritDamageBonus);
+	public float Cooldown => Mathf.Max(0f, GetStat(SkillStat.Cooldown));
 	public float MpCost => Mathf.Max(0f, GetStat(SkillStat.MpCost));
 	public float CastTime => Mathf.Max(0f, GetStat(SkillStat.CastTime));
 	public bool DisplayCastBar => GetStat(SkillStat.DisplayCastBar) > 0.5f;
@@ -34,7 +36,8 @@ public class SkillDataInstance
 	public string ID => _skillDataSource != null ? _skillDataSource.ID : string.Empty;
 	public string Name => _skillDataSource != null ? _skillDataSource.Name : string.Empty;
 	public Sprite Icon => _skillDataSource != null ? _skillDataSource.Icon : null;
-	public DamageScalingStat DamageScalingStat => _skillDataSource != null ? _skillDataSource.DamageScalingStat : default;
+
+	public ElementType Element => _skillDataSource != null ? _skillDataSource.Element : ElementType.Physical;
 	public GameObject Prefab => _skillDataSource != null ? _skillDataSource.Prefab : null;
 	public List<Requirement> RequirementsList => _skillDataSource != null ? _skillDataSource.RequirementsList : null;
 	public float SelectionWeight => _skillDataSource != null ? _skillDataSource.SelectionWeight : 0f;
@@ -87,7 +90,6 @@ public class SkillDataInstance
 public enum SkillStat
 {
 	// Core stats
-	DamageBase = 0,
 	DamageScalingRatio = 1,
 	Cooldown = 2,
 	MpCost = 3,
@@ -101,4 +103,9 @@ public enum SkillStat
 
 	CastMoveSpeedMultiplier = 9,
 	Uninterruptible = 10,
+
+	// Damage & Crit brackets
+	SkillDamageBonus = 11,
+	CritChanceBonus = 12,
+	CritDamageBonus = 13
 }

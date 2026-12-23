@@ -21,12 +21,20 @@ public class SkillData : ScriptableObject
 	public SkillAnimationWeight AnimationWeight = SkillAnimationWeight.Light;
 
 	[Header("Base Stats")]
-	public float DamageBase = 0f;
-	public DamageScalingStat DamageScalingStat = DamageScalingStat.AttackPower;
-	public float DamageScalingRatio = 1f;
+	public ElementType Element = ElementType.Physical;
+	[Tooltip("Ratio of (AttackPower + ElementPower). Baseline: Light = 1.05, Medium = 1.80, Heavy = 3.20.")]
+	public float DamageScalingRatio = 1.05f;
 	public float CooldownBase = 5f;
 	public float MpCostBase = 0f; // Not needed for enemies
 	public float CastTimeBase = 1f;
+
+	[Header("Skill Bonus & Crit Bases")]
+	[Tooltip("Additive skill damage/power bonus (0 = baseline 100%, 0.25 = +25% skill power).")]
+	public float SkillDamageBonusBase = 0f;
+	[Tooltip("Skill-specific bonus Crit Chance [0..1] added on top of the caster's EntityStats.CritChance.")]
+	[Range(0f, 1f)] public float CritChanceBonusBase = 0f;
+	[Tooltip("Skill-specific bonus Crit Damage added on top of the caster's EntityStats.CritDamageMultiplier (e.g., 0.25 = +25%).")]
+	public float CritDamageBonusBase = 0f;
 
 	[Header("Casting Modifiers")]
 	public bool CastBarDisplay = true;
@@ -90,9 +98,6 @@ public class SkillData : ScriptableObject
 		Dictionary<SkillStat, float> statsBase = new Dictionary<SkillStat, float>
 		{
 			{
-				SkillStat.DamageBase, DamageBase
-			},
-			{
 				SkillStat.DamageScalingRatio, DamageScalingRatio
 			},
 			{
@@ -112,6 +117,15 @@ public class SkillData : ScriptableObject
 			},
 			{
 				SkillStat.Uninterruptible, IsUninterruptibleBase ? 1f : 0f
+			},
+			{
+				SkillStat.SkillDamageBonus, SkillDamageBonusBase
+			},
+			{
+				SkillStat.CritChanceBonus, CritChanceBonusBase
+			},
+			{
+				SkillStat.CritDamageBonus, CritDamageBonusBase
 			}
 		};
 
