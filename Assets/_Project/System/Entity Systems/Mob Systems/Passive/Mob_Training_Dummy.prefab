@@ -24,6 +24,14 @@ PrefabInstance:
       propertyPath: <MobType>k__BackingField
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -1747576445313389302, guid: 7f093136a5b893640960dcc3a3f44a44, type: 3}
+      propertyPath: _hpLvl1
+      value: 200
+      objectReference: {fileID: 0}
+    - target: {fileID: -1747576445313389302, guid: 7f093136a5b893640960dcc3a3f44a44, type: 3}
+      propertyPath: _hpLvl100
+      value: 5000
+      objectReference: {fileID: 0}
     - target: {fileID: 6005183180620732811, guid: 7f093136a5b893640960dcc3a3f44a44, type: 3}
       propertyPath: m_LocalPosition.x
       value: -307.1124
@@ -66,7 +74,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7531220670705793847, guid: 7f093136a5b893640960dcc3a3f44a44, type: 3}
       propertyPath: m_Name
-      value: Mob_Training_Dummy Variant
+      value: Mob_Training_Dummy
+      objectReference: {fileID: 0}
+    - target: {fileID: 7784520383436025491, guid: 7f093136a5b893640960dcc3a3f44a44, type: 3}
+      propertyPath: _lvlCurrent
+      value: 100
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

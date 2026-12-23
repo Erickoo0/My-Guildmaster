@@ -51,7 +51,7 @@ MonoBehaviour:
       data:
         <Prefab>k__BackingField: {fileID: 2418589715008656553, guid: 495574a6c697f43489aef8f51853c9ee, type: 3}
         <Type>k__BackingField: 14
-        <UseSkillPower>k__BackingField: 1
-        <SkillPowerMultiplier>k__BackingField: 2
-        <BuffBase>k__BackingField: 0
+        <UseSkillPower>k__BackingField: 0
+        <SkillPowerMultiplier>k__BackingField: 0
+        <BuffBase>k__BackingField: 0.5
         <Duration>k__BackingField: 5
