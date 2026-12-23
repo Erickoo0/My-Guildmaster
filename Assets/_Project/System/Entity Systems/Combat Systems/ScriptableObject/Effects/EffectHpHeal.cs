@@ -6,10 +6,15 @@ using UnityEngine;
 [Serializable]
 public class EffectHpHeal : Effect
 {
+	[Header("Heal Scaling")]
+	[field: SerializeField] public bool UseSkillPower { get; private set; } = false;
+	[Tooltip("Multiplier on the skill's precomputed SkillPower when UseSkillPower is true (1.0 = full SkillPower).")]
+	[field: SerializeField] public float SkillPowerMultiplier { get; private set; } = 1f;
+	[Tooltip("Amount of HP to heal if 'UseSkillPower' is set to false")]
 	[field: SerializeField] public float HpHealBase { get; private set; }
 
 	/// <summary>
-	/// Restores or drains HP on the resolved target's Health component.
+	/// Resolves either flat HpHealBase or scaled SkillPower and applies it to the target's Health component.
 	/// </summary>
 	public override bool Execute(EffectPayload payload)
 	{
@@ -21,19 +26,28 @@ public class EffectHpHeal : Effect
 		Health health = statProvider.EntityHealth;
 		if (health == null) return false;
 
-		// 2. Apply healing when positive (skip if already at max HP)
-		if (HpHealBase > 0f)
+		// 2. Resolve final heal amount (SkillPower for spells when UseSkillPower is enabled, flat HpHealBase for items)
+		float resolvedAmount = UseSkillPower && (payload.SkillDataInstance != null || payload.SkillDamageBase > 0f)
+			? payload.SkillDamageBase*SkillPowerMultiplier
+			: HpHealBase;
+
+		// 3. Apply healing when positive (skip if already at max HP)
+		if (resolvedAmount > 0f)
 		{
-			if (health.HpCurrent >= health.HpMax) return false;
-			health.HpHealInstant(HpHealBase);
+			if (health.HpCurrent >= health.HpMax)
+				return false;
+
+			health.HpHealInstant(resolvedAmount);
 			return true;
 		}
 
-		// 3. Apply self-damage / HP drain when negative (skip if already at 0 HP)
-		if (HpHealBase < 0f)
+		// 4. Apply self-damage / HP drain when negative (skip if already at 0 HP)
+		if (resolvedAmount < 0f)
 		{
-			if (health.HpCurrent <= 0f) return false;
-			health.HpHealInstant(HpHealBase);
+			if (health.HpCurrent <= 0f)
+				return false;
+
+			health.HpHealInstant(resolvedAmount);
 			return true;
 		}
 
@@ -47,6 +61,8 @@ public class EffectHpHeal : Effect
 	{
 		return new EffectHpHeal
 		{
+			UseSkillPower = UseSkillPower,
+			SkillPowerMultiplier = SkillPowerMultiplier,
 			HpHealBase = HpHealBase
 		};
 	}

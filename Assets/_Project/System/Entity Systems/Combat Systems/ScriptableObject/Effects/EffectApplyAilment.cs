@@ -25,8 +25,11 @@ public class EffectApplyAilment : Effect
 
 	[Header("Ailment Settings")]
 	[field: SerializeField] public AilmentType Type { get; private set; }
-	[Tooltip("For Burn: Damage per tick. For Chill/Shock/Slow: The multiplier. For Freeze: Unused.")]
+	[Tooltip("For Burn: true = Potency & PotencyStack scale off SkillPower (e.g., 0.15 = 15% SkillPower/sec). False = flat damage/sec.")]
+	[field: SerializeField] public bool UseSkillPower { get; private set; } = true;
+	[Tooltip("For Burn: Ratio of SkillPower per tick (if UseSkillPower) or flat damage per tick.\nFor Chill/Slow: Speed multiplier (< 1, e.g., 0.7 = -30% speed).\nFor Shock: Incoming damage multiplier (> 1, e.g., 1.25 = +25% damage taken).\nFor Freeze: Unused.")]
 	[field: SerializeField] public float Potency { get; private set; }
+	[Tooltip("For Burn: Extra potency added per stack (scaled by SkillPower if UseSkillPower is true).")]
 	[field: SerializeField] public float PotencyStack { get; private set; } = 0f;
 	[field: SerializeField] public float Duration { get; private set; }
 
@@ -39,35 +42,58 @@ public class EffectApplyAilment : Effect
 		GameObject target = effectPayload.ResolveTarget();
 		if (target == null) return false;
 
-		// 2. Refresh or stack if an ailment of the same type is already active on the target
+		// 2. Resolve Burn scaling from SkillPower (and caster outgoing DamageMultiplier) when enabled
+		ResolvePotency(effectPayload, out float resolvedPotency, out float resolvedPotencyStack);
+
+		// 3. Refresh or stack if an ailment of the same type is already active on the target
 		Ailment[] activeAilments = target.GetComponentsInChildren<Ailment>();
 		foreach (Ailment ailment in activeAilments)
 		{
 			if (ailment.Type == Type)
 			{
-				if (PotencyStack > 0f)
-					ailment.StackPotency(PotencyStack, Duration);
+				if (resolvedPotencyStack > 0f)
+					ailment.StackPotency(resolvedPotencyStack, Duration);
 				else
-					ailment.RefreshAilment(Potency, Duration);
+					ailment.RefreshAilment(resolvedPotency, Duration);
 
 				return true;
 			}
 		}
 
-		// 3. Instantiate a new ailment prefab and initialize it
+		// 4. Instantiate a new ailment prefab and initialize it
 		if (Prefab == null) return false;
 
 		GameObject ailmentInstance = Object.Instantiate(Prefab, target.transform);
 		if (ailmentInstance.TryGetComponent(out Ailment ailmentComponent))
 		{
-			ailmentComponent.Setup(Type, Potency, Duration, target, effectPayload);
+			ailmentComponent.Setup(Type, resolvedPotency, Duration, target, effectPayload);
 			return true;
 		}
 
-		// 4. Clean up the orphaned instance if the prefab lacks an Ailment component
+		// 5. Clean up the orphaned instance if the prefab lacks an Ailment component
 		Debug.LogError($"[EffectApplyAilment] Prefab '{Prefab.name}' does not have an Ailment component.");
 		Object.Destroy(ailmentInstance);
 		return false;
+	}
+
+	private void ResolvePotency(EffectPayload effectPayload, out float resolvedPotency, out float resolvedPotencyStack)
+	{
+		resolvedPotency = Potency;
+		resolvedPotencyStack = PotencyStack;
+
+		if (Type != AilmentType.Burn || !UseSkillPower)
+			return;
+
+		if (effectPayload.SkillDataInstance == null && effectPayload.SkillDamageBase <= 0f)
+			return;
+
+		// Snapshot SkillPower and caster's outgoing damage buffs at cast time so Burn still ticks if caster dies
+		float scaledBase = effectPayload.SkillDamageBase;
+		if (effectPayload.User != null && effectPayload.User.TryGetComponent(out IStatProvider userStatProvider))
+			scaledBase = DamageCalculator.ApplyBonusDamageMultipliers(scaledBase, userStatProvider);
+
+		resolvedPotency = scaledBase*Potency;
+		resolvedPotencyStack = scaledBase*PotencyStack;
 	}
 
 	/// <summary>
@@ -79,6 +105,7 @@ public class EffectApplyAilment : Effect
 		{
 			Prefab = Prefab,
 			Type = Type,
+			UseSkillPower = UseSkillPower,
 			Potency = Potency,
 			Duration = Duration,
 			PotencyStack = PotencyStack

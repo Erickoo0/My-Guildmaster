@@ -1,7 +1,12 @@
 using UnityEngine;
 /// <summary>
-/// Runtime buff attached to a target GameObject, supporting periodic regeneration (Health, Mana)
-/// and temporary stat modifiers (Shield, Damage, MoveSpeed).
+/// Runtime buff attached to a target GameObject, supporting periodic regeneration (Health, Mana),
+/// separate Shield barriers (via Health.AddShield / RemoveShield), and deterministic source-tagged
+/// EntityStats modifiers (Damage, MoveSpeed, Defense, CritChance, AttackPower, and all 7 Elemental Powers).
+///
+/// NOTE: Damage & MoveSpeed use additive decimal percents (e.g., 0.25 = +25%, -0.20 = -20%).
+/// CritChance uses additive decimal chance (e.g., 0.15 = +15% crit).
+/// Defense, AttackPower, and Elemental Powers use additive flat values.
 /// </summary>
 public class Buff : MonoBehaviour
 {
@@ -20,7 +25,7 @@ public class Buff : MonoBehaviour
 
 	public BuffType Type { get; private set; }
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Update()
 	{
@@ -79,16 +84,21 @@ public class Buff : MonoBehaviour
 
 	/// <summary>
 	/// Refreshes the buff duration and upgrades potency if the incoming amount is stronger.
+	/// For Shield buffs, recasting an equal or stronger shield replenishes the barrier cleanly.
 	/// </summary>
 	public void Refresh(float newAmount, float newDuration)
 	{
 		// 1. Refresh the remaining duration
 		_durationTimer = newDuration;
 
-		// 2. Apply stronger potency if applicable
+		// 2. Reapply replenished shield or stronger instant modifier potency
 		if (_isInstant)
 		{
-			if (newAmount > _amount)
+			bool shouldReapply = Type == BuffType.Shield
+				? newAmount >= _amount
+				: newAmount > _amount;
+
+			if (shouldReapply)
 			{
 				RevertInstant();
 				_amount = newAmount;
@@ -144,8 +154,7 @@ public class Buff : MonoBehaviour
 				Debug.LogWarning($"[Buff] Tried to apply Shield, but '{_receiver.name}' has no Health component.");
 			break;
 
-		case BuffType.Damage:
-		case BuffType.MoveSpeed:
+		default:
 			_isInstant = true;
 			if (_entityStats == null)
 				Debug.LogWarning($"[Buff] Buff '{Type}' could not find EntityStats on '{_receiver.name}'.");
@@ -176,25 +185,23 @@ public class Buff : MonoBehaviour
 	{
 		if (_hasAppliedInstant) return;
 
-		switch (Type)
+		// 1. Handle temporary absorb Shield on Health without mutating HpMax
+		if (Type == BuffType.Shield)
 		{
-		case BuffType.Shield:
-			if (_health == null) return;
-			_health.HpMax += _amount;
+			if (_health == null || _amount <= 0f) return;
+			_health.AddShield(_amount);
 			_hasAppliedInstant = true;
-			break;
+			return;
+		}
 
-		case BuffType.Damage:
-			if (_entityStats == null || _amount <= 0f) return;
-			_entityStats.DamageMultiplier *= _amount;
-			_hasAppliedInstant = true;
-			break;
+		// 2. Register source-tagged StatModifier on EntityStats for all combat & elemental buffs
+		if (_entityStats == null || Mathf.Approximately(_amount, 0f))
+			return;
 
-		case BuffType.MoveSpeed:
-			if (_entityStats == null || _amount <= 0f) return;
-			_entityStats.MoveSpeedMultiplier *= _amount;
+		if (TryGetStatModifierMapping(Type, out EntityStatType statType, out StatModifierMode mode))
+		{
+			_entityStats.AddStatModifier(new StatModifier(statType, _amount, mode, this));
 			_hasAppliedInstant = true;
-			break;
 		}
 	}
 
@@ -202,28 +209,87 @@ public class Buff : MonoBehaviour
 	{
 		if (!_hasAppliedInstant) return;
 
-		switch (Type)
+		if (Type == BuffType.Shield)
 		{
-		case BuffType.Shield:
 			if (_health != null)
-			{
-				_health.HpMax -= _amount;
-				_health.HpCurrent = Mathf.Min(_health.HpCurrent, _health.HpMax);
-			}
-			break;
-
-		case BuffType.Damage:
-			if (_entityStats != null && _amount > 0f)
-				_entityStats.DamageMultiplier /= _amount;
-			break;
-
-		case BuffType.MoveSpeed:
-			if (_entityStats != null && _amount > 0f)
-				_entityStats.MoveSpeedMultiplier /= _amount;
-			break;
+				_health.RemoveShield(_amount);
+		} else if (_entityStats != null)
+		{
+			_entityStats.RemoveStatModifierBySource(this);
 		}
 
 		_hasAppliedInstant = false;
+	}
+
+	private static bool TryGetStatModifierMapping(BuffType type, out EntityStatType statType, out StatModifierMode mode)
+	{
+		switch (type)
+		{
+		case BuffType.Damage:
+			statType = EntityStatType.DamageDealt;
+			mode = StatModifierMode.Percent;
+			return true;
+
+		case BuffType.MoveSpeed:
+			statType = EntityStatType.MoveSpeed;
+			mode = StatModifierMode.Percent;
+			return true;
+
+		case BuffType.Defense:
+			statType = EntityStatType.Defense;
+			mode = StatModifierMode.Flat;
+			return true;
+
+		case BuffType.CritChance:
+			statType = EntityStatType.CritChance;
+			mode = StatModifierMode.Flat;
+			return true;
+
+		case BuffType.AttackPower:
+			statType = EntityStatType.AttackPower;
+			mode = StatModifierMode.Flat;
+			return true;
+
+		case BuffType.PhysicalPower:
+			statType = EntityStatType.PhysicalPower;
+			mode = StatModifierMode.Flat;
+			return true;
+
+		case BuffType.FirePower:
+			statType = EntityStatType.FirePower;
+			mode = StatModifierMode.Flat;
+			return true;
+
+		case BuffType.WaterPower:
+			statType = EntityStatType.WaterPower;
+			mode = StatModifierMode.Flat;
+			return true;
+
+		case BuffType.EarthPower:
+			statType = EntityStatType.EarthPower;
+			mode = StatModifierMode.Flat;
+			return true;
+
+		case BuffType.AirPower:
+			statType = EntityStatType.AirPower;
+			mode = StatModifierMode.Flat;
+			return true;
+
+		case BuffType.LightPower:
+			statType = EntityStatType.LightPower;
+			mode = StatModifierMode.Flat;
+			return true;
+
+		case BuffType.DarkPower:
+			statType = EntityStatType.DarkPower;
+			mode = StatModifierMode.Flat;
+			return true;
+
+		default:
+			statType = default;
+			mode = default;
+			return false;
+		}
 	}
 
 	#endregion
