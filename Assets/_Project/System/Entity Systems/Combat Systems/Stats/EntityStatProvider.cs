@@ -14,31 +14,35 @@ public class EntityStatProvider : MonoBehaviour, IStatProvider
 	public Level EntityLevel => _level;
 	public EntityStats EntityStats => _entityStats;
 
-	#region EVENT_HANDLERS
+	#region PUBLIC_API
 
-	private void HandleLevelUpdated() => SyncStatsToLevel();
-
-	#endregion
-
-	#region HELPERS
-
-	private void SyncStatsToLevel()
+	public void SyncStatsToLevel(bool refillToMax = true)
 	{
-		if (_level == null) return;
+		if (_level == null)
+			return;
+
+		int currentLevel = _level.LvlCurrent;
+
+		// 1. Recalculate EntityStats first so Health and Mana read current MaxHp/MaxMp modifiers
+		if (_entityStats != null)
+			_entityStats.RecalculateStats(currentLevel);
 
 		if (_health != null)
-			_health.RecalculateMaxHp(_level.LvlCurrent);
+			_health.RecalculateMaxHp(currentLevel, refillToMax);
 
 		if (_mana != null)
-			_mana.RecalculateMaxMp(_level.LvlCurrent);
-
-		if (_entityStats != null)
-			_entityStats.RecalculateStats(_level.LvlCurrent);
+			_mana.RecalculateMaxMp(currentLevel, refillToMax);
 	}
 
 	#endregion
 
-	#region LIFECYCLE
+	#region EVENT_HANDLERS
+
+	private void HandleLevelUpdated() => SyncStatsToLevel(refillToMax: true);
+
+	#endregion
+
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{

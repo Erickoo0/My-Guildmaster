@@ -65,20 +65,6 @@ public struct ProjectileFlightData
 }
 
 /// <summary>
-/// Elemental or physical category of incoming combat damage.
-/// </summary>
-public enum DamageType
-{
-	Physical,
-	Fire,
-	Water,
-	Earth,
-	Lightning,
-	Holy,
-	Shadow
-}
-
-/// <summary>
 /// Final damage packet passed into IDamagable.TakeDamage.
 /// </summary>
 public struct DamageData
@@ -86,11 +72,14 @@ public struct DamageData
 	public float Amount;
 	public Vector2 Direction;
 	public Vector2 ImpactPoint;
+	public KnockbackTier KnockbackTier;
 	public float KnockbackForce;
 	public float KnockbackDuration;
 	public float KnockbackHeight;
-	public DamageType Type;
+	public ElementType Type;
 	public GameObject Source;
 	public bool IsBonusHit;
 	public float InvulnerableTimer;
+	public float CritChanceBonus;
+	public float CritDamageBonus;
 }

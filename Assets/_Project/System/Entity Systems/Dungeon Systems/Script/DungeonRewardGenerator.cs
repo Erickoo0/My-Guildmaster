@@ -7,7 +7,7 @@ using UnityEngine;
 public static class DungeonRewardGenerator
 {
 	/// <summary>
-	/// Generates end-of-run dungeon rewards scaled linearly by <paramref name="roundReached"/>.
+	/// Generates end-of-run dungeon rewards scaled by <paramref name="roundReached"/>.
 	/// </summary>
 	public static List<Reward> GenerateRewards(DungeonData dungeonData, int roundReached)
 	{
@@ -19,17 +19,20 @@ public static class DungeonRewardGenerator
 		int scalingSteps = (Mathf.Max(1, roundReached)) - 1;
 
 		// 1. Add gold reward
-		int totalGold = dungeonRewardSettings.BaseGold + (scalingSteps*dungeonRewardSettings.GoldPerRound);
+		int totalGold = dungeonRewardSettings.BaseGold + (scalingSteps * dungeonRewardSettings.GoldPerRound);
 		if (totalGold > 0)
 			rewards.Add(new RewardGold(totalGold));
 
-		// 2. Add xp reward
-		int totalXp = dungeonRewardSettings.BaseXp + (scalingSteps*dungeonRewardSettings.XpPerRound);
+		// 2. Add scaled xp reward (BaseXp + linear + quadratic round bonus)
+		float rawXp = dungeonRewardSettings.BaseExp
+			+ (scalingSteps * dungeonRewardSettings.ExpPerRound)
+			+ (scalingSteps * scalingSteps * dungeonRewardSettings.ExpQuadraticPerRound);
+		int totalXp = Mathf.Max(0, Mathf.RoundToInt(rawXp));
 		if (totalXp > 0)
 			rewards.Add(new RewardXp(totalXp));
 
 		// 3. Roll weighted loot items and merge duplicate item stacks
-		int bonusRolls = dungeonRewardSettings.RoundsPerBonusRoll > 0 ? scalingSteps/dungeonRewardSettings.RoundsPerBonusRoll : 0;
+		int bonusRolls = dungeonRewardSettings.RoundsPerBonusRoll > 0 ? scalingSteps / dungeonRewardSettings.RoundsPerBonusRoll : 0;
 		int totalRolls = Mathf.Clamp(dungeonRewardSettings.BaseItemRolls + bonusRolls, 0, dungeonRewardSettings.MaxItemRolls);
 		RollMergedLoot(dungeonRewardSettings.LootPool, Mathf.Max(1, roundReached), totalRolls, rewards);
 
@@ -41,12 +44,12 @@ public static class DungeonRewardGenerator
 		if (lootPool == null || lootPool.Count == 0 || itemRollCount <= 0)
 			return;
 
-		// 1. Sum weights for all loot entries a t this round
+		// 1. Sum weights for all loot entries eligible at this round
 		int totalWeight = 0;
 		for (int i = 0; i < lootPool.Count; i++)
 		{
 			DungeonLootEntry entry = lootPool[i];
-			if (entry.Item != null && entry.Weight > 0 && roundReached >= entry.MinRoundRequirement)
+			if (entry.IsEligibleForRound(roundReached))
 				totalWeight += entry.Weight;
 		}
 
@@ -91,7 +94,7 @@ public static class DungeonRewardGenerator
 		for (int i = 0; i < lootPool.Count; i++)
 		{
 			DungeonLootEntry entry = lootPool[i];
-			if (entry.Item == null || entry.Weight <= 0 || roundReached < entry.MinRoundRequirement)
+			if (!entry.IsEligibleForRound(roundReached))
 				continue;
 
 			cursor += entry.Weight;

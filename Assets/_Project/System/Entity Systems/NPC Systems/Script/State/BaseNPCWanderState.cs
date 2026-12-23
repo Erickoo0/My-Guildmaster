@@ -6,6 +6,9 @@ using UnityEngine;
 /// </summary>
 public abstract class BaseNPCWanderState : State<NPCController>
 {
+	[Header("Pathing Logic")]
+	public string stateName;
+	[SerializeField] protected bool walkInSequence = false;
 
 	protected readonly float _positionCheckInterval = 0.5f;
 	protected readonly float _stuckThreshold = 0.1f;
@@ -17,9 +20,6 @@ public abstract class BaseNPCWanderState : State<NPCController>
 	protected float _positionCheckTimer;
 	protected PointOfInterest _selectedPOI;
 	protected float _stuckTimer;
-	[Header("Pathing Logic")]
-	public string stateName;
-	[SerializeField] protected bool walkInSequence = false;
 
 	#region STATE_LIFECYCLE
 
@@ -95,7 +95,7 @@ public abstract class BaseNPCWanderState : State<NPCController>
 			controller.AiLerp.destination = controller.transform.position;
 		}
 
-		// 2. Clear residual movement input and return animator to idle
+		// 2. Clear residual movement input and return Animator to idle
 		controller.EntityMover?.SetMoveDirection(Vector2.zero);
 		controller.EntityAnimator?.SetMoveAnimation(Vector2.zero);
 

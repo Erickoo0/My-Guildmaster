@@ -2,8 +2,9 @@ using Pathfinding;
 using System.Collections;
 using UnityEngine;
 /// <summary>
-/// Handles 2D physics movement, AILerp speed synchronization, and temporary movement overrides
-/// (knockback, recoil, melee lunges, and charges) for any entity.
+/// Handles 2D physics movement, AILerp speed synchronization, temporary speed multipliers
+/// (cast-while-moving, strafing, fleeing), and movement overrides (knockback, recoil, dash,
+/// melee lunges, and charges) without ever mutating base <see cref="moveSpeed"/>.
 /// </summary>
 [RequireComponent(typeof(Rigidbody2D))]
 public class EntityMover : MonoBehaviour
@@ -16,6 +17,7 @@ public class EntityMover : MonoBehaviour
 		None,
 		KnockedBack,
 		Recoiling,
+		Dashing,
 		Melee,
 		Charging
 	}
@@ -23,25 +25,30 @@ public class EntityMover : MonoBehaviour
 	[Header("Movement Settings")]
 	public float moveSpeed = 5f;
 
+	[Header("Combat Resistance")]
+	[SerializeField] private bool _isKnockbackImmune;
 	private AILerp _aiLerp;
-
-	private float _baseSpeed;
 	private bool _canAiLerpMoveBeforePause;
 	private Collider2D _collider;
 	private Vector2 _initialOverrideVelocity;
 	private bool _isAiLerpPaused;
 	private float _knockbackHeight;
+	private float _overrideSpeed;
 	private float _overrideTimer;
+
 	private Rigidbody2D _rigidbody;
 	private SpriteRenderer _spriteRenderer;
 	private IStatProvider _statProvider;
+	private float _temporarySpeedMultiplier = 1f;
 	private float _totalOverrideDuration;
 
 	public Vector2 MoveDirection { get; private set; }
 	public OverrideMovementState currentOverrideState { get; private set; } = OverrideMovementState.None;
 	public bool IsKnockedBack => currentOverrideState == OverrideMovementState.KnockedBack;
+	public bool IsDashing => currentOverrideState == OverrideMovementState.Dashing;
+	public bool IsKnockbackImmune { get => _isKnockbackImmune; set => _isKnockbackImmune = value; }
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Awake()
 	{
@@ -86,10 +93,11 @@ public class EntityMover : MonoBehaviour
 			if (_aiLerp != null) _aiLerp.canMove = false;
 			UpdateRecoil();
 			break;
+		case OverrideMovementState.Dashing:
 		case OverrideMovementState.Melee:
 		case OverrideMovementState.Charging:
 			if (_aiLerp != null) _aiLerp.canMove = false;
-			_rigidbody.linearVelocity = MoveDirection*GetEffectiveMoveSpeed();
+			_rigidbody.linearVelocity = MoveDirection*GetEffectiveOverrideSpeed();
 			break;
 		case OverrideMovementState.None:
 		default:
@@ -113,7 +121,7 @@ public class EntityMover : MonoBehaviour
 
 	#endregion
 
-	#region MOVEMENT_OVERRIDES
+	#region MOVEMENT_CONTROL
 
 	/// <summary>
 	/// Sets the normalized movement direction used during normal and override movement.
@@ -121,15 +129,34 @@ public class EntityMover : MonoBehaviour
 	public void SetMoveDirection(Vector2 direction) => MoveDirection = direction.normalized;
 
 	/// <summary>
-	/// Launches the entity in a knockback arc for the specified duration, temporarily overriding normal movement.
+	/// Applies a temporary speed multiplier for cast while moving, AI strafing, or fleeing,
+	/// without mutating base <see cref="moveSpeed"/> or entityStats.
 	/// </summary>
-	public void ApplyKnockback(Vector2 knockbackDirection, float knockbackForce, float knockbackDuration, float knockbackHeight, GameObject source = null)
+	public void SetTemporarySpeedMultiplier(float multiplier)
 	{
-		if (!gameObject.activeInHierarchy) return;
+		_temporarySpeedMultiplier = Mathf.Max(0f, multiplier);
+	}
 
-		// 1. Preserve base move speed before entering override
-		if (currentOverrideState == OverrideMovementState.None)
-			_baseSpeed = moveSpeed;
+	/// <summary>
+	/// Restores the temporary multiplier back to 1.
+	/// </summary>
+	public void ClearTemporarySpeedMultiplier() => _temporarySpeedMultiplier = 1f;
+
+	#endregion
+
+	#region MOVEMENT_OVERRIDES
+
+	/// <summary>
+	/// Launches the entity in a snappy ease-out knockback impulse.
+	/// Returns false without overriding movement if the entity is immune or the impulse is zero.
+	/// </summary>
+	public bool ApplyKnockback(Vector2 knockbackDirection, float knockbackForce, float knockbackDuration, float knockbackHeight, GameObject source = null)
+	{
+		// 1. Ignore knockback when inactive, immune, or given a light/none hit
+		if (!gameObject.activeInHierarchy || _isKnockbackImmune)
+			return false;
+		if (knockbackForce <= 0f || knockbackDuration <= 0f)
+			return false;
 
 		// 2. Configure knockback timers, arc height, and initial impulse velocity
 		currentOverrideState = OverrideMovementState.KnockedBack;
@@ -137,12 +164,18 @@ public class EntityMover : MonoBehaviour
 		_totalOverrideDuration = knockbackDuration;
 		_knockbackHeight = knockbackHeight;
 
-		_initialOverrideVelocity = knockbackDirection*knockbackForce;
+		Vector2 safeDirection = knockbackDirection == Vector2.zero ? Vector2.up : knockbackDirection.normalized;
+		_initialOverrideVelocity = safeDirection*knockbackForce;
 		_rigidbody.linearVelocity = _initialOverrideVelocity;
+
+		if (_aiLerp != null)
+			_aiLerp.canMove = false;
 
 		// 3. Temporarily ignore collisions with the attacker during knockback
 		if (source != null)
 			StartCoroutine(TemporaryIgnoreCollision(source, knockbackDuration));
+
+		return true;
 	}
 
 	/// <summary>
@@ -150,11 +183,14 @@ public class EntityMover : MonoBehaviour
 	/// </summary>
 	public void ApplyRecoil(Vector2 direction, float recoilForce = 8f, float recoilDuration = 0.1f)
 	{
-		// Knockback takes priority over recoil
-		if (currentOverrideState == OverrideMovementState.KnockedBack) return;
+		// 1. Knockback and dashing takes priority over recoil
+		if (currentOverrideState == OverrideMovementState.KnockedBack
+			|| currentOverrideState == OverrideMovementState.Dashing)
+			return;
 
-		if (currentOverrideState == OverrideMovementState.None)
-			_baseSpeed = moveSpeed;
+		// 2. Do nothing if no force or duration
+		if (recoilForce <= 0f || recoilDuration <= 0f)
+			return;
 
 		currentOverrideState = OverrideMovementState.Recoiling;
 		_overrideTimer = recoilDuration;
@@ -163,6 +199,20 @@ public class EntityMover : MonoBehaviour
 		// Reverse attack direction to push the caster backward
 		_initialOverrideVelocity = -direction.normalized*recoilForce;
 		_rigidbody.linearVelocity = _initialOverrideVelocity;
+	}
+
+	/// <summary>
+	/// Overrides movement for a locked direction dash burst without mutating base <see cref="moveSpeed"/>.
+	/// </summary>
+	public void StartDash(Vector2 direction, float dashSpeed) => SetupMovementOverride(direction, dashSpeed, OverrideMovementState.Dashing);
+
+	/// <summary>
+	/// Ends an active dash override and restores normal movement.
+	/// </summary>
+	public void StopDash()
+	{
+		if (currentOverrideState == OverrideMovementState.Dashing)
+			ClearOverride();
 	}
 
 	/// <summary>
@@ -227,8 +277,9 @@ public class EntityMover : MonoBehaviour
 			? Mathf.Clamp01(1f - (_overrideTimer/_totalOverrideDuration))
 			: 1f;
 
-		// 2. Decay horizontal knockback velocity linearly toward zero
-		_rigidbody.linearVelocity = Vector2.Lerp(_initialOverrideVelocity, Vector2.zero, knockbackProgress);
+		// 2. Decay horizontal knockback velocity with ease-out decay for punchy crisp halt
+		float remaining = 1f - knockbackProgress;
+		_rigidbody.linearVelocity = _initialOverrideVelocity*(remaining*remaining);
 
 		// 3. Apply parabolic vertical arc offset on the child sprite renderer
 		if (_spriteRenderer != null && _knockbackHeight > 0f)
@@ -238,7 +289,8 @@ public class EntityMover : MonoBehaviour
 		}
 
 		// 4. End knockback once duration expires
-		if (_overrideTimer <= 0f) ClearOverride();
+		if (_overrideTimer <= 0f)
+			ClearOverride();
 	}
 
 	private void UpdateRecoil()
@@ -249,61 +301,77 @@ public class EntityMover : MonoBehaviour
 			? Mathf.Clamp01(1f - (_overrideTimer/_totalOverrideDuration))
 			: 1f;
 
-		// 2. Decay recoil velocity linearly toward zero
-		_rigidbody.linearVelocity = Vector2.Lerp(_initialOverrideVelocity, Vector2.zero, recoilProgress);
+		// 2. Decay recoil velocity with ease-out decay for punchy crisp halt
+		float remaining = 1f - recoilProgress;
+		_rigidbody.linearVelocity = _initialOverrideVelocity*(remaining*remaining);
 
 		// 3. End recoil once duration expires
-		if (_overrideTimer <= 0f) ClearOverride();
+		if (_overrideTimer <= 0f)
+			ClearOverride();
 	}
 
 	private void SetupMovementOverride(Vector2 direction, float speed, OverrideMovementState targetState)
 	{
-		if (currentOverrideState == OverrideMovementState.None)
-			_baseSpeed = moveSpeed;
-
 		currentOverrideState = targetState;
 		MoveDirection = direction.normalized;
-		moveSpeed = speed;
+		_overrideSpeed = Mathf.Max(0f, speed);
 	}
 
 	private void ClearOverride()
 	{
-		// 1. Reset override state, physics velocity, sprite arc offset, and base speed
+		// 1. Reset override state, physics velocity, and visual hop offset
 		currentOverrideState = OverrideMovementState.None;
+		_overrideSpeed = 0f;
 		_rigidbody.linearVelocity = Vector2.zero;
-		if (_spriteRenderer != null) _spriteRenderer.transform.localPosition = Vector2.zero;
-
-		moveSpeed = _baseSpeed;
+		if (_spriteRenderer != null)
+			_spriteRenderer.transform.localPosition = Vector2.zero;
 
 		// 2. Resync AILerp to the entity's post-override Position
 		if (_aiLerp != null)
-		{
-			_aiLerp.destination = transform.position;
-			_aiLerp.canMove = true;
-			_aiLerp.Teleport(transform.position);
-			_aiLerp.SearchPath();
-		}
+			_aiLerp.Teleport(transform.position, clearPath: true);
+
 	}
 
 	private float GetEffectiveMoveSpeed()
 	{
-		if (_statProvider != null && _statProvider.EntityStats != null)
-			return moveSpeed*_statProvider.EntityStats.MoveSpeedMultiplier;
+		float statMultiplier = _statProvider?.EntityStats != null
+			? _statProvider.EntityStats.MoveSpeedMultiplier
+			: 1f;
 
-		return moveSpeed;
+		return moveSpeed*statMultiplier*_temporarySpeedMultiplier;
+	}
+
+	private float GetEffectiveOverrideSpeed()
+	{
+		// Dashing is fixed speed
+		if (currentOverrideState == OverrideMovementState.Dashing)
+			return _overrideSpeed;
+
+		// Charges / Lunges respect chill/slow
+		float statMultiplier = _statProvider?.EntityStats != null ? _statProvider.EntityStats.MoveSpeedMultiplier : 1f;
+
+		return _overrideSpeed*statMultiplier;
 	}
 
 	private IEnumerator TemporaryIgnoreCollision(GameObject source, float knockbackDuration)
 	{
-		if (source != null && source.TryGetComponent(out Collider2D sourceCollider) && _collider != null)
-		{
-			Physics2D.IgnoreCollision(_collider, sourceCollider, true);
-			yield return new WaitForSeconds(knockbackDuration);
+		if (source == null || _collider == null || !source.TryGetComponent(out Collider2D sourceCollider))
+			yield break;
 
-			// Guard against either collider being destroyed before knockback finishes
-			if (_collider != null && sourceCollider != null)
-				Physics2D.IgnoreCollision(_collider, sourceCollider, false);
+		Physics2D.IgnoreCollision(_collider, sourceCollider, true);
+
+		// Wait in gameplay time to respect pausing
+		float elapsed = 0f;
+		while (elapsed < knockbackDuration)
+		{
+			if (!PauseManager.IsGamePaused)
+				elapsed += Time.deltaTime;
+			yield return null;
 		}
+
+		// Guard against either collider being destroyed before knockback finishes
+		if (_collider != null && sourceCollider != null)
+			Physics2D.IgnoreCollision(_collider, sourceCollider, false);
 	}
 
 	#endregion

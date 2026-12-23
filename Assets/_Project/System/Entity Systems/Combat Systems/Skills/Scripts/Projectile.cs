@@ -20,7 +20,7 @@ public class Projectile : MonoBehaviour
 	private Vector3 _projectileStartPosition;
 	private float _totalDuration;
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Update()
 	{
@@ -44,6 +44,7 @@ public class Projectile : MonoBehaviour
 		_combatContext = combatContext;
 		_projectileFlightData = projectileFlightData;
 		_projectileStartPosition = transform.position;
+		_currentDuration = 0f;
 		_hasExpired = false;
 
 		// 1. Forward combat data to the attached hitbox if present
@@ -59,15 +60,14 @@ public class Projectile : MonoBehaviour
 		if (_projectileFlightData.MaxHeight <= 0f)
 		{
 			_movementType = MovementType.Linear;
+			_totalDuration = _projectileFlightData.Duration;
+
 			if (_hitBox != null)
 				_hitBox.EnableHitBox = true;
-
-			if (_projectileFlightData.Duration > 0f)
-				Invoke(nameof(OnExpire), _projectileFlightData.Duration);
 		} else
 		{
 			_movementType = MovementType.Curved;
-			_currentDuration = 0f;
+
 			if (_hitBox != null)
 				_hitBox.EnableHitBox = false;
 
@@ -75,6 +75,7 @@ public class Projectile : MonoBehaviour
 			_totalDuration = (distance > 0f && _projectileFlightData.Speed > 0f)
 				? (distance/_projectileFlightData.Speed)
 				: 0f;
+
 			_projectileMaxRelativeHeight = distance*_projectileFlightData.MaxHeight;
 		}
 
@@ -97,6 +98,13 @@ public class Projectile : MonoBehaviour
 	private void UpdateLinearMovement()
 	{
 		transform.position += _linearDirection*(_projectileFlightData.Speed*Time.deltaTime);
+
+		if (_totalDuration > 0f)
+		{
+			_currentDuration += Time.deltaTime;
+			if (_currentDuration >= _totalDuration)
+				OnExpire();
+		}
 	}
 
 	private void UpdateCurvedMovement()
@@ -143,7 +151,6 @@ public class Projectile : MonoBehaviour
 	{
 		if (_hasExpired) return;
 		_hasExpired = true;
-		CancelInvoke(nameof(OnExpire));
 
 		if (_hitBox != null) _hitBox.EnableHitBox = false;
 		if (_projectileVisual != null) _projectileVisual.gameObject.SetActive(false);

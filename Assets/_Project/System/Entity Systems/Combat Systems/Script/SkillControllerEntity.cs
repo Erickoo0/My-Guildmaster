@@ -58,6 +58,102 @@ public class SkillControllerEntity : SkillControllerBase
 		return _validStatesBuffer[_validStatesBuffer.Count - 1];
 	}
 
+	/// <summary>
+	/// Finds the range bounds of the off-cooldown and able skill whose <see cref="RequirementTargetRange"/> is closest to
+	/// <paramref name="currentDistance"/>, and reports whether that skill is currently blocked by line of sight.
+	/// </summary>
+	public bool TryGetClosestReadySkillRange(
+		float currentDistance,
+		out float desiredMinRange,
+		out float desiredMaxRange,
+		out bool requiresLineOfSightPursuit
+	)
+	{
+		desiredMinRange = 0f;
+		desiredMaxRange = 0f;
+		requiresLineOfSightPursuit = false;
+
+		if (_skillStatesList == null || _skillStatesList.Count == 0)
+			return false;
+
+		bool foundReadySkill = false;
+		float smallestDistanceGap = float.MaxValue;
+
+		// 1. Inspect every off-cooldown and able skill that has a target range requirement
+		foreach (EntitySkillStateBase skillState in _skillStatesList)
+		{
+			// Skip invalid skills
+			if (skillState == null || skillState.SelectionWeight <= 0f || skillState.SkillDataInstance == null)
+				continue;
+
+			// Skip skills on cooldown
+			if (IsSkillOnCooldown(skillState.SkillDataInstance.ID, skillState.SkillDataInstance.Cooldown))
+				continue;
+
+			// 2. Extract RequirementTargetRange and verify any other requirements pass
+			List<Requirement> requirements = skillState.SkillDataInstance.RequirementsList;
+			if (requirements == null || requirements.Count == 0)
+				continue;
+
+			RequirementTargetRange requirementTargetRange = null;
+			bool otherRequirementsMet = true;
+
+			foreach (Requirement requirement in requirements)
+			{
+				if (requirement == null)
+					continue;
+
+				if (requirement is RequirementTargetRange targetRange)
+				{
+					requirementTargetRange = targetRange;
+					continue;
+				}
+
+				if (!requirement.IsMet(gameObject))
+				{
+					otherRequirementsMet = false;
+					break;
+				}
+			}
+
+			if (!otherRequirementsMet || requirementTargetRange == null)
+				continue;
+
+			// 3. Measure how far the mob currently is outside this skill's [minimumRange, maximumRange] window
+			float distanceGap = currentDistance < requirementTargetRange.minimumRange
+				? requirementTargetRange.minimumRange - currentDistance
+				: (currentDistance > requirementTargetRange.maximumRange ? currentDistance - requirementTargetRange.maximumRange : 0f);
+
+			if (distanceGap < smallestDistanceGap)
+			{
+				smallestDistanceGap = distanceGap;
+				desiredMinRange = requirementTargetRange.minimumRange;
+				desiredMaxRange = requirementTargetRange.maximumRange;
+				requiresLineOfSightPursuit = requirementTargetRange.requireLineOfSight
+					&& _controllerEntity != null
+					&& !requirementTargetRange.HasLineOfSight(_controllerEntity);
+				foundReadySkill = true;
+			}
+		}
+
+		return foundReadySkill;
+	}
+
+	/// <summary>
+	/// Applies a short temporary cooldown across all equipped skills to stagger opening attacks when aggroing.
+	/// </summary>
+	public void ApplyOpeningAttackDelay(float delayDuration)
+	{
+		if (delayDuration <= 0f || _skillStatesList == null)
+			return;
+
+		foreach (EntitySkillStateBase skillState in _skillStatesList)
+		{
+			if (skillState?.SkillDataInstance != null)
+				TriggerSkillCooldownOverride(skillState.SkillDataInstance.ID, delayDuration);
+		}
+	}
+
 	#endregion
 
 	#region LIFECYCLE

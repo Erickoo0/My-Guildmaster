@@ -19,24 +19,30 @@ MonoBehaviour:
   EnemiesPerWave: 3
   DelayBetweenWaves: 2
   EnemySpawnPool:
-  - EnemyPrefab: {fileID: 876451078706167436, guid: 1e6ccb532640f8641b55b7edc842bdfe, type: 3}
-    SpawnWeight: 10
+  - EnemyPrefab: {fileID: 2954495358610153901, guid: ed260eaa26cecf54aad1d8a4066f40ca, type: 3}
+    SpawnWeight: 50
+    MinRoundRequirement: 10
+    MaxRoundRequirement: 10
+  - EnemyPrefab: {fileID: 2900858058789810784, guid: b52bde86bebc6164890025700c4dd1ca, type: 3}
+    SpawnWeight: 50
+    MinRoundRequirement: 2
+    MaxRoundRequirement: 10
+  - EnemyPrefab: {fileID: 766103734965872150, guid: 8a4431735ccabfe4bb5693ec79d37e3a, type: 3}
+    SpawnWeight: 100
+    MinRoundRequirement: 10
+    MaxRoundRequirement: 10
+  - EnemyPrefab: {fileID: 8249370058599700201, guid: cfd971744934781438849f6871493641, type: 3}
+    SpawnWeight: 50
     MinRoundRequirement: 1
-  - EnemyPrefab: {fileID: 2062926332558214943, guid: 27fa7d7039c2f9e4daf51d74b808c844, type: 3}
-    SpawnWeight: 10
+    MaxRoundRequirement: 10
+  - EnemyPrefab: {fileID: 8524560689533311742, guid: 819271d319410014d952d2fe47dece0c, type: 3}
+    SpawnWeight: 50
+    MinRoundRequirement: 2
+    MaxRoundRequirement: 10
+  - EnemyPrefab: {fileID: 2182736775371803958, guid: f44d6a9c1bab2144a9098718970bf248, type: 3}
+    SpawnWeight: 50
     MinRoundRequirement: 1
-  - EnemyPrefab: {fileID: 6651961568987034968, guid: 96e456628781c1b43bcb780d203d957a, type: 3}
-    SpawnWeight: 25
-    MinRoundRequirement: 3
-  - EnemyPrefab: {fileID: 7477142461379063261, guid: 44b7f2adab97d0d4996abeec5d9ec67f, type: 3}
-    SpawnWeight: 50
-    MinRoundRequirement: 5
-  - EnemyPrefab: {fileID: 8717484381973821104, guid: be47aeb0ca3d0354097f97a3112e8df7, type: 3}
-    SpawnWeight: 50
-    MinRoundRequirement: 5
-  - EnemyPrefab: {fileID: 7501037571369695415, guid: 1a903ede916c51e4f9eeacaf2250015f, type: 3}
-    SpawnWeight: 50
-    MinRoundRequirement: 5
+    MaxRoundRequirement: 10
   RewardSettings:
     BaseGold: 25
     GoldPerRound: 15

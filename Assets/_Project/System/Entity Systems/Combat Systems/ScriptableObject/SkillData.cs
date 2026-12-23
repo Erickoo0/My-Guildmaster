@@ -16,18 +16,33 @@ public class SkillData : ScriptableObject
 	public string Name;
 	public Sprite Icon;
 	public GameObject Prefab;
-	public AnimationBool Animation;
+
+	[Header("Animation")]
+	public SkillAnimationWeight AnimationWeight = SkillAnimationWeight.Light;
 
 	[Header("Base Stats")]
-	public float DamageBase = 0f;
-	public DamageScalingStat DamageScalingStat = DamageScalingStat.AttackPower;
-	public float DamageScalingRatio = 1f;
+	public ElementType Element = ElementType.Physical;
+	[Tooltip("Ratio of (AttackPower + ElementPower). Baseline: Light = 1.05, Medium = 1.80, Heavy = 3.20.")]
+	public float DamageScalingRatio = 1.05f;
 	public float CooldownBase = 5f;
 	public float MpCostBase = 0f; // Not needed for enemies
 	public float CastTimeBase = 1f;
 
-	[Header("Game Feel Settings")]
+	[Header("Skill Bonus & Crit Bases")]
+	[Tooltip("Additive skill damage/power bonus (0 = baseline 100%, 0.25 = +25% skill power).")]
+	public float SkillDamageBonusBase = 0f;
+	[Tooltip("Skill-specific bonus Crit Chance [0..1] added on top of the caster's EntityStats.CritChance.")]
+	[Range(0f, 1f)] public float CritChanceBonusBase = 0f;
+	[Tooltip("Skill-specific bonus Crit Damage added on top of the caster's EntityStats.CritDamageMultiplier (e.g., 0.25 = +25%).")]
+	public float CritDamageBonusBase = 0f;
+
+	[Header("Casting Modifiers")]
 	public bool CastBarDisplay = true;
+	[Tooltip("Movement speed ratio allowed while casting.")]
+	[Range(0f, 1f)] public float CastMoveSpeedMultiplierBase = 0f;
+	public bool IsUninterruptibleBase = false;
+
+	[Header("Game Feel Settings")]
 	public SoundCueSo SoundEffect;
 
 	[Header("Behavior Settings")]
@@ -37,9 +52,7 @@ public class SkillData : ScriptableObject
 	[Header("Selection Settings")]
 	public float SelectionWeight = 10f;
 
-	public int AnimationTag => Animator.StringToHash(Animation.ToString());
-
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 #if UNITY_EDITOR
 	protected void OnValidate()
@@ -62,7 +75,8 @@ public class SkillData : ScriptableObject
 	public bool AreRequirementsMet(GameObject context)
 	{
 		// 1. Skills without RequirementsList are always usable
-		if (RequirementsList == null || RequirementsList.Count == 0) return true;
+		if (RequirementsList == null || RequirementsList.Count == 0)
+			return true;
 
 		// 2. Verify every configured requirement
 		foreach (Requirement requirement in RequirementsList)
@@ -84,9 +98,6 @@ public class SkillData : ScriptableObject
 		Dictionary<SkillStat, float> statsBase = new Dictionary<SkillStat, float>
 		{
 			{
-				SkillStat.DamageBase, DamageBase
-			},
-			{
 				SkillStat.DamageScalingRatio, DamageScalingRatio
 			},
 			{
@@ -100,6 +111,21 @@ public class SkillData : ScriptableObject
 			},
 			{
 				SkillStat.DisplayCastBar, CastBarDisplay ? 1f : 0f
+			},
+			{
+				SkillStat.CastMoveSpeedMultiplier, CastMoveSpeedMultiplierBase
+			},
+			{
+				SkillStat.Uninterruptible, IsUninterruptibleBase ? 1f : 0f
+			},
+			{
+				SkillStat.SkillDamageBonus, SkillDamageBonusBase
+			},
+			{
+				SkillStat.CritChanceBonus, CritChanceBonusBase
+			},
+			{
+				SkillStat.CritDamageBonus, CritDamageBonusBase
 			}
 		};
 
@@ -119,13 +145,4 @@ public class SkillData : ScriptableObject
 	}
 
 	#endregion
-}
-
-/// <summary>
-/// Animator boolean parameter played while executing a skill.
-/// </summary>
-public enum AnimationBool
-{
-	IsAttacking,
-	IsAttackingStrong
 }

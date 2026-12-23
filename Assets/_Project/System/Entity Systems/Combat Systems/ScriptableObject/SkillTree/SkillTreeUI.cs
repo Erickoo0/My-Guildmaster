@@ -37,6 +37,7 @@ public class SkillTreeUI : MonoBehaviour
 
 	private SkillTree _currentSkillTree;
 	private int _currentSlotIndex;
+	private Level _playerLevel;
 	private SkillTreeLedger _skillTreeLedger;
 	private UIFeedbackSpawnStaggered _uiFeedbackSpawnStaggered;
 
@@ -82,6 +83,13 @@ public class SkillTreeUI : MonoBehaviour
 
 		if (_playerSkillController == null)
 			Debug.LogWarning($"[SkillTreeUI] '{name}' has no SkillControllerPlayer assigned or found in scene.");
+
+		// 3. Subscribe to player level-ups so available skill points stay in sync
+		if (PlayerStatsManager.Instance != null && PlayerStatsManager.Instance.LevelComponent != null)
+		{
+			_playerLevel = PlayerStatsManager.Instance.LevelComponent;
+			_playerLevel.OnLevelUpdated += HandlePlayerLevelUpdated;
+		}
 	}
 
 	private void OnDisable() => ClearAllUI();
@@ -90,6 +98,9 @@ public class SkillTreeUI : MonoBehaviour
 	{
 		if (_nextButton != null) _nextButton.onClick.RemoveListener(HandleNextClicked);
 		if (_prevButton != null) _prevButton.onClick.RemoveListener(HandlePrevClicked);
+
+		if (_playerLevel != null)
+			_playerLevel.OnLevelUpdated -= HandlePlayerLevelUpdated;
 	}
 
 	#endregion
@@ -99,6 +110,26 @@ public class SkillTreeUI : MonoBehaviour
 	private void HandleNextClicked() => CycleSkillSlot(1);
 
 	private void HandlePrevClicked() => CycleSkillSlot(-1);
+
+	private void HandlePlayerLevelUpdated()
+	{
+		if (_skillTreePanel != null && _skillTreePanel.activeSelf)
+			RefreshAllNodesUI();
+	}
+
+	/// <summary>
+	/// Computes the total skill points available for each skill tree (1 point per player level).
+	/// Future Guild Research / Station bonus points can be added here in one place.
+	/// </summary>
+	private int GetSkillPointBudget()
+	{
+		Level levelComponent = _playerLevel != null
+			? _playerLevel
+			: PlayerStatsManager.Instance?.LevelComponent;
+
+		int levelPoints = levelComponent != null ? levelComponent.LvlCurrent : 1;
+		return Mathf.Max(1, levelPoints);
+	}
 
 	/// <summary>
 	/// Cycles left (-1) or right (1) through the player's equipped skill slots,
@@ -113,7 +144,7 @@ public class SkillTreeUI : MonoBehaviour
 
 		for (int i = 1; i <= maxSlots; i++)
 		{
-			int checkIndex = (_currentSlotIndex + (i*direction) + maxSlots)%maxSlots;
+			int checkIndex = (_currentSlotIndex + (i * direction) + maxSlots) % maxSlots;
 			PlayerSkillStateBase candidateSkill = _playerSkillController.SkillSlots[checkIndex];
 
 			if (candidateSkill != null && candidateSkill.SkillTreeInstance != null)
@@ -231,7 +262,7 @@ public class SkillTreeUI : MonoBehaviour
 			if (node == null) continue;
 
 			GameObject nodeObject = Instantiate(_skillNodeUIPrefab, _skillNodeContainer);
-			Vector2 nodePosition = node.UIPosition*_positionScale;
+			Vector2 nodePosition = node.UIPosition * _positionScale;
 
 			if (nodeObject.TryGetComponent(out RectTransform nodeRectTransform))
 				nodeRectTransform.anchoredPosition = nodePosition;
@@ -241,7 +272,7 @@ public class SkillTreeUI : MonoBehaviour
 
 			if (nodeObject.TryGetComponent(out SkillNodeUI nodeUI))
 			{
-				nodeUI.Setup(node, _currentSkillTree, _skillTreeLedger, RefreshAllNodesUI);
+				nodeUI.Setup(node, _currentSkillTree, _skillTreeLedger, RefreshAllNodesUI, GetSkillPointBudget);
 				_skillNodesUIList.Add(nodeUI);
 			} else
 			{
@@ -275,7 +306,7 @@ public class SkillTreeUI : MonoBehaviour
 				Vector2 delta = toPosition - fromPosition;
 				line.sizeDelta = new Vector2(delta.magnitude, line.sizeDelta.y);
 				line.anchoredPosition = fromPosition;
-				line.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x)*Mathf.Rad2Deg);
+				line.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
 
 				_connectionLinesList.Add(line);
 			}
@@ -294,7 +325,12 @@ public class SkillTreeUI : MonoBehaviour
 		}
 
 		if (_totalSkillPointsText != null && _skillTreeLedger != null)
-			_totalSkillPointsText.text = $"Points Spent: {_skillTreeLedger.GetTotalAllocatedSkillPoints()}";
+		{
+			int budget = GetSkillPointBudget();
+			int spent = _skillTreeLedger.GetTotalAllocatedSkillPoints();
+			int remaining = Mathf.Max(0, budget - spent);
+			_totalSkillPointsText.text = $"Skill Points: {remaining} / {budget}";
+		}
 	}
 
 	private void ClearAllUI()

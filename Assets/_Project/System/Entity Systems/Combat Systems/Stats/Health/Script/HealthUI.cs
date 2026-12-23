@@ -52,13 +52,17 @@ public class HealthUI : MonoBehaviour
 		}
 
 		hpComponent.OnHpUpdated += HandleHpUpdated;
+		hpComponent.OnShieldUpdated += HandleHpUpdated;
 		UpdateHpUI();
 	}
 
 	private void OnDisable()
 	{
 		if (hpComponent != null)
+		{
 			hpComponent.OnHpUpdated -= HandleHpUpdated;
+			hpComponent.OnShieldUpdated -= HandleHpUpdated;
+		}
 	}
 
 	#endregion
@@ -80,10 +84,18 @@ public class HealthUI : MonoBehaviour
 	{
 		if (hpComponent == null) return;
 
-		string label = showText ? $"HP: {hpComponent.HpCurrent:F0}/{hpComponent.HpMax:F0}" : string.Empty;
+		string label = string.Empty;
+		if (showText)
+		{
+			string shieldSuffix = hpComponent.ShieldCurrent > 0f ? $" (+{hpComponent.ShieldCurrent:F0})" : string.Empty;
+			label = $"HP: {hpComponent.HpCurrent:F0}/{hpComponent.HpMax:F0}{shieldSuffix}";
+		}
 
 		if (progressBarRef != null)
+		{
 			progressBarRef.SetValues(hpComponent.HpCurrent, hpComponent.HpMax, label);
+			progressBarRef.SetOverlayValues(hpComponent.ShieldCurrent, hpComponent.HpMax);
+		}
 
 		if (hpText != null)
 			hpText.text = label;

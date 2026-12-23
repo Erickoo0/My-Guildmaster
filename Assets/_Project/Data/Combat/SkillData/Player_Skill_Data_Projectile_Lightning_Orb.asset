@@ -16,14 +16,19 @@ MonoBehaviour:
   Name: Lightning Orb
   Icon: {fileID: -1487120408008746009, guid: 4f853357d0039bf44866b9a04c452ed2, type: 3}
   Prefab: {fileID: 0}
-  Animation: 1
-  DamageBase: 10
-  DamageScalingStat: 0
-  DamageScalingRatio: 1
+  AnimationWeight: 2
+  Element: 5
+  DamageScalingRatio: 0.5
   CooldownBase: 5
   MpCostBase: 5
-  CastTimeBase: 1
+  CastTimeBase: 2
+  SkillDamageBonusBase: 0
+  CritChanceBonusBase: 0
+  CritDamageBonusBase: 0
   CastBarDisplay: 1
+  CastMoveSpeedMultiplierBase: 0
+  IsUninterruptibleBase: 0
+  SoundEffect: {fileID: 0}
   EffectsList:
   - rid: 3505743946400399483
   RequirementsList: []
@@ -52,17 +57,14 @@ MonoBehaviour:
         <MaxEnemiesHit>k__BackingField: 99
         <HitOncePerTarget>k__BackingField: 0
         <DestroyOnMaxHits>k__BackingField: 0
+        <AllowMultiProjectileHit>k__BackingField: 0
         EffectsList:
         - rid: 3505743946400399484
     - rid: 3505743946400399484
       type: {class: EffectDealDamage, ns: , asm: Assembly-CSharp}
       data:
-        <Amount>k__BackingField: 0
-        <Type>k__BackingField: 4
-        <InvulnerableTimer>k__BackingField: 0.5
         <BonusHit>k__BackingField: 0
-        <UseSkillBaseDamage>k__BackingField: 1
+        <InvulnerableTimer>k__BackingField: 0.5
         <SkillDamageMultiplier>k__BackingField: 1
-        <KnockbackForce>k__BackingField: 10
-        <KnockbackDuration>k__BackingField: 0.2
-        <KnockbackHeight>k__BackingField: 0.1
+        <KnockbackTier>k__BackingField: 1
+        <KnockbackForceMultiplier>k__BackingField: 1

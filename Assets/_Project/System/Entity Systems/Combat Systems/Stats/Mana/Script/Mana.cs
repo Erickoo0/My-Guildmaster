@@ -5,19 +5,19 @@ using UnityEngine;
 /// </summary>
 public class Mana : MonoBehaviour
 {
-
 	[Header("References")]
 	[Tooltip("The actual object the mana component belongs to")]
 	[SerializeField] private GameObject entityRoot;
 
-	[Header("MP Settings")]
-	[SerializeField] private float _mpBase = 100f;
-	[SerializeField] private float _mpPerLvl = 10f;
+	[Header("MP Scaling Settings")]
+	[SerializeField, Min(0f)] private float _mpLvl1 = 100f;
+	[SerializeField, Min(0f)] private float _mpLvl100 = 500f;
 
+	private EntityStats _entityStats;
+	private int _lastCalculatedLevel = 1;
 	private float _mpCurrent;
 
 	public float MpMax { get; private set; }
-
 	public float MpCurrent
 	{
 		get => _mpCurrent;
@@ -31,33 +31,71 @@ public class Mana : MonoBehaviour
 		}
 	}
 
-	#region LIFECYCLE
+	public event Action OnMpUpdated;
 
-	private void Awake()
+	#region HELPERS
+
+	private void HandleStatsRecalculated()
 	{
-		if (entityRoot == null) entityRoot = gameObject;
-
-		MpMax = Mathf.Max(0f, _mpBase);
-		_mpCurrent = MpMax;
+		RecalculateMaxMp(_lastCalculatedLevel, refillToMax: false);
 	}
 
 	#endregion
-	public event Action OnMpUpdated;
+
+
+	#region UNITY_LIFECYCLE
+
+	private void Awake()
+	{
+		if (entityRoot == null)
+			entityRoot = gameObject;
+
+		_entityStats = GetComponent<EntityStats>();
+
+		MpMax = Mathf.Max(0f, _mpLvl1);
+		_mpCurrent = MpMax;
+	}
+
+	private void OnEnable()
+	{
+		if (_entityStats != null)
+			_entityStats.OnStatsRecalculated += HandleStatsRecalculated;
+	}
+
+	private void OnDisable()
+	{
+		if (_entityStats != null)
+			_entityStats.OnStatsRecalculated -= HandleStatsRecalculated;
+	}
+
+	#endregion
 
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Recalculates maximum MP from the entity's level.
-	/// Pass refillToMax = false (e.g., on save load) to preserve current MP clamped to the new maximum.
+	/// Recalculates maximum MP linearly (100 -> 500) plus any <see cref="EntityStatType.MaxMp"/> modifiers.
+	/// Pass refillToMax = false (e.g., on save load or gear swap) to preserve current MP clamped to the new maximum.
 	/// </summary>
 	public void RecalculateMaxMp(int currentLevel, bool refillToMax = true)
 	{
-		int levelBonus = Mathf.Max(0, currentLevel - 1);
-		MpMax = Mathf.Max(0f, _mpBase + (levelBonus*_mpPerLvl));
+		_lastCalculatedLevel = Mathf.Max(1, currentLevel);
 
+		// 1. Evaluate linear base MaxMP
+		float levelBaseMaxMp = ProgressionFormulas.CalculateLinearStat(_mpLvl1, _mpLvl100, _lastCalculatedLevel);
+
+		// 2. Apply any Flat/Percent modifiers
+		float modifiedMaxMp = _entityStats != null ? _entityStats.EvaluateModifiedStat(EntityStatType.MaxMp, levelBaseMaxMp) : levelBaseMaxMp;
+
+		// 3. Update Mp values
+		MpMax = Mathf.Max(0f, Mathf.Round(modifiedMaxMp));
 		_mpCurrent = refillToMax ? MpMax : Mathf.Clamp(_mpCurrent, 0f, MpMax);
 		OnMpUpdated?.Invoke();
 	}
+
+	/// <summary>
+	/// Restores MP to 100% max.
+	/// </summary>
+	public void RestoreFull() => MpCurrent = MpMax;
 
 	/// <summary>
 	/// Sets current MP directly and notifies UI listeners (used for save/load restoration).
@@ -89,7 +127,9 @@ public class Mana : MonoBehaviour
 	/// </summary>
 	public void ConsumeMp(float mpCost)
 	{
-		if (!HasEnoughMp(mpCost)) return;
+		if (!HasEnoughMp(mpCost))
+			return;
+
 		MpCurrent -= mpCost;
 	}
 

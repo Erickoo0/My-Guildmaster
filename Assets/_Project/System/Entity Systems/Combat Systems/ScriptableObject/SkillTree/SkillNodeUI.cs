@@ -33,6 +33,7 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 	[SerializeField] private Color _colorAllocated = new Color(0.45f, 0.75f, 0.5f, 0.75f);
 	[SerializeField] private Color _colorMaxed = new Color(0.45f, 0.65f, 0.85f, 0.85f);
 
+	private Func<int> _getSkillPointBudget;
 	private Action _onSkillNodeChanged;
 	private SkillNode _skillNode;
 	private SkillTree _skillTree;
@@ -48,7 +49,18 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 			if (_skillNode == null) return string.Empty;
 
 			int allocatedPoints = _skillTreeLedger != null ? _skillTreeLedger.GetAllocatedSkillPoints(_skillNode.ID) : 0;
-			return $"{_skillNode.Description}\n\n<color=#a0a0a0>Rank: {allocatedPoints} / {_skillNode.SkillPointsMax}</color>";
+			string tooltip = $"{_skillNode.Description}\n\n<color=#a0a0a0>Rank: {allocatedPoints} / {_skillNode.SkillPointsMax}</color>";
+
+			// Show a clear notice when prerequisites are met but 0 skill points remain
+			if (_skillTreeLedger != null
+				&& allocatedPoints < _skillNode.SkillPointsMax
+				&& _skillNode.CheckPrerequisitesMet(_skillTreeLedger)
+				&& _skillTreeLedger.GetTotalAllocatedSkillPoints() >= GetCurrentBudget())
+			{
+				tooltip += "\n<color=#e06c75>No Skill Points available (Level up to earn more)</color>";
+			}
+
+			return tooltip;
 		}
 	}
 
@@ -71,15 +83,22 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 	#region PUBLIC_API
 
 	/// <summary>
-	/// Binds this UI element to a SkillNode, SkillTree, and player ledger, then refreshes visuals.
+	/// Binds this UI element to a SkillNode, SkillTree, player ledger, and optional point-budget callback, then refreshes visuals.
 	/// </summary>
-	public void Setup(SkillNode skillNode, SkillTree skillTree, SkillTreeLedger skillTreeLedger, Action onSkillNodeChanged)
+	public void Setup(
+		SkillNode skillNode,
+		SkillTree skillTree,
+		SkillTreeLedger skillTreeLedger,
+		Action onSkillNodeChanged,
+		Func<int> getSkillPointBudget = null
+	)
 	{
 		// 1. Cache model references and bind button click listener
 		_skillNode = skillNode;
 		_skillTree = skillTree;
 		_skillTreeLedger = skillTreeLedger;
 		_onSkillNodeChanged = onSkillNodeChanged;
+		_getSkillPointBudget = getSkillPointBudget;
 
 		if (_button != null)
 		{
@@ -161,8 +180,8 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 			return;
 		}
 
-		// 2. Attempt allocation and play matching tactile + particle feedback
-		if (_skillTree.TryAllocateSkillPoint(_skillNode.ID, _skillTreeLedger))
+		// 2. Attempt allocation within current point budget and play matching tactile + particle feedback
+		if (_skillTree.TryAllocateSkillPoint(_skillNode.ID, _skillTreeLedger, GetCurrentBudget()))
 		{
 			_uiFeedbackButton?.PlaySuccessPunch(emitParticles: true);
 			_onSkillNodeChanged?.Invoke();
@@ -182,11 +201,13 @@ public class SkillNodeUI : MonoBehaviour, ITooltipTarget
 		if (allocated > 0)
 			return NodeState.Allocated;
 
-		if (_skillTree != null && _skillTree.CanAllocateSkillPoint(_skillNode.ID, _skillTreeLedger))
+		if (_skillTree != null && _skillTree.CanAllocateSkillPoint(_skillNode.ID, _skillTreeLedger, GetCurrentBudget()))
 			return NodeState.Available;
 
 		return NodeState.Locked;
 	}
+
+	private int GetCurrentBudget() => _getSkillPointBudget != null ? _getSkillPointBudget() : int.MaxValue;
 
 	private void ApplyStateVisuals(NodeState nodeState)
 	{

@@ -8,6 +8,11 @@ public class GameFlagManager : MonoBehaviour, ISaveable
 	[Header("System Stats")]
 	[SerializeField] private GameStatSo playerCurrentLevelStat;
 
+	[Header("Editor Direct Play Defaults")]
+	[Tooltip("When pressing Play directly in this scene in the Unity Editor (bypassing Main Menu), automatically set the flags below to true.")]
+	[SerializeField] private bool _applyDirectPlayFlagsInEditor = true;
+	[SerializeField] private List<GameFlagSo> _directPlayTrueFlags = new List<GameFlagSo>();
+
 	private readonly Dictionary<string, bool> _gameFlags = new Dictionary<string, bool>();
 	private readonly Dictionary<string, int> _gameStats = new Dictionary<string, int>();
 
@@ -32,6 +37,10 @@ public class GameFlagManager : MonoBehaviour, ISaveable
 		}
 
 		Instance = this;
+
+#if UNITY_EDITOR
+		ApplyDirectPlayEditorFlags();
+#endif
 	}
 
 	private void OnDestroy()
@@ -39,6 +48,34 @@ public class GameFlagManager : MonoBehaviour, ISaveable
 		if (Instance == this)
 			Instance = null;
 	}
+
+#if UNITY_EDITOR
+	/// <summary>
+	/// Pre-sets configured flags to true when launching this scene directly in the Unity Editor,
+	/// skipping scenes loaded via <see cref="SceneTransitionManager"/> (New Game / Load Game).
+	/// </summary>
+	private void ApplyDirectPlayEditorFlags()
+	{
+		// 1. Skip if disabled or no direct-play flags are configured
+		if (!_applyDirectPlayFlagsInEditor || _directPlayTrueFlags == null || _directPlayTrueFlags.Count == 0)
+			return;
+
+		// 2. Skip when arriving through SceneTransitionManager (e.g., Main Menu New Game or Load Game)
+		bool isFromSceneTransition = SceneTransitionManager.Instance != null && SceneTransitionManager.Instance.IsTransitioning;
+		if (isFromSceneTransition)
+			return;
+
+		// 3. Pre-populate configured flags before Start() runs on NPCs and cutscene triggers
+		for (int i = 0; i < _directPlayTrueFlags.Count; i++)
+		{
+			GameFlagSo flag = _directPlayTrueFlags[i];
+			if (flag == null || string.IsNullOrEmpty(flag.FlagID))
+				continue;
+
+			_gameFlags[flag.FlagID] = true;
+		}
+	}
+#endif
 
 	#endregion
 

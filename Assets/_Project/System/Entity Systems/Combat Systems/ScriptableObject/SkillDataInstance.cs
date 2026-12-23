@@ -8,53 +8,40 @@ public class SkillDataInstance
 {
 	private readonly SkillData _skillDataSource;
 	private readonly Dictionary<SkillStat, float> _skillStatDictionary;
-	private AnimationBool _animation;
-	private int _animationTag;
 
 	public SkillDataInstance(SkillData skillDataSource, Dictionary<SkillStat, float> skillStatDictionary, List<Effect> clonedEffectsList)
 	{
 		_skillDataSource = skillDataSource;
 		_skillStatDictionary = skillStatDictionary ?? new Dictionary<SkillStat, float>();
 		EffectsList = clonedEffectsList ?? new List<Effect>();
-		Animation = _skillDataSource != null ? _skillDataSource.Animation : default;
+		AnimationWeight = _skillDataSource != null ? _skillDataSource.AnimationWeight : SkillAnimationWeight.Light;
 	}
 
-	#region PROPERTIES
-
 	public List<Effect> EffectsList { get; private set; }
+	public SkillAnimationWeight AnimationWeight { get; private set; }
 
 	// Mutable runtime stats
-	public float DamageBase => GetStat(SkillStat.DamageBase);
-	public float DamageScalingRatio => GetStat(SkillStat.DamageScalingRatio);
-	public float Cooldown => GetStat(SkillStat.Cooldown);
-	public float MpCost => GetStat(SkillStat.MpCost);
-	public float CastTime => GetStat(SkillStat.CastTime);
+	public float DamageScalingRatio => Mathf.Max(0f, GetStat(SkillStat.DamageScalingRatio));
+	public float SkillDamageBonus => GetStat(SkillStat.SkillDamageBonus);
+	public float CritChanceBonus => GetStat(SkillStat.CritChanceBonus);
+	public float CritDamageBonus => GetStat(SkillStat.CritDamageBonus);
+	public float Cooldown => Mathf.Max(0f, GetStat(SkillStat.Cooldown));
+	public float MpCost => Mathf.Max(0f, GetStat(SkillStat.MpCost));
+	public float CastTime => Mathf.Max(0f, GetStat(SkillStat.CastTime));
 	public bool DisplayCastBar => GetStat(SkillStat.DisplayCastBar) > 0.5f;
+	public float CastMoveSpeedMultiplier => Mathf.Clamp01(GetStat(SkillStat.CastMoveSpeedMultiplier));
+	public bool IsUninterruptible => GetStat(SkillStat.Uninterruptible) > 0.5f;
 
 	// Immutable blueprint pass-throughs
 	public string ID => _skillDataSource != null ? _skillDataSource.ID : string.Empty;
 	public string Name => _skillDataSource != null ? _skillDataSource.Name : string.Empty;
 	public Sprite Icon => _skillDataSource != null ? _skillDataSource.Icon : null;
-	public DamageScalingStat DamageScalingStat => _skillDataSource != null ? _skillDataSource.DamageScalingStat : default;
+
+	public ElementType Element => _skillDataSource != null ? _skillDataSource.Element : ElementType.Physical;
 	public GameObject Prefab => _skillDataSource != null ? _skillDataSource.Prefab : null;
 	public List<Requirement> RequirementsList => _skillDataSource != null ? _skillDataSource.RequirementsList : null;
 	public float SelectionWeight => _skillDataSource != null ? _skillDataSource.SelectionWeight : 0f;
 	public SoundCueSo SoundEffect => _skillDataSource != null ? _skillDataSource.SoundEffect : null;
-
-
-	public int AnimationTag => _animationTag;
-
-	public AnimationBool Animation
-	{
-		get => _animation;
-		set
-		{
-			_animation = value;
-			_animationTag = Animator.StringToHash(_animation.ToString());
-		}
-	}
-
-	#endregion
 
 	#region PUBLIC_API
 
@@ -98,19 +85,27 @@ public class SkillDataInstance
 
 /// <summary>
 /// Enumeration of all skill stats that can be modified at runtime.
+/// IMPORTANT: Always append new values at the end so existing SkillTree assets dont break their indices.
 /// </summary>
 public enum SkillStat
 {
 	// Core stats
-	DamageBase,
-	DamageScalingRatio,
-	Cooldown,
-	MpCost,
-	CastTime,
+	DamageScalingRatio = 1,
+	Cooldown = 2,
+	MpCost = 3,
+	CastTime = 4,
 
-	// Hit behavior
-	MaxEnemiesHit,
-	HitOncePerTarget,
-	DestroyOnMaxHits,
-	DisplayCastBar // Treated as bool: > 0.5f = true
+	// Hit & UI behavior
+	MaxEnemiesHit = 5,
+	HitOncePerTarget = 6,
+	DestroyOnMaxHits = 7,
+	DisplayCastBar = 8, // Treated as bool: > 0.5f = true
+
+	CastMoveSpeedMultiplier = 9,
+	Uninterruptible = 10,
+
+	// Damage & Crit brackets
+	SkillDamageBonus = 11,
+	CritChanceBonus = 12,
+	CritDamageBonus = 13
 }

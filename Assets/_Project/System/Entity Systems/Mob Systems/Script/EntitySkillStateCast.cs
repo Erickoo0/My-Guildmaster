@@ -12,15 +12,20 @@ public class EntitySkillStateCast : EntitySkillStateBase
 {
 	protected override void HandleAnimationEvent()
 	{
-		if (HasTriggered || controller == null || SkillDataInstance == null) return;
+		if (HasTriggered || controller == null || SkillDataInstance == null)
+			return;
 
 		Vector3 casterPosition = controller.transform.position;
-		TryUpdateAttackDirection();
-		Vector2 castDirection = SkillDirection;
 
-		Vector3 targetPosition = controller.CurrentTarget != null
-			? controller.CurrentTarget.position
-			: casterPosition + (Vector3)castDirection;
+		// Preserve locked aim when aim-lock is active; otherwise refresh right before firing
+		if (!IsAimLocked)
+			TryUpdateAttackDirection();
+
+		Vector2 castDirection = SkillDirection != Vector2.zero ? SkillDirection : Vector2.right;
+
+		Vector3 targetPosition = HasLockedTargetPosition
+			? LockedTargetPosition
+			: (controller.CurrentTarget != null ? controller.CurrentTarget.position : casterPosition + (Vector3)castDirection);
 
 		// 1. Construct the effect payload and compute base skill damage
 		EffectPayload initialCastPayload = new EffectPayload(controller.gameObject)
@@ -41,8 +46,8 @@ public class EntitySkillStateCast : EntitySkillStateBase
 				effect.Execute(initialCastPayload);
 		}
 
-		// 3. Apply strong-attack recoil if configured
-		if (SkillDataInstance.Animation == AnimationBool.IsAttackingStrong)
+		// 3. Apply recoil on Heavy casts
+		if (SkillDataInstance.AnimationWeight == SkillAnimationWeight.Heavy)
 			controller.EntityMover?.ApplyRecoil(castDirection);
 
 		// 4. Spawn cast VFX flipped toward the target horizontally

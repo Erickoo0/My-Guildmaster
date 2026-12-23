@@ -13,17 +13,22 @@ MonoBehaviour:
   m_Name: Skill_Data_Charge_Weak
   m_EditorClassIdentifier: Assembly-CSharp::SpellData
   ID: Skill_Data_Charge_Weak
-  Name: Charge
+  Name: Heavy Charge
   Icon: {fileID: 0}
   Prefab: {fileID: 0}
-  Animation: 0
-  DamageBase: 5
-  DamageScalingStat: 0
-  DamageScalingRatio: 1
-  CooldownBase: 5
+  AnimationWeight: 0
+  Element: 0
+  DamageScalingRatio: 1.8
+  CooldownBase: 3.5
   MpCostBase: 0
   CastTimeBase: 1
+  SkillDamageBonusBase: 0
+  CritChanceBonusBase: 0
+  CritDamageBonusBase: 0
   CastBarDisplay: 0
+  CastMoveSpeedMultiplierBase: 0
+  IsUninterruptibleBase: 0
+  SoundEffect: {fileID: 0}
   EffectsList:
   - rid: 3505743946400399504
   RequirementsList:
@@ -35,17 +40,17 @@ MonoBehaviour:
     - rid: 3505743946400399504
       type: {class: EffectDealDamage, ns: , asm: Assembly-CSharp}
       data:
-        <Amount>k__BackingField: 0
-        <Type>k__BackingField: 0
-        <InvulnerableTimer>k__BackingField: 0.5
         <BonusHit>k__BackingField: 0
-        <UseSkillBaseDamage>k__BackingField: 1
+        <InvulnerableTimer>k__BackingField: 0.4
         <SkillDamageMultiplier>k__BackingField: 1
-        <KnockbackForce>k__BackingField: 5
-        <KnockbackDuration>k__BackingField: 0.2
-        <KnockbackHeight>k__BackingField: 0.1
+        <KnockbackTier>k__BackingField: 2
+        <KnockbackForceMultiplier>k__BackingField: 1
     - rid: 3505743958813966442
       type: {class: RequirementTargetRange, ns: , asm: Assembly-CSharp}
       data:
         minimumRange: 0
         maximumRange: 10
+        requireLineOfSight: 1
+        obstacleLayerMask:
+          serializedVersion: 2
+          m_Bits: 128

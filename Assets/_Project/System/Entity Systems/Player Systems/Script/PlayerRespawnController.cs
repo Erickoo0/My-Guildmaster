@@ -199,11 +199,7 @@ public class PlayerRespawnController : MonoBehaviour
 
 	private void RestoreVitalsSilent()
 	{
-		if (_playerHealth != null)
-			_playerHealth.SetHpSilent(_playerHealth.HpMax);
-
-		if (_playerMana != null)
-			_playerMana.SetMpSilent(_playerMana.MpMax);
+		PlayerStatsManager.Instance.RestoreFullVitals(clearShield: true);
 	}
 
 	#endregion

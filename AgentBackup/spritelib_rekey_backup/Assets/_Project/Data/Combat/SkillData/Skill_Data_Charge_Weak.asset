@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f0c193929928e549b119170587c163c, type: 3}
+  m_Name: Skill_Data_Charge_Weak
+  m_EditorClassIdentifier: Assembly-CSharp::SpellData
+  ID: Skill_Data_Charge_Weak
+  Name: Charge
+  Icon: {fileID: 0}
+  Prefab: {fileID: 0}
+  AnimationWeight: 1
+  DamageBase: 5
+  DamageScalingStat: 0
+  DamageScalingRatio: 1
+  CooldownBase: 3.5
+  MpCostBase: 0
+  CastTimeBase: 1
+  CastBarDisplay: 0
+  CastMoveSpeedMultiplierBase: 0
+  IsUninterruptibleBase: 0
+  SoundEffect: {fileID: 0}
+  EffectsList:
+  - rid: 3505743946400399504
+  RequirementsList:
+  - rid: 3505743958813966442
+  SelectionWeight: 10
+  references:
+    version: 2
+    RefIds:
+    - rid: 3505743946400399504
+      type: {class: EffectDealDamage, ns: , asm: Assembly-CSharp}
+      data:
+        <UseSkillBaseDamage>k__BackingField: 1
+        <Type>k__BackingField: 0
+        <Amount>k__BackingField: 0
+        <BonusHit>k__BackingField: 0
+        <InvulnerableTimer>k__BackingField: 0.4
+        <SkillDamageMultiplier>k__BackingField: 1
+        <KnockbackTier>k__BackingField: 2
+        <KnockbackForceMultiplier>k__BackingField: 1
+    - rid: 3505743958813966442
+      type: {class: RequirementTargetRange, ns: , asm: Assembly-CSharp}
+      data:
+        minimumRange: 0
+        maximumRange: 10

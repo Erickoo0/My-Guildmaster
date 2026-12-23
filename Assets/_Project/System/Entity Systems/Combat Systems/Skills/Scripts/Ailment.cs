@@ -11,6 +11,7 @@ public class Ailment : MonoBehaviour
 	private EntityStats _entityStats;
 	private bool _hasAppliedInstantEffects;
 	private IStatProvider _statProvider;
+	private GameObject _target;
 	private float _tickTimer;
 
 	public AilmentType Type { get; private set; }
@@ -47,10 +48,11 @@ public class Ailment : MonoBehaviour
 		Potency = potency;
 		_duration = duration;
 		_tickTimer = TickRate;
+		_target = target;
 
-		if (target != null)
+		if (_target != null)
 		{
-			_statProvider = target.GetComponent<IStatProvider>();
+			_statProvider = _target.GetComponent<IStatProvider>();
 			_entityStats = _statProvider?.EntityStats;
 		}
 
@@ -73,11 +75,11 @@ public class Ailment : MonoBehaviour
 	}
 
 	/// <summary>
-	/// Stacks flat Burn potency additively; multiplicative ailments refresh and keep the stronger potency instead.
+	/// Stacks Burn potency additively; multiplier ailments refresh and keep the stronger potency instead.
 	/// </summary>
 	public void StackPotency(float addedPotency, float duration)
 	{
-		// Only flat damage-over-time ailments stack additively; multiplier ailments keep the stronger potency
+		// Only damage-over-time ailments stack additively; multiplier ailments keep the stronger potency
 		if (Type != AilmentType.Burn)
 		{
 			RefreshAilment(addedPotency, duration);
@@ -110,15 +112,23 @@ public class Ailment : MonoBehaviour
 		case AilmentType.Freeze:
 			// Freeze behavior is not yet implemented
 			break;
+
 		case AilmentType.Chill:
 		case AilmentType.Slow:
 			if (Potency <= 0f) return;
-			_entityStats.MoveSpeedMultiplier *= Potency;
+			// Convert multiplier potency (e.g., 0.70 speed) into additive percent delta (-0.30)
+			float moveDelta = Potency - 1f;
+			if (Mathf.Approximately(moveDelta, 0f)) return;
+			_entityStats.AddStatModifier(new StatModifier(EntityStatType.MoveSpeed, moveDelta, StatModifierMode.Percent, this));
 			_hasAppliedInstantEffects = true;
 			break;
+
 		case AilmentType.Shock:
 			if (Potency <= 0f) return;
-			_entityStats.DamageTakenMultiplier *= Potency;
+			// Convert multiplier potency (e.g., 1.25 taken) into additive percent delta (+0.25)
+			float takenDelta = Potency - 1f;
+			if (Mathf.Approximately(takenDelta, 0f)) return;
+			_entityStats.AddStatModifier(new StatModifier(EntityStatType.DamageTaken, takenDelta, StatModifierMode.Percent, this));
 			_hasAppliedInstantEffects = true;
 			break;
 		}
@@ -128,22 +138,7 @@ public class Ailment : MonoBehaviour
 	{
 		if (_entityStats == null || !_hasAppliedInstantEffects) return;
 
-		switch (Type)
-		{
-		case AilmentType.Freeze:
-			// Freeze behavior is not yet implemented
-			break;
-		case AilmentType.Chill:
-		case AilmentType.Slow:
-			if (Potency > 0f)
-				_entityStats.MoveSpeedMultiplier /= Potency;
-			break;
-		case AilmentType.Shock:
-			if (Potency > 0f)
-				_entityStats.DamageTakenMultiplier /= Potency;
-			break;
-		}
-
+		_entityStats.RemoveStatModifierBySource(this);
 		_hasAppliedInstantEffects = false;
 	}
 
@@ -154,8 +149,13 @@ public class Ailment : MonoBehaviour
 
 		_tickTimer += TickRate;
 
-		if (_statProvider?.EntityHealth != null)
-			_statProvider.EntityHealth.HpCurrent -= Potency;
+		if (_statProvider?.EntityHealth == null || _statProvider.EntityHealth.IsDead)
+			return;
+
+		// Route Burn through DamageCalculator (Shock + K=400 Defense) and Health.ApplyDamage (Shield first)
+		float finalTickDamage = DamageCalculator.CalculateBurnTickDamage(Potency, _target);
+		if (finalTickDamage > 0f)
+			_statProvider.EntityHealth.ApplyDamage(finalTickDamage);
 	}
 
 	#endregion

@@ -23,7 +23,6 @@ GameObject:
   - component: {fileID: 8699790358396658814}
   - component: {fileID: 7003383617787622826}
   - component: {fileID: 6517013411715919887}
-  - component: {fileID: 8110627914618884104}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -183,19 +182,30 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerController
   entityID: Player
-  MpComponent: {fileID: 0}
   SkillController: {fileID: 0}
+  PlayerSpriteRenderer: {fileID: 6182146806759189337}
+  PlayerCollider: {fileID: 1423180091646211700}
+  DashSpeed: 18
+  DashDuration: 0.14
+  DashCooldown: 3
+  DashInputBufferTime: 0.15
+  DashPassthroughLayers:
+    serializedVersion: 2
+    m_Bits: 8
   IdleState:
     rid: 3505743470580727914
   MoveState:
     rid: 3505743470580727915
   DashState:
     rid: 3505743470580727916
-  DefaultDashTime: 10
-  DashInput: 0
+  SitState:
+    rid: 172363946440785996
   references:
     version: 2
     RefIds:
+    - rid: 172363946440785996
+      type: {class: PlayerSitState, ns: , asm: Assembly-CSharp}
+      data: 
     - rid: 3505743470580727914
       type: {class: PlayerIdleState, ns: , asm: Assembly-CSharp}
       data: 
@@ -219,37 +229,37 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SkillControllerPlayer
   _skillDatabase: {fileID: 11400000, guid: 1c0f078a4a66e7d4ea1e539a194a00a2, type: 2}
   _skillTreeDatabase: {fileID: 11400000, guid: a229d623b3d09f745844274270226db7, type: 2}
-  <ActionCooldown>k__BackingField: 0
-  _spellSlots:
-  - rid: 3505743946400399468
-  - rid: 3505743946400399486
-  - rid: 3505743946400399487
-  - rid: 3505743946400399488
-  - rid: 3505743946400399489
+  _skillSlots:
+  - rid: 5430880572372942922
+  - rid: 5430880572372942923
+  - rid: 5430880572372942924
+  - rid: 5430880572372942925
+  - rid: 5430880572372942926
+  _skillInputBufferTime: 0.15
   references:
     version: 2
     RefIds:
-    - rid: 3505743946400399468
+    - rid: 5430880572372942922
       type: {class: PlayerSkillStateCast, ns: , asm: Assembly-CSharp}
       data:
         _skillID: Player_Skill_Data_Projectile_Fireball
         CurrentSlotIndex: -1
-    - rid: 3505743946400399486
+    - rid: 5430880572372942923
       type: {class: PlayerSkillStateCast, ns: , asm: Assembly-CSharp}
       data:
         _skillID: Player_Skill_Data_Projectile_Fireball_Large
         CurrentSlotIndex: -1
-    - rid: 3505743946400399487
+    - rid: 5430880572372942924
       type: {class: PlayerSkillStateCast, ns: , asm: Assembly-CSharp}
       data:
         _skillID: Player_Skill_Data_Projectile_Lightning_Orb
         CurrentSlotIndex: -1
-    - rid: 3505743946400399488
+    - rid: 5430880572372942925
       type: {class: PlayerSkillStateCast, ns: , asm: Assembly-CSharp}
       data:
         _skillID: Player_Skill_Data_Terrain_Ice_Wall
         CurrentSlotIndex: -1
-    - rid: 3505743946400399489
+    - rid: 5430880572372942926
       type: {class: PlayerSkillStateCast, ns: , asm: Assembly-CSharp}
       data:
         _skillID: Player_Skill_Data_Buff_Heal
@@ -267,6 +277,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EntityMover
   moveSpeed: 5
+  _isKnockbackImmune: 0
 --- !u!114 &7615038489875169566
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -306,7 +317,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HurtBox
   _health: {fileID: 0}
-  _invulnerabilityDuration: 0.5
+  _lightHitSfx: {fileID: 11400000, guid: 1de03b45d1ed4b9479ee83da08e2fa79, type: 2}
+  _heavyHitSfx: {fileID: 11400000, guid: 1de03b45d1ed4b9479ee83da08e2fa79, type: 2}
 --- !u!114 &4180744918560574220
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -359,7 +371,7 @@ MonoBehaviour:
     DissipationMode: 2
     DissipationDistance: 100
     PropagationSpeed: 343
-  DefaultVelocity: {x: 0, y: -0.75, z: 0}
+  DefaultVelocity: {x: -0.05, y: -0.05, z: 0}
 --- !u!114 &8699790358396658814
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -452,6 +464,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  duration: 0.16
 --- !u!114 &6517013411715919887
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -464,20 +477,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0a25c08ef8672af4b921650fa303b28e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerStatProvider
---- !u!114 &8110627914618884104
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2346490504361816045}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 403d52a85ce4d9f4eb53fa40f5afb21b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HitPauseController
-  _pauseScale: 0.05
-  _impulseSource: {fileID: 4180744918560574220}
 --- !u!1 &3015245112915638696
 GameObject:
   m_ObjectHideFlags: 0
@@ -685,7 +684,7 @@ SpriteRenderer:
   m_SortingLayer: 4
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 3027118085372989620, guid: dd1863b93beaed240bd62ef38fdf966a, type: 3}
+  m_Sprite: {fileID: 8446239793281707486, guid: a748446869439e549a6c5db23e8de352, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -721,10 +720,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed8b1ae4e4e52b34ea557c1c11e076fc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.2D.Animation.Runtime::UnityEngine.U2D.Animation.SpriteResolver
-  m_CategoryHash: 3.4261108e-34
-  m_labelHash: 0.8034359
+  m_CategoryHash: 1.9647816e-16
+  m_labelHash: 7.9469134e-17
   m_SpriteKey: 0
-  m_SpriteHash: 841961403
+  m_SpriteHash: 35378649
 --- !u!114 &5987750506960777462
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -737,6 +736,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a76726d52b4fdb9499fe885f362f05b1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SpellParticleController
+  _enableOnLightAttack: 0
+  _enableOnMediumAttack: 1
+  _enableOnHeavyAttack: 1
 --- !u!114 &6955183126030932122
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -969,7 +971,7 @@ SpriteRenderer:
   m_SortingLayer: 3
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -7008412969330441016, guid: 578d6baaff5755044bf26659c2a47cb1, type: 3}
+  m_Sprite: {fileID: -6047540690625787480, guid: 47e8640b41ea7d74a9019bbe06e7a6d9, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -989,7 +991,7 @@ Animator:
   m_GameObject: {fileID: 7788252211477539986}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: 22a89c78899c2554a89a7a33bc5b6840, type: 2}
+  m_Controller: {fileID: 9100000, guid: 1d80edf8139765546953c7b74a8c3340, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
@@ -1013,7 +1015,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7f7f655e61f1e57488fc13e5e41e56dd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAnimator
-  animator: {fileID: 0}
+  Animator: {fileID: 0}
+  IdleSpeedMultiplier: 1
+  RunSpeedMultiplier: 1
 --- !u!114 &2205485960725989470
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1040,10 +1044,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed8b1ae4e4e52b34ea557c1c11e076fc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.2D.Animation.Runtime::UnityEngine.U2D.Animation.SpriteResolver
-  m_CategoryHash: 9.932601e-39
-  m_labelHash: 3.8248278e-23
+  m_CategoryHash: 1.939667e-23
+  m_labelHash: 0.0000016742811
   m_SpriteKey: 0
-  m_SpriteHash: 745144890
+  m_SpriteHash: 307965409
 --- !u!114 &2821644936265731984
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1056,7 +1060,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 37992c61b7cc27c4994e62005c7e3074, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FlashShader
-  flashDecaySpeed: 5
+  flashHoldDuration: 0.04
+  flashDecaySpeed: 8
   blinkFrequency: 20
 --- !u!1 &8859657677662430070
 GameObject:

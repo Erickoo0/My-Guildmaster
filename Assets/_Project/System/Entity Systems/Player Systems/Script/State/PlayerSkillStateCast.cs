@@ -11,13 +11,21 @@ using Object = UnityEngine.Object;
 [Serializable]
 public class PlayerSkillStateCast : PlayerSkillStateBase
 {
-	private Vector2 AimDirection => (controller.WorldMousePosition - controller.transform.position).normalized;
+	private Vector2 AimDirection
+	{
+		get
+		{
+			Vector2 rawDirection = (Vector2)(controller.WorldMousePosition - controller.transform.position);
+			return rawDirection == Vector2.zero ? Vector2.right : rawDirection.normalized;
+		}
+	}
 
 	#region CAST_LOGIC
 
 	protected override void HandleAnimationEvent()
 	{
-		if (HasTriggered || controller == null || SkillDataInstance == null) return;
+		if (HasTriggered || controller == null || SkillDataInstance == null)
+			return;
 
 		Vector3 casterPosition = controller.transform.position;
 		Vector2 castDirection = AimDirection;
@@ -36,14 +44,11 @@ public class PlayerSkillStateCast : PlayerSkillStateBase
 
 		// 2. Execute all configured skill effects
 		if (SkillDataInstance.EffectsList != null && SkillDataInstance.EffectsList.Count > 0)
-		{
 			foreach (Effect effect in SkillDataInstance.EffectsList)
 				effect.Execute(initialCastPayload);
-		}
 
-		// 3. Trigger screen shake and strong-attack recoil if applicable
-		controller.CinemachineImpulseSource?.GenerateImpulse();
-		if (SkillDataInstance.Animation == AnimationBool.IsAttackingStrong)
+		// 3. Apply recoil on Heavy cast animations
+		if (SkillDataInstance.AnimationWeight == SkillAnimationWeight.Heavy)
 			controller.EntityMover?.ApplyRecoil(castDirection);
 
 		// 4. Spawn cast VFX oriented along the cast direction
@@ -73,13 +78,13 @@ public class PlayerSkillStateCast : PlayerSkillStateBase
 
 	#endregion
 
-	#region STATE_LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	public override void Enter()
 	{
 		// Face the cursor before base.Enter() triggers the directional cast animation
 		controller.EntityAnimator.FaceDirection(AimDirection);
-		controller.EntityAnimator.animator.Update(0f);
+		controller.EntityAnimator.Animator.Update(0f);
 
 		base.Enter();
 	}
@@ -87,6 +92,9 @@ public class PlayerSkillStateCast : PlayerSkillStateBase
 	public override void Update()
 	{
 		base.Update();
+
+		if (stateMachine.CurrentState != this)
+			return;
 
 		// Continuously track the cursor while winding up before the skill fires
 		if (!HasTriggered)
@@ -98,7 +106,7 @@ public class PlayerSkillStateCast : PlayerSkillStateBase
 		base.Exit();
 
 		controller.EntityAnimator.FaceDirection(AimDirection);
-		controller.EntityAnimator.animator.Update(0f);
+		controller.EntityAnimator.Animator.Update(0f);
 	}
 
 	#endregion
