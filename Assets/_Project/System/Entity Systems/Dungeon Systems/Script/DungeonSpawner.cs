@@ -5,7 +5,8 @@ using UnityEngine;
 using Random = UnityEngine.Random;
 
 /// <summary>
-/// Handles wave-based enemy spawning for an active dungeon round.
+/// Handles wave-based enemy spawning for an active dungeon round, assigning each spawned enemy its
+/// round-scaled level, disabling per-kill death XP, and syncing its stats immediately on spawn.
 /// </summary>
 public class DungeonSpawner : MonoBehaviour
 {
@@ -26,11 +27,12 @@ public class DungeonSpawner : MonoBehaviour
 	/// </summary>
 	public int PendingSpawnCount { get; private set; }
 
-	#region LIFECYCLE
+	#region UNITY_LIFECYCLE
 
 	private void Awake() => _dungeonEnemyTracker = GetComponent<DungeonEnemyTracker>();
 
 	#endregion
+
 	/// <summary>
 	/// Fired when the round finishes spawning (passes total enemies spawned this round).
 	/// </summary>
@@ -133,8 +135,11 @@ public class DungeonSpawner : MonoBehaviour
 					yield break;
 				}
 
-				// Decrement pending count before registering so Alive + Pending never spikes by +1
+				// Instantiate the enemy and configure its round-scaled level & stats immediately
 				GameObject enemy = Instantiate(enemyPrefab, spawnPoint.position, Quaternion.identity, aggressiveMobSpawnContainer);
+				ConfigureSpawnedEnemy(enemy, currentDungeon, currentRound);
+
+				// Decrement pending count before registering so Alive + Pending never spikes by +1
 				PendingSpawnCount = Mathf.Max(0, PendingSpawnCount - 1);
 				enemiesSpawned++;
 
@@ -162,6 +167,25 @@ public class DungeonSpawner : MonoBehaviour
 		IsSpawning = false;
 		_spawnRoutine = null;
 		OnSpawningCompleted?.Invoke(enemiesSpawned);
+	}
+
+	private static void ConfigureSpawnedEnemy(GameObject enemy, DungeonData currentDungeon, int currentRound)
+	{
+		if (enemy == null || currentDungeon == null)
+			return;
+
+		// 1. Apply the round-scaled combat level and turn off per-kill death XP
+		int enemyLevel = currentDungeon.GetEnemyLevelForRound(currentRound);
+		if (enemy.TryGetComponent(out Level level))
+		{
+			level.SetEnemyLevel(enemyLevel);
+			level.GrantExpOnDeath = false;
+		}
+
+
+		// 2. Recalculate EntityStats, Max HP, and Max MP based off level.
+		if (enemy.TryGetComponent(out EntityStatProvider statProvider))
+			statProvider.SyncStatsToLevel(refillToMax: true);
 	}
 
 	private void FinishSpawningEarly(int enemiesSpawned)

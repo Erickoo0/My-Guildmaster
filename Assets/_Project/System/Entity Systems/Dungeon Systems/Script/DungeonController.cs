@@ -3,7 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 /// <summary>
-/// Coordinates dungeon lifecycle, endless scaling rounds, and total enemies remaining across waves.
+/// Coordinates dungeon lifecycle, endless scaling rounds, HP/MP recovery checkpoints,
+/// and total enemies remaining across waves.
 /// </summary>
 public class DungeonController : MonoBehaviour
 {
@@ -30,6 +31,7 @@ public class DungeonController : MonoBehaviour
 		(_dungeonSpawner != null ? _dungeonSpawner.PendingSpawnCount : 0);
 
 	public bool IsDungeonActive => _isDungeonActive;
+	public int CurrentRound => _currentRound;
 
 	public event Action OnDungeonStarted;
 	public event Action OnDungeonEnded;
@@ -216,7 +218,7 @@ public class DungeonController : MonoBehaviour
 		// 1. Calculate total enemies for this round and pre-register the pending count
 		int totalToSpawn = Mathf.Max(
 			1,
-			_currentDungeon.BaseEnemyCount + ((_currentRound - 1)*_currentDungeon.EnemiesPerRoundScaling));
+			_currentDungeon.BaseEnemyCount + ((_currentRound - 1) * _currentDungeon.EnemiesPerRoundScaling));
 
 		_dungeonSpawner?.PrepareRound(totalToSpawn);
 
@@ -301,8 +303,27 @@ public class DungeonController : MonoBehaviour
 		if (!_isDungeonActive)
 			return;
 
+		// 1. Restore vitals if the player just cleared a checkpoint floor
+		int clearedRound = _currentRound;
+		TryApplyCheckpointRecovery(clearedRound);
+
+		// 2. Advance to the next round
 		_currentRound++;
 		BeginCurrentRound();
+	}
+
+	private void TryApplyCheckpointRecovery(int clearedRound)
+	{
+		if (_currentDungeon == null || _currentDungeon.CheckpointInterval <= 0)
+			return;
+
+		// If the cleared round does not cleanly divide by CheckpointInterval do nothing
+		if (clearedRound <= 0 || clearedRound % _currentDungeon.CheckpointInterval != 0)
+			return;
+
+		// If checkpoint, heal vitals
+		PlayerStatsManager.Instance?.RestoreFullVitals(clearShield: true);
+		EventBus.RequestAnnouncement(AnnouncementRequest.Toast($"Floor {clearedRound} Cleared!", "HP & MP Restored"));
 	}
 
 	#endregion

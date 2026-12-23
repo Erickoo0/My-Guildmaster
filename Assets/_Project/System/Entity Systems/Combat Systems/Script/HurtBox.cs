@@ -102,7 +102,7 @@ public class HurtBox : MonoBehaviour, IDamagable
 			damageData.CritDamageBonus
 			);
 
-		_health?.ApplyDamage(finalDamage);
+		_health.ApplyDamage(finalDamage, isCrit);
 
 		// 5. Trigger hit flash, invulnerability blinking, squash-and-stretch, and hit audio on non-bonus hits
 		if (!damageData.IsBonusHit)
@@ -120,6 +120,11 @@ public class HurtBox : MonoBehaviour, IDamagable
 			if (_squashAndStretch != null)
 			{
 				float squashIntensity = CombatImpactPresets.GetSquashIntensity(damageData.KnockbackTier);
+
+				// Give critical hits a subtle extra tactile squash pop even on Light attacks
+				if (isCrit)
+					squashIntensity = Mathf.Max(squashIntensity, 0.2f) * 1.15f;
+
 				if (squashIntensity > 0f)
 					_squashAndStretch.SquishAndSquash(squashIntensity);
 			}
@@ -176,7 +181,7 @@ public class HurtBox : MonoBehaviour, IDamagable
 			: Vector2.down;
 
 		// Scale impulse velocity gently along the impact direction so heavy hits feel directional and light hits dont
-		Vector3 velocity = new Vector3(shakeDirection.x, shakeDirection.y, 0f)*(shakeIntensity*0.35f);
+		Vector3 velocity = new Vector3(shakeDirection.x, shakeDirection.y, 0f) * (shakeIntensity * 0.35f);
 		_impulseSource.GenerateImpulseWithVelocity(velocity);
 	}
 

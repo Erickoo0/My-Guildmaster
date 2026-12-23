@@ -17,12 +17,14 @@ MonoBehaviour:
   Icon: {fileID: 5234705123545024623, guid: b94d4d42ec62cf14bbc44c3a8e247d71, type: 3}
   Prefab: {fileID: 0}
   AnimationWeight: 1
-  DamageBase: 0
-  DamageScalingStat: 0
-  DamageScalingRatio: 0
+  Element: 2
+  DamageScalingRatio: 1.8
   CooldownBase: 5
   MpCostBase: 0
   CastTimeBase: 0.5
+  SkillDamageBonusBase: 0
+  CritChanceBonusBase: 0
+  CritDamageBonusBase: 0
   CastBarDisplay: 0
   CastMoveSpeedMultiplierBase: 0
   IsUninterruptibleBase: 0

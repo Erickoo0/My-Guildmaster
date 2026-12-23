@@ -91,8 +91,9 @@ public static class EventBus
 
 	#region COMBAT_EVENTS
 
-	public static event Action<int, Vector3> OnFloatingTextRequested;
-	public static void RequestFloatingText(int amount, Vector3 position) => OnFloatingTextRequested?.Invoke(amount, position);
+	public static event Action<int, Vector3, bool> OnFloatingTextRequested;
+	public static void RequestFloatingText(int amount, Vector3 position, bool isCrit = false)
+		=> OnFloatingTextRequested?.Invoke(amount, position, isCrit);
 
 	public static event Action<GameObject> OnEntityDeathRequested;
 	public static void RequestEntityDeathUpdate(GameObject entity) => OnEntityDeathRequested?.Invoke(entity);

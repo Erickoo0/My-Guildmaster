@@ -42,7 +42,8 @@ public class FloatingText : MonoBehaviour
 		Color color,
 		IObjectPool<FloatingText> pool,
 		float scaleMultiplier = 1f,
-		float driftDirection = 0f
+		float driftDirection = 0f,
+		bool isCrit = false
 	)
 	{
 		_pool = pool;
@@ -62,13 +63,16 @@ public class FloatingText : MonoBehaviour
 			_hasCachedOriginalScale = true;
 		}
 
-		// 1. Format numeric display and reset transform and text visual state for pool reuse
-		string displayText = amount >= 0 ? "+" + amount : amount.ToString();
+		// 1. Format numeric display (append "!" on crits) and reset visual state cleanly for pool reuse
+		string displayText = amount >= 0
+			? "+" + amount
+			: (isCrit ? $"{amount}!" : amount.ToString());
 		float safeScale = Mathf.Clamp(scaleMultiplier, 0.5f, 2f);
 
 		transform.position = spawnPosition;
-		transform.localScale = _originalScale*(_popStartScale*safeScale);
+		transform.localScale = _originalScale * (_popStartScale * safeScale);
 		_textMesh.color = color;
+		_textMesh.fontStyle = isCrit ? FontStyles.Bold : FontStyles.Normal;
 		_textMesh.text = displayText;
 		_textMesh.alpha = 1f;
 
@@ -124,18 +128,18 @@ public class FloatingText : MonoBehaviour
 	private void Animate(float scaleMultiplier, float driftDirection)
 	{
 		float safeDuration = Mathf.Max(0.1f, _duration);
-		float safePopDuration = Mathf.Min(_popDuration, safeDuration*0.35f);
-		float settleDuration = safePopDuration*0.75f;
-		float fadeDelay = safeDuration*_fadeStartRatio;
+		float safePopDuration = Mathf.Min(_popDuration, safeDuration * 0.35f);
+		float settleDuration = safePopDuration * 0.75f;
+		float fadeDelay = safeDuration * _fadeStartRatio;
 		float fadeDuration = Mathf.Max(0.05f, safeDuration - fadeDelay);
 
 		// 1. Pick a gentle horizontal drift so rapid multi-hits fan apart instead of overlapping
 		float horizontalDrift = Mathf.Approximately(driftDirection, 0f)
 			? Random.Range(-_horizontalDriftDistance, _horizontalDriftDistance)
-			: Mathf.Clamp(driftDirection, -1f, 1f)*_horizontalDriftDistance;
+			: Mathf.Clamp(driftDirection, -1f, 1f) * _horizontalDriftDistance;
 
-		Vector3 peakScale = _originalScale*(_popPeakScale*scaleMultiplier);
-		Vector3 restingScale = _originalScale*scaleMultiplier;
+		Vector3 peakScale = _originalScale * (_popPeakScale * scaleMultiplier);
+		Vector3 restingScale = _originalScale * scaleMultiplier;
 
 		// 2. Build a snappy pop-in, upward rise, subtle sideways drift, and crisp late fade-out
 		_animationSequence = DOTween.Sequence()

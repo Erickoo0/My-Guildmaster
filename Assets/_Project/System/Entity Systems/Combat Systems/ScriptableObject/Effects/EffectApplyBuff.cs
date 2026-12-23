@@ -38,7 +38,7 @@ public class EffectApplyBuff : Effect
 	[Tooltip("True = scales Health HoT, Shield, Defense, AttackPower, or Elemental Power off the skill's SkillPower. False = uses BuffBase.")]
 	[field: SerializeField] public bool UseSkillPower { get; private set; } = false;
 	[Tooltip("Multiplier on the skill's precomputed SkillPower when UseSkillPower is true.")]
-	[field: SerializeField] public float SkillPowerMultiplier { get; private set; } = 1f;
+	[field: SerializeField] public float SkillPowerMultiplier { get; private set; } = 0f;
 	[Tooltip("Flat total for Health/Mana/Shield/Defense/Attack/Elemental buffs, or decimal bonus for Damage/MoveSpeed/CritChance (e.g., 0.25 = +25%).")]
 	[field: SerializeField] public float BuffBase { get; private set; }
 	[field: SerializeField] public float Duration { get; private set; }
@@ -92,7 +92,7 @@ public class EffectApplyBuff : Effect
 			&& Type != BuffType.CritChance;
 
 		if (UseSkillPower && supportsSkillScaling && (payload.SkillDataInstance != null || payload.SkillDamageBase > 0f))
-			return payload.SkillDamageBase*SkillPowerMultiplier;
+			return payload.SkillDamageBase * SkillPowerMultiplier;
 
 		return BuffBase;
 	}

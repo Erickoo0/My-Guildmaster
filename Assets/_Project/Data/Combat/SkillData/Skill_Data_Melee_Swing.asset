@@ -17,12 +17,14 @@ MonoBehaviour:
   Icon: {fileID: 0}
   Prefab: {fileID: 0}
   AnimationWeight: 0
-  DamageBase: 15
-  DamageScalingStat: 0
-  DamageScalingRatio: 1
+  Element: 0
+  DamageScalingRatio: 1.8
   CooldownBase: 2
   MpCostBase: 0
   CastTimeBase: 1
+  SkillDamageBonusBase: 0
+  CritChanceBonusBase: 0
+  CritDamageBonusBase: 0
   CastBarDisplay: 0
   CastMoveSpeedMultiplierBase: 0
   IsUninterruptibleBase: 0
@@ -39,9 +41,6 @@ MonoBehaviour:
     - rid: 3505743958813966411
       type: {class: EffectDealDamage, ns: , asm: Assembly-CSharp}
       data:
-        <UseSkillBaseDamage>k__BackingField: 1
-        <Type>k__BackingField: 0
-        <Amount>k__BackingField: 0
         <BonusHit>k__BackingField: 0
         <InvulnerableTimer>k__BackingField: 0.4
         <SkillDamageMultiplier>k__BackingField: 1
@@ -52,10 +51,16 @@ MonoBehaviour:
       data:
         <Prefab>k__BackingField: {fileID: 6289158240952251028, guid: 1e6ff3a442e4310438bb75fb972d3d60, type: 3}
         <Scale>k__BackingField: 1
+        <Duration>k__BackingField: 1
         <AlignToHitDirection>k__BackingField: 1
+        <SpawnAtFirePoint>k__BackingField: 0
         <AttachToUser>k__BackingField: 0
     - rid: 3505743958813966436
       type: {class: RequirementTargetRange, ns: , asm: Assembly-CSharp}
       data:
         minimumRange: 0
         maximumRange: 2
+        requireLineOfSight: 0
+        obstacleLayerMask:
+          serializedVersion: 2
+          m_Bits: 0

@@ -73,7 +73,7 @@ public class Health : MonoBehaviour
 
 		// Assign directly so spawning an entity does not emit floating heal text
 		float hpMultiplier = _entityStats != null ? _entityStats.HpMultiplier : 1f;
-		HpMax = Mathf.Max(1f, _hpLvl1*hpMultiplier);
+		HpMax = Mathf.Max(1f, _hpLvl1 * hpMultiplier);
 		_hpCurrent = HpMax;
 		_shieldCurrent = 0f;
 		_isDead = false;
@@ -97,9 +97,9 @@ public class Health : MonoBehaviour
 
 	/// <summary>
 	/// Routes incoming combat damage through <see cref="ShieldCurrent"/> first. Then drains <see cref="HpCurrent"/>
-	/// with any overflow damage while still displaying accurate floating damage text.
+	/// with any overflow damage while still displaying accurate floating damage text (with optional crit styling).
 	/// </summary>
-	public void ApplyDamage(float damage)
+	public void ApplyDamage(float damage, bool isCrit = false)
 	{
 		if (damage <= 0f || _isDead)
 			return;
@@ -119,31 +119,25 @@ public class Health : MonoBehaviour
 		{
 			int absorbedRounded = Mathf.RoundToInt(damage);
 			if (absorbedRounded > 0)
-				EventBus.RequestFloatingText(-absorbedRounded, transform.position);
+				EventBus.RequestFloatingText(-absorbedRounded, transform.position, isCrit);
 
 			OnHpUpdated?.Invoke();
 			return;
 		}
 
-		// 3. Apply remaining damage from Hp
-		if (remainingDamage < damage)
-		{
-			float hpPrevious = _hpCurrent;
-			_hpCurrent = Mathf.Clamp(_hpCurrent - remainingDamage, 0f, HpMax);
+		// 3. Apply remaining damage directly to _hpCurrent so the full hit emits once with accurate crit styling
+		float hpPrevious = _hpCurrent;
+		_hpCurrent = Mathf.Clamp(_hpCurrent - remainingDamage, 0f, HpMax);
 
-			int totalRounded = Mathf.RoundToInt(damage);
-			if (totalRounded > 0)
-				EventBus.RequestFloatingText(-totalRounded, transform.position);
+		int totalRounded = Mathf.RoundToInt(damage);
+		if (totalRounded > 0)
+			EventBus.RequestFloatingText(-totalRounded, transform.position, isCrit);
 
-			if (!Mathf.Approximately(_hpCurrent, hpPrevious))
-				OnHpUpdated?.Invoke();
+		if (!Mathf.Approximately(_hpCurrent, hpPrevious))
+			OnHpUpdated?.Invoke();
 
-			if (_hpCurrent <= 0f && !_isDead)
-				SetDead();
-		} else
-		{
-			HpCurrent -= remainingDamage;
-		}
+		if (_hpCurrent <= 0f && !_isDead)
+			SetDead();
 	}
 
 	/// <summary>
@@ -156,7 +150,7 @@ public class Health : MonoBehaviour
 
 		// 1. Evaluate level base Hp scaled by EntityStats.HpMultiplier
 		float hpMultiplier = _entityStats != null ? _entityStats.HpMultiplier : 1f;
-		float levelBaseMaxHp = ProgressionFormulas.CalculateScaledStat(_hpLvl1, _hpLvl100, _lastCalculatedLevel)*hpMultiplier;
+		float levelBaseMaxHp = ProgressionFormulas.CalculateScaledStat(_hpLvl1, _hpLvl100, _lastCalculatedLevel) * hpMultiplier;
 
 		// 2. Apply any Flat/Percent MaxHp modifiers
 		float modifiedMaxHp = _entityStats != null ? _entityStats.EvaluateModifiedStat(EntityStatType.MaxHp, levelBaseMaxHp) : levelBaseMaxHp;

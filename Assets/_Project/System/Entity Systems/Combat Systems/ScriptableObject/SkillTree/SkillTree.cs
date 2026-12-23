@@ -89,9 +89,10 @@ public class SkillTree : ScriptableObject
 	#region ALLOCATION_AND_REFUND
 
 	/// <summary>
-	/// Validates whether an additional skill point can be allocated to the given SkillNode.
+	/// Validates whether an additional skill point can be allocated to the given SkillNode
+	/// within <paramref name="maxSkillPoints"/>.
 	/// </summary>
-	public bool CanAllocateSkillPoint(string skillNodeID, SkillTreeLedger skillTreeLedger)
+	public bool CanAllocateSkillPoint(string skillNodeID, SkillTreeLedger skillTreeLedger, int maxSkillPoints = int.MaxValue)
 	{
 		// 1. Validate ledger and node existence
 		if (skillTreeLedger == null) return false;
@@ -99,21 +100,26 @@ public class SkillTree : ScriptableObject
 		SkillNode skillNode = GetSkillNodeByID(skillNodeID);
 		if (skillNode == null) return false;
 
-		// 2. Ensure the node is not already at max rank
+		// 2. Enforce the player's available point budget for this skill tree
+		if (skillTreeLedger.GetTotalAllocatedSkillPoints() >= maxSkillPoints)
+			return false;
+
+		// 3. Ensure the node is not already at max rank
 		int skillPointsCurrent = skillTreeLedger.GetAllocatedSkillPoints(skillNodeID);
 		if (skillPointsCurrent >= skillNode.SkillPointsMax)
 			return false;
 
-		// 3. Verify all prerequisite nodes are satisfied
+		// 4. Verify all prerequisite nodes are satisfied
 		return skillNode.CheckPrerequisitesMet(skillTreeLedger);
 	}
 
 	/// <summary>
-	/// Allocates a point to the given SkillNode if valid and broadcasts a ledger-changed event.
+	/// Allocates a point to the given SkillNode if valid within <paramref name="maxSkillPoints"/>
+	/// and broadcasts a ledger-changed event.
 	/// </summary>
-	public bool TryAllocateSkillPoint(string skillNodeID, SkillTreeLedger skillTreeLedger)
+	public bool TryAllocateSkillPoint(string skillNodeID, SkillTreeLedger skillTreeLedger, int maxSkillPoints = int.MaxValue)
 	{
-		if (!CanAllocateSkillPoint(skillNodeID, skillTreeLedger))
+		if (!CanAllocateSkillPoint(skillNodeID, skillTreeLedger, maxSkillPoints))
 			return false;
 
 		skillTreeLedger.AddSkillPoint(skillNodeID);

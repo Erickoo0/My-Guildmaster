@@ -17,12 +17,14 @@ MonoBehaviour:
   Icon: {fileID: -8942691883058215469, guid: e869a360552e2f0459871ed7123de78f, type: 3}
   Prefab: {fileID: 0}
   AnimationWeight: 2
-  DamageBase: 35
-  DamageScalingStat: 0
-  DamageScalingRatio: 1
+  Element: 1
+  DamageScalingRatio: 3.2
   CooldownBase: 5
   MpCostBase: 5
-  CastTimeBase: 1
+  CastTimeBase: 2
+  SkillDamageBonusBase: 0
+  CritChanceBonusBase: 0
+  CritDamageBonusBase: 0
   CastBarDisplay: 1
   CastMoveSpeedMultiplierBase: 0
   IsUninterruptibleBase: 0
@@ -119,9 +121,6 @@ MonoBehaviour:
     - rid: 3505743946400399482
       type: {class: EffectDealDamage, ns: , asm: Assembly-CSharp}
       data:
-        <UseSkillBaseDamage>k__BackingField: 1
-        <Type>k__BackingField: 1
-        <Amount>k__BackingField: 0
         <BonusHit>k__BackingField: 0
         <InvulnerableTimer>k__BackingField: 0.4
         <SkillDamageMultiplier>k__BackingField: 0.5
@@ -130,9 +129,6 @@ MonoBehaviour:
     - rid: 3808553700012589137
       type: {class: EffectDealDamage, ns: , asm: Assembly-CSharp}
       data:
-        <UseSkillBaseDamage>k__BackingField: 1
-        <Type>k__BackingField: 1
-        <Amount>k__BackingField: 0
         <BonusHit>k__BackingField: 0
         <InvulnerableTimer>k__BackingField: 0.4
         <SkillDamageMultiplier>k__BackingField: 1

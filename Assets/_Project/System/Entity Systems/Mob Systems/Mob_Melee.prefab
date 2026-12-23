@@ -623,6 +623,8 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 64
   _alertIcon: {fileID: 2691060918574736944}
+  _initialAggroAttackDelayMin: 0.2
+  _initialAggroAttackDelayMax: 0.75
   SpawnState:
     rid: 3505743470580727907
   IdleState:
@@ -645,12 +647,17 @@ MonoBehaviour:
       data:
         spawnFXPrefab: {fileID: 7750971636722915851, guid: 131a8da79a3297745858cbf34f5cd43a, type: 3}
         spawnDuration: 2
+        _invulnerableDuringSpawn: 1
     - rid: 3505743470580727908
       type: {class: EntityIdleState, ns: , asm: Assembly-CSharp}
       data: 
     - rid: 3505743470580727909
       type: {class: EntityWanderState, ns: , asm: Assembly-CSharp}
-      data: 
+      data:
+        _stuckRepathTime: 1.5
+        _obstacleLayerMask:
+          serializedVersion: 2
+          m_Bits: 0
     - rid: 3505743470580727910
       type: {class: EntityChaseState, ns: , asm: Assembly-CSharp}
       data:
@@ -664,6 +671,9 @@ MonoBehaviour:
         _obstacleLayerMask:
           serializedVersion: 2
           m_Bits: 128
+        _separationRadius: 1.25
+        _separationStrength: 1.2
+        _approachSpreadRadius: 1.1
 --- !u!114 &5275855554606090140
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -736,8 +746,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
   entityRoot: {fileID: 0}
-  hpBase: 100
-  hpPerLvl: 10
+  _hpLvl1: 200
+  _hpLvl100: 5000
   destroyOnDeath: 1
   _deathSfx: {fileID: 0}
   _useDefaultDeathSfx: 1
@@ -772,19 +782,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 948d6c2951164433aa200f249d766eb8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Level
-  lvlCurrent: 1
-  lvlMax: 99
-  expCurrent: 0
-  baseExpOnDeath: 50
-  baseExpRequirement: 100
-  expScalingFactor: 1.5
-  useCustomCurve: 0
-  customExpCurve:
-    serializedVersion: 2
-    m_Curve: []
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
+  _lvlCurrent: 1
+  _lvlMax: 100
+  _expCurrent: 0
+  _grantExpOnDeath: 1
+  _baseExpOnDeath: 10
 --- !u!114 &-692213946481136408
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -993,27 +995,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b452c037a7d465d48a6879a82343e1cb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EntityStats
-  moveSpeedMultiplier: 1
-  damageMultiplier: 1
-  damageTakenMultiplier: 1
-  defenseBase: 0
-  defensePerLvl: 1
-  attackPowerBase: 10
-  attackPowerPerLvl: 2
-  fireBase: 0
-  firePerLvl: 0
-  waterBase: 0
-  waterPerLvl: 0
-  earthBase: 0
-  earthPerLvl: 0
-  lightningBase: 0
-  lightningPerLvl: 0
-  airBase: 0
-  airPerLvl: 0
-  holyBase: 0
-  holyPerLvl: 0
-  darkBase: 0
-  darkPerLvl: 0
+  _archetype: 2
+  _attackPowerLvl1: 40
+  _attackPowerLvl100: 1000
+  _customHpMultiplier: 1
+  _customAttackPowerMultiplier: 1
+  _defenseBase: 100
+  _critChanceBase: 0
+  _critDamageBase: 1.5
+  _physicalPowerBase: 0
+  _firePowerBase: 0
+  _waterPowerBase: 0
+  _earthPowerBase: 0
+  _airPowerBase: 0
+  _lightPowerBase: 0
+  _darkPowerBase: 0
 --- !u!114 &9181716830030837955
 MonoBehaviour:
   m_ObjectHideFlags: 0
